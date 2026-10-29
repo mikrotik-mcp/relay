@@ -39,12 +39,12 @@
     "@prisma/orm-target-mongo": "8.0.1-ea.0",
     "@prisma/orm-toolchain": "8.0.1",
     "@toon-format/toon": "4.4.0",
-    "ai": "7.1.21",
+    "ai": "7.1.22",
     "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
     "arktype": "3.0.11",
-    "bullmq": "6.9.3",
-    "cron-parser": "5.12.0",
+    "bullmq": "6.9.4",
+    "cron-parser": "5.12.1",
     "dotenv": "18.0.10",
     "file-type": "22.4.0",
     "hono": "5.0.6",
@@ -61,7 +61,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/bun": "1.5.0",
-    "oxlint": "1.99.0",
+    "oxlint": "1.100.0",
     "prettier": "3.10.3",
     "typescript": "7.1.2"
   }
