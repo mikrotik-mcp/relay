@@ -12,7 +12,7 @@ import {
   StreamableHTTPError,
 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import Ajv from "ajv";
-import { type Profile, reads, alias } from "./contracts";
+import { type Profile, reads, identityName } from "./contracts";
 import { clean, transport } from "./security";
 import { uid } from "../db";
 import { z } from "zod";
@@ -211,7 +211,7 @@ export async function openSession(
       access.match(/^\s*denied devs\s*:\s*(.+)$/m)?.[1].split(/, */) ?? [];
     const inventory = await invoke("list_mikrotik_devices", {});
     const names = Array.from(
-      inventory.text.matchAll(/^• ([\w.-]+)(?: \(default\))?:/gm),
+      inventory.text.matchAll(/^• ([\w. -]{1,63})(?: \(default\))?:/gm),
       (x) => x[1],
     );
     const devices = p.devices.filter(
@@ -242,7 +242,7 @@ export async function openSession(
       }
       if (name === "list_config_snapshots" && "limit" in schema.properties)
         args.limit = 5;
-      if (name === write) args.name = alias.parse(identity);
+      if (name === write) args.name = identityName.parse(identity);
       if ("reason" in schema.properties)
         args.reason = "Relay reviewed " + name + " for " + device;
       validate(schema, args);
@@ -296,7 +296,7 @@ export async function openSession(
         if (!cpu || Number(cpu) > 100 || !uptime) throw Error("parser");
         value = "CPU " + cpu + "% · uptime " + uptime;
       } else if (name === "get_system_identity")
-        value = alias.parse(
+        value = identityName.parse(
           structured?.name ?? raw.match(/^\s*name:\s*([\w.-]+)\s*$/m)?.[1],
         );
       else if (name === "list_dhcp_leases" || name === "list_wireguard_peers") {

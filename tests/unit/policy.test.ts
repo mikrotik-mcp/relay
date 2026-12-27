@@ -71,3 +71,44 @@ test("a missing wall time shifts across the gap and a repeated hour fires once",
     "2026-11-02T06:30:00.000Z",
   ]);
 });
+
+test("local MCP needs explicit approval and never accepts alternative paths or providers", () => {
+  const before = process.env.MCP_URLS,
+    providers = process.env.PROVIDER_URLS;
+  const url = "http://127.0.0.1:8000/mcp";
+  try {
+    process.env.MCP_URLS = "";
+    expect(() => endpoint(url, "mcp")).toThrow();
+    process.env.MCP_URLS = [
+      url,
+      url + "/other",
+      url.replace("8000", "8001"),
+    ].join(",");
+    process.env.PROVIDER_URLS = url;
+    expect(endpoint(url, "mcp").href).toBe(url);
+    expect(() => endpoint(url + "/other", "mcp")).toThrow();
+    expect(() => endpoint(url.replace("8000", "8001"), "mcp")).toThrow();
+    expect(() => endpoint(url, "openai")).toThrow();
+  } finally {
+    if (before == null) delete process.env.MCP_URLS;
+    else process.env.MCP_URLS = before;
+    if (providers == null) delete process.env.PROVIDER_URLS;
+    else process.env.PROVIDER_URLS = providers;
+  }
+});
+test("configured aliases can contain spaces while proposed identity values remain strict", () => {
+  expect(
+    read.safeParse({ operation: "get_system_identity", device: "Lab West 2" })
+      .success,
+  ).toBe(true);
+  expect(
+    rename.safeParse({ device: "Lab West 2", name: "router-1" }).success,
+  ).toBe(true);
+  expect(rename.safeParse({ device: "lab", name: "Lab West 2" }).success).toBe(
+    false,
+  );
+  for (const device of [" lab", "lab ", "lab,other", "lab;other", "lab\nother"])
+    expect(
+      read.safeParse({ device, operation: "get_system_resources" }).success,
+    ).toBe(false);
+});

@@ -18,6 +18,7 @@ export async function decrypt(token: string, context: string) {
     (await jwtDecrypt(token, key, { audience: context })).payload.secret,
   );
 }
+const localMcp = "http://127.0.0.1:8000/mcp";
 export function endpoint(raw: string, kind: string) {
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -33,6 +34,7 @@ export function endpoint(raw: string, kind: string) {
     url.hash
   )
     throw Error("endpoint");
+  if (kind === "mcp" && raw === localMcp) return url;
   if (!isIP(host)) {
     if (
       url.hostname === "mikrotik-mcp" &&
@@ -66,10 +68,13 @@ export function transport(p: Profile) {
 }
 export function pinned(url: string, internal = false) {
   const base = new URL(url);
+  const bridge =
+    internal && url === localMcp && process.env.MCP_HOST_BRIDGE === "true";
   return Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(input instanceof Request ? input.url : input);
       if (
+        (internal && url === localMcp && u.href !== localMcp) ||
         u.origin !== base.origin ||
         !(
           u.pathname === base.pathname ||
@@ -83,9 +88,13 @@ export function pinned(url: string, internal = false) {
         signal: init?.signal ?? AbortSignal.timeout(15000),
       };
       const host = u.hostname;
-      if (isIP(host.replace(/^\[|\]$/g, ""))) return fetch(input, options);
-      const addresses = await lookup(host, { all: true, verbatim: false });
-      const local = host === "mikrotik-mcp" && internal;
+      if (!bridge && isIP(host.replace(/^\[|\]$/g, "")))
+        return fetch(input, options);
+      // Resolve the Docker Desktop route while retaining the approved loopback HTTP authority.
+      const addresses = bridge
+        ? await lookup("host.docker.internal", { all: true, family: 4 })
+        : await lookup(host, { all: true, verbatim: false });
+      const local = bridge || (host === "mikrotik-mcp" && internal);
       if (
         !addresses.length ||
         addresses.some(

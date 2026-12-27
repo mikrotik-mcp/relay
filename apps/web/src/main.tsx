@@ -786,7 +786,13 @@ function App() {
               </B>
             )}
             {state.demo && (
-              <small className="tag">{t("Local demo", "دموی محلی")}</small>
+              <small className="tag">
+                {mcp && mcp !== "lab"
+                  ? provider === "demo"
+                    ? t("Live MCP · Demo AI", "MCP واقعی · مدل دمو")
+                    : t("Live MCP", "MCP واقعی")
+                  : t("Local demo", "دموی محلی")}
+              </small>
             )}
             {current && (
               <B

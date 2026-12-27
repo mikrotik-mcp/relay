@@ -73,6 +73,7 @@ services:
       FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
       PROVIDER_URLS: ${PROVIDER_URLS:-}
       MCP_OAUTH_ISSUERS: ${MCP_OAUTH_ISSUERS:-}
+      MCP_HOST_BRIDGE: "true"
       MCP_URLS: ${MCP_URLS:-}
       MCP_ISOLATED_DEVICES: ${MCP_ISOLATED_DEVICES:-}
     volumes: [blobs:/app/.data]
@@ -100,6 +101,7 @@ services:
       FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
       PROVIDER_URLS: ${PROVIDER_URLS:-}
       MCP_OAUTH_ISSUERS: ${MCP_OAUTH_ISSUERS:-}
+      MCP_HOST_BRIDGE: "true"
       MCP_URLS: ${MCP_URLS:-}
 volumes:
   mongo:

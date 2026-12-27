@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
 import { CronExpressionParser } from "cron-parser";
-import { alias, id, label } from "./contracts";
+import { alias, identityName, id, label } from "./contracts";
 import { openSession, type Controlled } from "./mcp";
 import { active } from "./runner";
 import { connection, physicalKey, clean } from "./security";
 import { entries, entry, uid, client } from "../db";
 
-const target = z.strictObject({ device: alias, name: alias });
+const target = z.strictObject({ device: alias, name: identityName });
 const base = { mcp: id, reason: label.transform(clean) };
 export const spec = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -349,7 +349,7 @@ export async function applyOperation(scope: string, key: string, raw: unknown) {
       a.txn = txn;
       for (const t of s.targets) {
         const command =
-          '/system identity set name="' + alias.parse(t.name) + '"';
+          '/system identity set name="' + identityName.parse(t.name) + '"';
         if (
           !(
             await task("add_transaction_step", {

@@ -2,7 +2,11 @@ import { reads } from "./catalog";
 export { reads, policy } from "./catalog";
 import { z } from "zod";
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
-export const alias = z.string().regex(/^[a-zA-Z0-9_.-]{1,63}$/);
+export const alias = z
+  .string()
+  .regex(/^[a-zA-Z0-9_.-]+(?: [a-zA-Z0-9_.-]+)*$/)
+  .max(63);
+export const identityName = z.string().regex(/^[a-zA-Z0-9_.-]{1,63}$/);
 export const label = z.string().trim().min(1).max(100);
 export const profile = z.strictObject({
   name: label,
@@ -40,5 +44,5 @@ export const turn = z.strictObject({
 export type Turn = z.infer<typeof turn>;
 export const guidance =
   "Answer in the user's language. For ordinary questions, avoid router access. For live facts, select only authorized devices and obtain current evidence. Clarify ambiguous targets. Explain the effect and risk of a proposed change, wait for the application's approval event and verify the result independently. Report each device separately. Distinguish proposed, pending, applied, verified, failed and unknown outcomes. Never claim that a timeout proves failure or that a plan was executed.";
-export const rename = z.strictObject({ device: alias, name: alias });
+export const rename = z.strictObject({ device: alias, name: identityName });
 export const read = z.strictObject({ device: alias, operation: z.enum(reads) });
