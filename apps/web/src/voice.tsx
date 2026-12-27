@@ -230,7 +230,21 @@ export function Voice({
         }
         onClick={on ? end : begin}
       >
-        {on ? <Square /> : <AudioLines />}
+        {on ? (
+          <>
+            <Square />
+            {!muted && (
+              <span className="wave" aria-hidden>
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+          </>
+        ) : (
+          <AudioLines />
+        )}
       </B>
       {status && (
         <small className="voice" role="status">

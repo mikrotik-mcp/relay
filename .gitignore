@@ -9,3 +9,5 @@ test-results
 playwright-report
 .data
 .DS_Store
+
+.taste-skill/

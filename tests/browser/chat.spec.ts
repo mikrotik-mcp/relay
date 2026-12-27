@@ -101,6 +101,7 @@ test("device comparison, usage, settings and agents are reachable", async ({
   await page.getByRole("button", { name: "Usage", exact: true }).click();
   await expect(page.getByText(/Requests this month/)).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Workspace", exact: true }).click();
   await expect(page.getByText("Workspace policy")).toBeVisible();
   await page.getByRole("button", { name: /Agents & schedules/ }).click();
   await page.getByLabel("Agent name").fill("Test report");
@@ -134,6 +135,7 @@ test("exclusive change preview, reload, preparation and rollback", async ({
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
   await page.locator("input[type=password]").press("Enter");
   await page.getByRole("button", { name: "Devices", exact: true }).click();
+  await page.getByRole("button", { name: "Changes", exact: true }).click();
   await page
     .getByRole("button", { name: "lab-edge", exact: true })
     .first()
@@ -200,4 +202,68 @@ test("spoken yes and a duplicate final transcript cannot approve a mutation", as
   await expect(page.locator(".answer")).toHaveCount(2);
   await expect(page.locator(".plan")).toContainText("proposed");
   await page.getByRole("button", { name: "End voice" }).click();
+});
+
+test("network context follows the selected router and exits change mode", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 840 });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const context = page.getByRole("region", { name: "Network context" });
+  await expect(
+    context.getByRole("button", { name: "lab-edge" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.locator("textarea").fill("CPU lab-edge");
+  await page.locator("textarea").press("Enter");
+  await expect(context.locator("pre")).toContainText("CPU 17%");
+  await expect(context.locator(".gauge")).toHaveCount(1);
+  await page.getByRole("button", { name: "Read only" }).click();
+  await context.getByRole("button", { name: "lab-west" }).click();
+  await expect(page.getByRole("button", { name: "Read only" })).toBeVisible();
+  await expect(context.locator("pre")).toHaveCount(0);
+  await context.getByRole("button", { name: "lab-edge" }).click();
+  await expect(context.locator("pre")).toContainText("CPU 17%");
+  await context.getByRole("button", { name: "Close context" }).click();
+  await expect(
+    page.getByRole("button", { name: "Network context" }),
+  ).toBeFocused();
+});
+
+test("mobile RTL drawers retain drafts and respect reduced motion", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/chat");
+  await page.getByText("فارسی").click();
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const message = page.locator("textarea");
+  await message.fill("پیش‌نویس");
+  await expect(page.locator(".welcome h1")).toHaveCSS("animation-name", "none");
+  const toggle = page.getByRole("button", { name: "شبکهٔ گفت‌وگو" });
+  await toggle.click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await panel.getByRole("button", { name: "lab-west" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(message).toHaveValue("پیش‌نویس");
+  await page.getByRole("button", { name: "منو", exact: true }).click();
+  await page.getByRole("button", { name: "تم", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass("dark");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("aside")).toHaveCount(0);
+  await expect(message).toHaveValue("پیش‌نویس");
+  expect(
+    await page
+      .locator(".shell, header, .conversation, .composer")
+      .evaluateAll((els) =>
+        els.every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+  ).toBe(true);
 });

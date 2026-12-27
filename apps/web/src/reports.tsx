@@ -99,207 +99,238 @@ export function Reports({
             {state.chats.find((x) => x.key === n.chat)?.title} · {n.status}
           </B>
         ))}
-      <Input label={t("Agent name", "نام عامل")} value={name} onChange={N} />
-      <Input
-        label={t("Report instructions", "دستور گزارش")}
-        value={input}
-        onChange={I}
-      />
-      <div className="row flex-wrap">
-        {state.profiles
-          .find((p) => p.key === mcp)
-          ?.devices.map((d) => (
-            <B
-              key={d}
-              variant={targets.includes(d) ? "primary" : "outline"}
-              aria-pressed={targets.includes(d)}
-              onClick={() =>
-                Targets(
-                  targets.includes(d)
-                    ? targets.filter((x) => x !== d)
-                    : [...targets, d],
-                )
-              }
-            >
-              {d}
-            </B>
-          ))}
-      </div>
-      <Pick
-        value={ops.join(",")}
-        set={(v) => Ops(v ? v.split(",") : [])}
-        label={t("Playbook", "برنامه بررسی")}
-        options={[
-          ["", t("Model chooses reviewed reads", "انتخاب خواندن مجاز با مدل")],
-          [
-            "get_system_resources,list_interfaces",
-            t("CPU and interfaces", "پردازنده و رابط‌ها"),
-          ],
-          ["get_system_resources,get_system_health", t("Health", "سلامت")],
-          ...reads.map((v) => [v, v] as [string, string]),
-        ]}
-      />
-      <div className="row flex-wrap">
-        <Pick
-          label={t("Output", "خروجی")}
-          value={format}
-          set={Format}
-          options={[
-            ["brief", t("Brief", "خلاصه")],
-            ["table", t("Table", "جدول")],
-            ["changes", t("Changes only", "فقط تغییرات")],
-          ]}
-        />
-        <Input
-          label={t("Time limit (seconds)", "مهلت (ثانیه)")}
-          value={timeout}
-          onChange={Timeout}
-        />
-        <Input
-          label={t("Output tokens", "توکن خروجی")}
-          value={tokens}
-          onChange={Tokens}
-        />
-      </div>
-      <p>
-        {t("Maximum estimated USD per run", "حداکثر برآورد دلار هر اجرا")} ·{" "}
-        {maxCost != null && Number.isFinite(maxCost)
-          ? maxCost / 1e6
-          : t("Unknown", "نامشخص")}
-      </p>
-      <p>
-        {ops.length
-          ? targets.flatMap((d) => ops.map((op) => d + " · " + op)).join(" / ")
-          : ""}
-      </p>
-      <p>
-        {t("Read only", "فقط خواندن")} ·{" "}
-        {state.profiles.find((p) => p.key === provider)?.name} ·{" "}
-        {targets.join(", ") || "—"}
-      </p>
-      <B
-        disabled={!name || !input || !provider}
-        onClick={async () => {
-          const r = await api("reports/publish", {
-            name,
-            input,
-            provider,
-            mcp,
-            devices: targets,
-            timeout: Number(timeout),
-            tokens: Number(tokens),
-            format,
-            operations: ops.length ? ops : undefined,
-            previous: previous || undefined,
-          });
-          V(r.key);
-          Edit("");
-          X([]);
-          P("");
-          await refresh();
-        }}
-      >
-        {previous
-          ? t("Publish new version", "انتشار نسخه جدید")
-          : t("Publish agent", "انتشار عامل")}
-      </B>
-      <B
-        variant="outline"
-        aria-pressed={archived}
-        onClick={() => Archive(!archived)}
-      >
-        {archived
-          ? t("Active agents", "عامل‌های فعال")
-          : t("Archived agents", "عامل‌های بایگانی")}
-      </B>
-      {data.versions
-        .filter((a) => a.archived === archived)
-        .map((a) => (
-          <div className="line" key={a.key}>
-            <strong>
-              {a.name} · {a.key.slice(0, 6)}
-            </strong>{" "}
-            {a.devices.join(", ")}
-            <p>{a.input}</p>
-            <small>
-              {a.format ?? "brief"} · {a.tokens ?? 1400} tokens ·{" "}
-              {a.timeout ?? 60}s
-            </small>
-            <div className="row flex-wrap">
-              <B
-                disabled={a.paused || a.archived}
-                onClick={async () =>
-                  open((await api("reports/run/" + a.key, {})).chat)
-                }
-              >
-                {t("Run", "اجرا")}
-              </B>
-              <B
-                variant="outline"
-                onClick={async () => {
-                  await api("reports/agent/" + a.group, {
-                    paused: true,
-                    archived: !a.archived,
-                  });
-                  await refresh();
-                }}
-              >
-                {a.archived
-                  ? t("Restore paused", "بازگردانی در مکث")
-                  : t("Archive group", "بایگانی گروه")}
-              </B>
-              <B
-                variant="outline"
-                onClick={() => {
-                  Timeout(String(a.timeout ?? 60));
-                  Tokens(String(a.tokens ?? 1400));
-                  Format(a.format ?? "brief");
-                  N(a.name);
-                  I(a.input);
-                  Targets(a.devices);
-                  Ops(a.operations ?? []);
-                  P(a.key);
-                }}
-              >
-                {t("Revise", "ویرایش")}
-              </B>
-              <B
-                variant="outline"
-                onClick={() => {
-                  Timeout(String(a.timeout ?? 60));
-                  Tokens(String(a.tokens ?? 1400));
-                  Format(a.format ?? "brief");
-                  N(a.name);
-                  I(a.input);
-                  Targets(a.devices);
-                  Ops(a.operations ?? []);
-                  P("");
-                }}
-              >
-                {t("Duplicate", "تکثیر")}
-              </B>
-              <B
-                variant="outline"
-                onClick={async () => {
-                  await api("reports/agent/" + a.group, { paused: !a.paused });
-                  await refresh();
-                }}
-              >
-                {a.paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
-              </B>
-              <B
-                variant="outline"
-                onClick={() => {
-                  V(a.key);
-                  Edit("");
-                  X([]);
-                }}
-              >
-                {t("Schedule", "زمان‌بندی")}
-              </B>
-            </div>
+      <div className="split reports">
+        <div className="stack sheet">
+          <h2>{t("Report builder", "ساخت گزارش")}</h2>
+          <Input
+            label={t("Agent name", "نام عامل")}
+            value={name}
+            onChange={N}
+          />
+          <Input
+            label={t("Report instructions", "دستور گزارش")}
+            value={input}
+            onChange={I}
+          />
+          <div className="row flex-wrap">
+            {state.profiles
+              .find((p) => p.key === mcp)
+              ?.devices.map((d) => (
+                <B
+                  key={d}
+                  variant={targets.includes(d) ? "primary" : "outline"}
+                  aria-pressed={targets.includes(d)}
+                  onClick={() =>
+                    Targets(
+                      targets.includes(d)
+                        ? targets.filter((x) => x !== d)
+                        : [...targets, d],
+                    )
+                  }
+                >
+                  {d}
+                </B>
+              ))}
           </div>
-        ))}
+          <Pick
+            value={ops.join(",")}
+            set={(v) => Ops(v ? v.split(",") : [])}
+            label={t("Playbook", "برنامه بررسی")}
+            options={[
+              [
+                "",
+                t("Model chooses reviewed reads", "انتخاب خواندن مجاز با مدل"),
+              ],
+              [
+                "get_system_resources,list_interfaces",
+                t("CPU and interfaces", "پردازنده و رابط‌ها"),
+              ],
+              ["get_system_resources,get_system_health", t("Health", "سلامت")],
+              ...reads.map((v) => [v, v] as [string, string]),
+            ]}
+          />
+          <div className="row flex-wrap">
+            <Pick
+              label={t("Output", "خروجی")}
+              value={format}
+              set={Format}
+              options={[
+                ["brief", t("Brief", "خلاصه")],
+                ["table", t("Table", "جدول")],
+                ["changes", t("Changes only", "فقط تغییرات")],
+              ]}
+            />
+            <Input
+              label={t("Time limit (seconds)", "مهلت (ثانیه)")}
+              value={timeout}
+              onChange={Timeout}
+            />
+            <Input
+              label={t("Output tokens", "توکن خروجی")}
+              value={tokens}
+              onChange={Tokens}
+            />
+          </div>
+          <p>
+            {t("Maximum estimated USD per run", "حداکثر برآورد دلار هر اجرا")} ·{" "}
+            {maxCost != null && Number.isFinite(maxCost)
+              ? maxCost / 1e6
+              : t("Unknown", "نامشخص")}
+          </p>
+          <p>
+            {ops.length
+              ? targets
+                  .flatMap((d) => ops.map((op) => d + " · " + op))
+                  .join(" / ")
+              : ""}
+          </p>
+          <p>
+            {t("Read only", "فقط خواندن")} ·{" "}
+            {state.profiles.find((p) => p.key === provider)?.name} ·{" "}
+            {targets.join(", ") || "—"}
+          </p>
+          <B
+            disabled={!name || !input || !provider}
+            onClick={async () => {
+              const r = await api("reports/publish", {
+                name,
+                input,
+                provider,
+                mcp,
+                devices: targets,
+                timeout: Number(timeout),
+                tokens: Number(tokens),
+                format,
+                operations: ops.length ? ops : undefined,
+                previous: previous || undefined,
+              });
+              V(r.key);
+              Edit("");
+              X([]);
+              P("");
+              await refresh();
+            }}
+          >
+            {previous
+              ? t("Publish new version", "انتشار نسخه جدید")
+              : t("Publish agent", "انتشار عامل")}
+          </B>
+        </div>
+        <div className="stack">
+          <h2>{t("Versions", "نسخه‌ها")}</h2>
+          <B
+            variant="outline"
+            aria-pressed={archived}
+            onClick={() => Archive(!archived)}
+          >
+            {archived
+              ? t("Active agents", "عامل‌های فعال")
+              : t("Archived agents", "عامل‌های بایگانی")}
+          </B>
+          {data.versions
+            .filter((a) => a.archived === archived)
+            .map((a) => (
+              <div className="line" key={a.key}>
+                <strong>
+                  {a.name} · {a.key.slice(0, 6)}
+                </strong>{" "}
+                {a.devices.join(", ")}
+                <p>{a.input}</p>
+                <small>
+                  {a.format ?? "brief"} · {a.tokens ?? 1400} tokens ·{" "}
+                  {a.timeout ?? 60}s
+                </small>
+                <div className="row flex-wrap">
+                  <B
+                    disabled={a.paused || a.archived}
+                    onClick={async () =>
+                      open((await api("reports/run/" + a.key, {})).chat)
+                    }
+                  >
+                    {t("Run", "اجرا")}
+                  </B>
+                  <B
+                    variant="outline"
+                    onClick={async () => {
+                      await api("reports/agent/" + a.group, {
+                        paused: true,
+                        archived: !a.archived,
+                      });
+                      await refresh();
+                    }}
+                  >
+                    {a.archived
+                      ? t("Restore paused", "بازگردانی در مکث")
+                      : t("Archive group", "بایگانی گروه")}
+                  </B>
+                  <B
+                    variant="outline"
+                    onClick={() => {
+                      Timeout(String(a.timeout ?? 60));
+                      Tokens(String(a.tokens ?? 1400));
+                      Format(a.format ?? "brief");
+                      N(a.name);
+                      I(a.input);
+                      Targets(a.devices);
+                      Ops(a.operations ?? []);
+                      P(a.key);
+                    }}
+                  >
+                    {t("Revise", "ویرایش")}
+                  </B>
+                  <B
+                    variant="outline"
+                    onClick={() => {
+                      Timeout(String(a.timeout ?? 60));
+                      Tokens(String(a.tokens ?? 1400));
+                      Format(a.format ?? "brief");
+                      N(a.name);
+                      I(a.input);
+                      Targets(a.devices);
+                      Ops(a.operations ?? []);
+                      P("");
+                    }}
+                  >
+                    {t("Duplicate", "تکثیر")}
+                  </B>
+                  <B
+                    variant="outline"
+                    onClick={async () => {
+                      await api("reports/agent/" + a.group, {
+                        paused: !a.paused,
+                      });
+                      await refresh();
+                    }}
+                  >
+                    {a.paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+                  </B>
+                  <B
+                    variant="outline"
+                    onClick={() => {
+                      V(a.key);
+                      Edit("");
+                      X([]);
+                    }}
+                  >
+                    {t("Schedule", "زمان‌بندی")}
+                  </B>
+                </div>
+              </div>
+            ))}
+          {!data.versions.some((a) => a.archived === archived) && (
+            <div className="blank">
+              <p>
+                {archived
+                  ? t("No archived agents", "عاملی بایگانی نشده است")
+                  : t(
+                      "Publish a version to schedule a report.",
+                      "برای زمان‌بندی گزارش یک نسخه منتشر کنید.",
+                    )}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
       {version && (
         <>
           <h2>

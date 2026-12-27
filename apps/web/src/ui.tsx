@@ -71,7 +71,7 @@ export type Chat = {
 export type Row = {
   cursor: string;
   timeline: unknown[];
-  config: { files: string[]; voice: boolean };
+  config: { mcp: string; files: string[]; voice: boolean };
   key: string;
   parent: string;
   created: string;
