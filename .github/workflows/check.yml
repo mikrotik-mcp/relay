@@ -24,6 +24,8 @@ jobs:
       - run: docker compose config --quiet && docker compose build migrate
       - run: docker compose up -d --wait --wait-timeout 120
       - run: bun run verify && bun run compat
+      - run: docker compose run --no-deps --rm -T -v "$PWD/scripts:/app/scripts:ro" migrate sh scripts/check.sh
+      - run: docker compose run --no-deps --rm -T -v "$PWD/scripts:/app/scripts:ro" -e DEMO=false -e BIND=127.0.0.1 web bun scripts/production-check.ts
       - run: docker compose stop worker && bun run integration
       - run: bunx playwright install chromium --only-shell --with-deps
       - run: bun run browser

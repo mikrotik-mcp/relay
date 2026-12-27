@@ -8,6 +8,8 @@ const workspace = uid(),
   scope = workspace + "/test-" + workspace,
   chat = uid();
 beforeAll(async () => {
+  stats.calls.length = 0;
+  stats.writes = 0;
   await accounts.insertOne({
     workspace,
     login: "test-" + workspace,
@@ -190,6 +192,9 @@ import { launch } from "../../packages/core/automation";
 test("two-device playbook reports current results and capability gaps", async () => {
   const version = await publish(scope, {
     name: "Compare",
+    tokens: 512,
+    timeout: 30,
+    format: "changes",
     input: "Health",
     devices: ["lab-edge", "lab-west"],
     provider: "demo",
@@ -202,6 +207,7 @@ test("two-device playbook reports current results and capability gaps", async ()
   const r = await turns.findOne({ scope, key });
   expect(r?.output).toContain("17%");
   expect(r?.output).toContain("24%");
+  expect(r?.config.timeout).toBe(30);
   expect(r?.output).toContain("unavailable");
   expect((await get(scope, "notification", key))?.data.status).toBe("done");
 }, 12000);
@@ -242,3 +248,56 @@ test("active Safe Mode blocks dispatch and an unavailable readback stays unknown
     stats.failRead = false;
   }
 }, 10000);
+import { inbox, secondReview, answer } from "../../packages/core/review";
+test("dashboard waiting state needs another granted principal and a single continuation", async () => {
+  const reviewer = uid(),
+    other = workspace + "/" + reviewer;
+  await accounts.insertOne({
+    workspace,
+    login: reviewer,
+    active: true,
+    hash: "!",
+    role: "operator",
+    epoch: 0,
+  });
+  const a = await propose();
+  const writes = stats.writes;
+  stats.pending = true;
+  try {
+    expect(await decide(scope, a.key, true)).toBe("waiting");
+  } finally {
+    stats.pending = false;
+  }
+  const request = (await inbox(other)).find((i) => i.key === a.key)!.request;
+  await expect(secondReview(scope, a.key, request, true)).rejects.toThrow();
+  await expect(decide(scope, a.key, true, true)).rejects.toThrow();
+  await secondReview(other, a.key, request, true);
+  expect(await decide(scope, a.key, true, true)).toBe("verified");
+  await expect(decide(scope, a.key, true, true)).rejects.toThrow();
+  expect(stats.writes).toBe(writes + 1);
+  await accounts.deleteOne({ workspace, login: reviewer });
+}, 12000);
+test("trusted form elicitation never treats chat as confirmation", async () => {
+  const a = await propose();
+  const writes = stats.writes;
+  stats.elicit = true;
+  try {
+    const pending = decide(scope, a.key, true);
+    for (
+      let i = 0;
+      i < 50 &&
+      (await get(scope, "approval", a.key))?.data.status !== "confirm";
+      i++
+    )
+      await Bun.sleep(100);
+    const challenge = (await get(scope, "approval", a.key))?.data.challenge;
+    expect(challenge).toBeTruthy();
+    expect(stats.writes).toBe(writes);
+    await expect(answer("other", a.key, challenge, true)).rejects.toThrow();
+    await answer(scope, a.key, challenge, true);
+    await expect(answer(scope, a.key, challenge, true)).rejects.toThrow();
+    expect(await pending).toBe("verified");
+  } finally {
+    stats.elicit = false;
+  }
+}, 15000);

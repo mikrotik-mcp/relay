@@ -14,6 +14,10 @@ export function Admin({
     [role, R] = useState("viewer"),
     [selected, P] = useState(""),
     [text, T] = useState(state.policy.instructions),
+    [memory, Memory] = useState(!!state.policy.memory),
+    [cap, C] = useState(
+      state.policy.cap == null ? "" : String(state.policy.cap / 1e6),
+    ),
     [limit, L] = useState(String(state.policy.limit));
   async function refresh() {
     S(await api("admin/members"));
@@ -41,8 +45,31 @@ export function Admin({
         onChange={L}
       />
       <B
+        variant="outline"
+        aria-pressed={memory}
+        onClick={() => Memory(!memory)}
+      >
+        {t(
+          "Allow admins to search device incident history",
+          "اجازهٔ جست‌وجوی سابقهٔ روتر به مدیران",
+        )}{" "}
+        {memory ? "✓" : "—"}
+      </B>
+      <Input
+        label={t(
+          "Monthly USD per member · blank for unlimited",
+          "سقف ماهانه دلار برای هر عضو · خالی برای نامحدود",
+        )}
+        value={cap}
+        onChange={C}
+      />
+      <B
         onClick={async () => {
+          if (cap.trim() && (!Number.isFinite(Number(cap)) || Number(cap) < 0))
+            throw Error("cap");
           await api("admin/policy", {
+            memory,
+            cap: cap.trim() ? Math.round(Number(cap) * 1e6) : null,
             instructions: text,
             limit: Number(limit),
           });

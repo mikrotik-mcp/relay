@@ -6,6 +6,10 @@
     "apps/*",
     "packages/*"
   ],
+  "resolutions": {
+    "bson": "8.0.0",
+    "mongodb": "8.0.0"
+  },
   "scripts": {
     "dev": "bun --watch apps/api/server.ts",
     "build": "cd apps/web && bun --bun vite build",
@@ -26,6 +30,7 @@
     "@ai-sdk/google": "4.0.149",
     "@ai-sdk/openai": "4.0.145",
     "@ai-sdk/openai-compatible": "3.0.112",
+    "@hono/bun": "1.0.3",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@prisma/orm-family-mongo": "8.0.1-ea.0",
     "@prisma/orm-framework": "8.0.1",
@@ -40,11 +45,11 @@
     "cron-parser": "5.12.0",
     "dotenv": "18.0.10",
     "file-type": "22.4.0",
-    "hono": "4.13.28",
+    "hono": "5.0.6",
     "ioredis": "6.2.0",
     "ipaddr.js": "2.5.0",
     "jose": "6.3.1",
-    "mongodb": "7.10.1",
+    "mongodb": "8.0.0",
     "pdfjs-dist": "6.5.438",
     "prisma": "8.0.1",
     "sharp": "0.35.6",

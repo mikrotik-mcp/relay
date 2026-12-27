@@ -93,8 +93,10 @@ admin.post("/members/:login", async (c) => {
   return c.json({ ok: true });
 });
 admin.post("/policy", async (c) => {
-  const { limit, instructions } = z
+  const { limit, instructions, cap, memory } = z
     .strictObject({
+      memory: z.boolean().default(false),
+      cap: z.number().int().min(0).max(1000000000000).nullable().default(null),
       limit: z.number().int().min(0).max(10000000),
       instructions: z.string().max(4000),
     })
@@ -102,8 +104,19 @@ admin.post("/policy", async (c) => {
   const { workspace } = await active(c.get("scope")),
     version = uid();
   await entries.insertOne(
-    entry(workspace, "policy-version", version, { instructions, limit }),
+    entry(workspace, "policy-version", version, {
+      instructions,
+      limit,
+      cap,
+      memory,
+    }),
   );
-  await save(workspace, "policy", "active", { version, instructions, limit });
+  await save(workspace, "policy", "active", {
+    version,
+    instructions,
+    limit,
+    cap,
+    memory,
+  });
   return c.json({ version });
 });

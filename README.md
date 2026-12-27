@@ -1,6 +1,6 @@
 # Relay · MikroTik Chat Portal
 
-Self-hosted English and Persian chat for inspecting MikroTik devices through an external MCP server. The first release is a development preview. Start with the isolated demo. Read [implementation status](docs/implementation.md) before connecting infrastructure.
+Self-hosted English and Persian chat for inspecting MikroTik devices through an external MCP server. The portal is ready for local evaluation. Production qualification is still open. Start with the isolated demo. Read [implementation status](docs/implementation.md) before connecting infrastructure.
 
 ## Run locally
 
@@ -17,6 +17,10 @@ docker compose up -d --wait --wait-timeout 120
 Setup creates a private, ignored `.env` and refuses to overwrite an existing one. Skip setup if the file already exists. Open [localhost:4391](http://localhost:4391), use the username `owner` and read `OWNER_PASSWORD` locally in that file. Keep the hostname consistent with `ORIGIN`. The bootstrap password is used once per empty database.
 
 Try **مصرف CPU روتر lab-edge چقدره؟** (“What is the CPU usage on lab-edge?”). Expect 17% in the fixture. Expand evidence to see the timestamp and portal reference. Try **Hello** for ordinary chat. Select **Change**, enter **rename lab-edge to office-edge**, review the old and proposed values, then accept or reject. The demo identity is synthetic and resets with the fixture process. Conversation records survive restart. The demo microphone generates a scripted question when audio frames arrive.
+
+In **Devices**, try **Monitor Safe Mode** for scoped status updates. Select **Safe Mode**, choose a lab device, and enter a temporary identity and a reason. **Review plan** reads state. **Approve temporary changes** stages the rename. Choose **Roll back** to verify the original identity. In **Agents & schedules**, publish a read-only report, preview its next occurrences, then activate it. **Usage** reports charged estimates separately from unavailable amounts. These examples use synthetic data.
+
+For an isolated test stack alongside the demo, use a separate working directory and a fresh setup. Set `WEB_PORT=4491`, `IMAGE_TAG=verify` and `ORIGIN=http://localhost:4491` in its private environment. Only one stack may publish the host database ports from compose.local.yml at a time.
 
 ```sh
 docker compose ps
@@ -39,11 +43,14 @@ docker compose config --quiet
 docker compose build migrate
 docker compose up -d --wait --wait-timeout 120
 bun run generate
+bun run migrate
 bun run verify
 bun run compat
 bun run lint
 bun run typecheck
 bun run test
+docker compose run --no-deps --rm -T -v "$PWD/scripts:/app/scripts:ro" migrate sh scripts/check.sh
+docker compose run --no-deps --rm -T -v "$PWD/scripts:/app/scripts:ro" -e DEMO=false -e BIND=127.0.0.1 web bun scripts/production-check.ts
 docker compose stop worker
 bun run integration
 bunx playwright install chromium --only-shell

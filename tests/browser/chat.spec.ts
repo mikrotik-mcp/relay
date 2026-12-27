@@ -95,6 +95,9 @@ test("device comparison, usage, settings and agents are reachable", async ({
     .getByRole("button", { name: "Compare first eight devices" })
     .click();
   await expect(page.getByText(/CPU 24%/)).toBeVisible();
+  await page.getByRole("button", { name: "Monitor Safe Mode" }).click();
+  await expect(page.getByText(/Periodic checks/)).toBeVisible();
+  await page.getByRole("button", { name: "Stop monitoring" }).click();
   await page.getByRole("button", { name: "Usage", exact: true }).click();
   await expect(page.getByText(/Requests this month/)).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -106,4 +109,95 @@ test("device comparison, usage, settings and agents are reachable", async ({
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByRole("button", { name: "Activate" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("a denied microphone leaves text chat usable", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException("Denied", "NotAllowedError");
+    };
+  });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  await expect(
+    page.getByText("Microphone unavailable. Use text."),
+  ).toBeVisible();
+  await expect(page.locator("textarea")).toBeEditable();
+});
+test("exclusive change preview, reload, preparation and rollback", async ({
+  page,
+}) => {
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.getByRole("button", { name: "Devices", exact: true }).click();
+  await page
+    .getByRole("button", { name: "lab-edge", exact: true })
+    .first()
+    .click();
+  await page.getByLabel("lab-edge · New identity").fill("edge-temporary");
+  const reason = "QA-" + Date.now();
+  await page.getByLabel("Audit reason").fill(reason);
+  await page.getByRole("button", { name: "Review plan" }).click();
+  await expect(page.getByText("review · " + reason)).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Approve temporary changes" })
+    .first()
+    .click();
+  await expect(page.getByText("prepared · " + reason)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Roll back", exact: true })
+    .first()
+    .click();
+  await expect(page.getByText("rolled_back · " + reason)).toBeVisible();
+});
+test("spoken yes and a duplicate final transcript cannot approve a mutation", async ({
+  page,
+}) => {
+  let speak: ((msg: object) => void) | undefined;
+  await page.routeWebSocket("**/api/voice/en", (socket) => {
+    speak = (msg) => socket.send(JSON.stringify(msg));
+    speak({ ready: true, session: crypto.randomUUID() });
+  });
+  await page.addInitScript(() => {
+    let stopped = 0;
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        speaking: false,
+        getVoices: () => [],
+        cancel: () => {
+          document.documentElement.dataset.stops = String(++stopped);
+        },
+      },
+    });
+  });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Read only" }).click();
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  await expect(page.getByText("Listening…")).toBeVisible();
+  const message = {
+    text: "rename lab-edge to voice-review",
+    utterance: crypto.randomUUID(),
+  };
+  speak!(message);
+  speak!(message);
+  await expect(page.locator(".plan")).toContainText("proposed");
+  const before = Number(await page.locator("html").getAttribute("data-stops"));
+  speak!({ partial: "y" });
+  await expect
+    .poll(async () =>
+      Number(await page.locator("html").getAttribute("data-stops")),
+    )
+    .toBeGreaterThan(before);
+  speak!({ text: "yes", utterance: crypto.randomUUID() });
+  await expect(page.locator(".answer")).toHaveCount(2);
+  await expect(page.locator(".plan")).toContainText("proposed");
+  await page.getByRole("button", { name: "End voice" }).click();
 });

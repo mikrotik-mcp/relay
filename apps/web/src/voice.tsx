@@ -6,9 +6,11 @@ export function Voice({
   send,
   interrupt,
   demo,
+  busy,
 }: {
   rows: Row[];
-  send: (text: string) => void;
+  busy: boolean;
+  send: (text: string, key: string, session: string) => void;
   interrupt: () => void;
   demo: boolean;
 }) {
@@ -23,12 +25,35 @@ export function Voice({
   } | null>(null);
   const callbacks = useRef({ send, interrupt });
   callbacks.current = { send, interrupt };
-  const awaiting = useRef(false),
-    last = rows.at(-1);
+  const attempt = useRef(0),
+    lastId = useRef(""),
+    spoken = useRef(0),
+    utterances = useRef(new Set<string>());
+  const [queue, Queue] = useState<
+    { key: string; session: string; text: string }[]
+  >([]);
+  const last = rows.find((x) => x.key === lastId.current);
+  function stopPlayback() {
+    window.speechSynthesis?.cancel();
+    if (lastId.current) callbacks.current.interrupt();
+    lastId.current = "";
+    spoken.current = 0;
+  }
+  useEffect(() => {
+    if (!on || busy || !queue.length) return;
+    const [item, ...rest] = queue;
+    Queue(rest);
+    lastId.current = item.key;
+    spoken.current = 0;
+    callbacks.current.send(item.text, item.key, item.session);
+  }, [queue, busy, on]);
   function end() {
     const s = session.current;
     session.current = null;
-    awaiting.current = false;
+    attempt.current++;
+    lastId.current = "";
+    Queue([]);
+    utterances.current.clear();
     s?.ws.close();
     s?.stream.getTracks().forEach((x) => x.stop());
     void s?.audio.close();
@@ -39,9 +64,25 @@ export function Voice({
   }
   useEffect(() => () => end(), []);
   useEffect(() => {
-    if (!on || !awaiting.current || !last || last.status === "running") return;
-    awaiting.current = false;
-    if (last.status !== "done" || !last.output) return;
+    if (!on || !last || !last.config.voice) return;
+    if (!["running", "done"].includes(last.status)) {
+      stopPlayback();
+      return;
+    }
+    const text = last.output.slice(0, 2000);
+    const stop =
+      last.status === "done"
+        ? text.length
+        : Math.max(
+            ...Array.from(
+              text.matchAll(/[.?!؟。](?=\s)|\n/g),
+              (x) => x.index + 1,
+            ),
+            0,
+          );
+    if (stop <= spoken.current) return;
+    const sentence = text.slice(spoken.current, stop);
+    spoken.current = stop;
     const synth = window.speechSynthesis,
       lang = document.documentElement.lang;
     const voice = synth
@@ -53,11 +94,11 @@ export function Voice({
       );
       return;
     }
-    const msg = new SpeechSynthesisUtterance(last.output.slice(0, 2000));
+    const msg = new SpeechSynthesisUtterance(sentence);
     msg.voice = voice;
     msg.lang = voice.lang;
     synth.speak(msg);
-  }, [last?.key, last?.status]);
+  }, [on, last?.key, last?.status, last?.output]);
   async function begin() {
     if (
       !confirm(
@@ -73,12 +114,17 @@ export function Voice({
       )
     )
       return;
+    const generation = ++attempt.current;
     O(true);
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
+      if (generation !== attempt.current) {
+        stream.getTracks().forEach((x) => x.stop());
+        return;
+      }
       const audio = new AudioContext({ sampleRate: 16000 });
       const ws = new WebSocket(
         location.origin.replace(/^http/, "ws") +
@@ -97,9 +143,12 @@ export function Voice({
           );
         }
       };
+      let id = "";
       ws.onmessage = async (e) => {
+        if (session.current?.ws !== ws) return;
         const msg = JSON.parse(e.data);
         if (msg.ready) {
+          id = msg.session;
           await audio.audioWorklet.addModule("/pcm.js");
           const node = new AudioWorkletNode(audio, "pcm");
           node.port.onmessage = (e) => {
@@ -113,7 +162,7 @@ export function Voice({
               (e.data as Int16Array).some((n) => Math.abs(n) > 4500) &&
               window.speechSynthesis?.speaking
             )
-              window.speechSynthesis.cancel();
+              stopPlayback();
             ws.send(e.data);
           };
           audio
@@ -122,15 +171,24 @@ export function Voice({
             .connect(audio.destination);
           S(t("Listening…", "در حال شنیدن…"));
         }
-        if (msg.partial) {
-          window.speechSynthesis?.cancel();
-          if (awaiting.current) callbacks.current.interrupt();
+        if (!stream?.getAudioTracks()[0]?.enabled) return;
+        if (msg.partial?.trim()) {
+          stopPlayback();
           S(msg.partial);
         }
-        if (msg.text?.trim()) {
+        if (
+          msg.text?.trim() &&
+          msg.utterance &&
+          !utterances.current.has(msg.utterance)
+        ) {
+          stopPlayback();
+          utterances.current.add(msg.utterance);
           S(msg.text);
-          awaiting.current = true;
-          callbacks.current.send(msg.text);
+          Queue((q) =>
+            [...q, { key: msg.utterance, session: id, text: msg.text }].slice(
+              -3,
+            ),
+          );
         }
       };
     } catch {

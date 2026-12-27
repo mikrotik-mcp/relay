@@ -69,6 +69,9 @@ export type Chat = {
   instructions?: string;
 };
 export type Row = {
+  cursor: string;
+  timeline: unknown[];
+  config: { files: string[]; voice: boolean };
   key: string;
   parent: string;
   created: string;
@@ -85,6 +88,10 @@ export type Row = {
   }[];
 };
 export type Plan = {
+  challenge?: string;
+  request?: string;
+  continued?: boolean;
+  owner?: string;
   key: string;
   run: string;
   device: string;
@@ -99,7 +106,14 @@ export type Plan = {
 };
 export type State = {
   notifications: { key: string; chat: string; seen: boolean; status: string }[];
-  policy: { instructions: string; limit: number };
+  policy: {
+    instructions: string;
+    limit: number;
+    memory?: boolean;
+    cap?: number | null;
+  };
+  micros: number;
+  unpriced: number;
   requests: number;
   files: { key: string; name: string }[];
   login: string;
@@ -107,15 +121,38 @@ export type State = {
   role: string;
   chats: Chat[];
   folders: { name: string; key: string }[];
-  profiles: import("../../../packages/core/contracts").Profile[];
+  profiles: (import("../../../packages/core/contracts").Profile & {
+    discovery?: { testedAt: string; listed: boolean };
+  })[];
   instructions: string;
+  operations: {
+    key: string;
+    s: {
+      kind: string;
+      mcp: string;
+      reason: string;
+      targets: { device: string; name?: string }[];
+      auditor?: string;
+      cron?: string;
+    };
+    token: string;
+    status: string;
+    steps: string[];
+    before: unknown[];
+    plans: unknown[];
+    results?: unknown[];
+    report?: string;
+    expires: number;
+  }[];
   approvals: Plan[];
+  reviews: Plan[];
   usage: {
     created: string;
     model: string;
     input: number | null;
     output: number | null;
     micros: number | null;
+    audioMs?: number;
     ms: number;
     state: string;
   }[];

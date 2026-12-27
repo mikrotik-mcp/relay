@@ -21,3 +21,5 @@ To inspect future changes run from apps/web. Never overwrite local adaptations w
 bunx --bun shadcn info --json
 bunx --bun shadcn add @agents-kit/beui-message-scroller @agents-kit/beui-message @agents-kit/beui-prompt-input @agents-kit/beui-ai-sidebar @agents-kit/agent-form-generator @agents-kit/beui-agent-activity --dry-run
 ```
+
+Operator review, incident search, budget and OAuth fields reuse the installed BoardUI Input, beUI Button and Select exports from ui.tsx. Run timelines reuse AgentActivity. Voice permission denial uses the existing live status region and text composer. No additional component library is involved.

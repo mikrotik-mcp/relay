@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { lookup } from "node:dns/promises";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import ipaddr from "ipaddr.js";
@@ -60,8 +61,11 @@ export function endpoint(raw: string, kind: string) {
   return url;
 }
 export function transport(p: Profile) {
-  const base = new URL(p.url);
   if (p.key !== "demo" && p.key !== "lab") endpoint(p.url, p.adapter);
+  return pinned(p.url, p.adapter === "mcp");
+}
+export function pinned(url: string, internal = false) {
+  const base = new URL(url);
   return Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(input instanceof Request ? input.url : input);
@@ -81,7 +85,7 @@ export function transport(p: Profile) {
       const host = u.hostname;
       if (isIP(host.replace(/^\[|\]$/g, ""))) return fetch(input, options);
       const addresses = await lookup(host, { all: true, verbatim: false });
-      const local = host === "mikrotik-mcp" && p.adapter === "mcp";
+      const local = host === "mikrotik-mcp" && internal;
       if (
         !addresses.length ||
         addresses.some(
@@ -138,6 +142,18 @@ export async function connection(scope: string, k: string): Promise<Profile> {
     key: k,
     revision,
   };
+}
+export function physicalKey(p: Profile, device: string, exclusive = false) {
+  if (demo && p.key === "lab") return "demo/" + device;
+  const map = z
+    .record(
+      z.string(),
+      z.record(z.string(), z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/)),
+    )
+    .parse(JSON.parse(process.env.MCP_ISOLATED_DEVICES || "{}"));
+  const mapped = map[p.url]?.[device];
+  if (exclusive && typeof mapped !== "string") throw Error("isolation");
+  return typeof mapped === "string" ? "physical/" + mapped : "alias/" + device;
 }
 export const scopeOf = (a: { workspace: string; login: string }) =>
   a.workspace + "/" + a.login;

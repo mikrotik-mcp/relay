@@ -18,6 +18,8 @@ reports.get("/", async (c) => {
   const versions = (await list(scope, "version")).map((v) => ({
     key: v.key,
     ...v.data,
+    archived:
+      agents.find((a) => a.key === v.data.group)?.data.archived ?? false,
     paused: agents.find((a) => a.key === v.data.group)?.data.paused,
   }));
   const jobs = await schedules.find({ scope }).limit(150).toArray();
@@ -51,12 +53,17 @@ reports.post("/run/:id", async (c) =>
   }),
 );
 reports.post("/agent/:id", async (c) => {
-  const { paused } = z
-    .strictObject({ paused: z.boolean() })
+  const { paused, archived } = z
+    .strictObject({ paused: z.boolean(), archived: z.boolean().optional() })
     .parse(await c.req.json());
   await entries.updateOne(
     { scope: c.get("scope"), kind: "agent", key: c.req.param("id") },
-    { $set: { "data.paused": paused } },
+    {
+      $set: {
+        "data.paused": paused,
+        ...(archived === undefined ? {} : { "data.archived": archived }),
+      },
+    },
   );
   return c.json({ ok: true });
 });

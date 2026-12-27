@@ -11,6 +11,9 @@ export const agent = z.strictObject({
   mcp: id.or(z.literal("")),
   devices: z.array(alias).max(8),
   previous: id.optional(),
+  timeout: z.number().int().min(5).max(60).optional(),
+  tokens: z.number().int().min(32).max(1400).optional(),
+  format: z.enum(["brief", "table", "changes"]).optional(),
   operations: z.array(z.enum(reads)).min(1).max(4).optional(),
 });
 export const schedule = z.strictObject({
@@ -48,6 +51,11 @@ export async function publish(scope: string, args: z.infer<typeof agent>) {
   )
     throw Error("scope");
   const provider = await connection(scope, args.provider);
+  if (
+    provider.adapter === "mcp" ||
+    (args.devices.length && !args.operations && !provider.tools)
+  )
+    throw Error("capabilities");
   const mcp = args.mcp ? await connection(scope, args.mcp) : null;
   if (args.devices.some((d) => !mcp?.devices.includes(d)))
     throw Error("devices");
@@ -55,7 +63,13 @@ export async function publish(scope: string, args: z.infer<typeof agent>) {
     group = prev?.data.group ?? uid();
   await entries.insertOne(
     entry(scope, "version", key, {
+      timeout: 60,
+      tokens: 1400,
+      format: "brief",
       ...args,
+      model: provider.model,
+      approvalPolicy: "read-only",
+      attachments: [],
       group,
       revision: provider.revision,
       mcpRevision: mcp?.revision ?? "",
@@ -73,6 +87,7 @@ export async function publish(scope: string, args: z.infer<typeof agent>) {
 }
 export async function launch(scope: string, version: string, key: string) {
   await active(scope);
+  if (await turns.findOne({ scope, key })) return key;
   const v = await get(scope, "version", version);
   if (!v) throw Error("version");
   const a = v.data,
@@ -84,37 +99,85 @@ export async function launch(scope: string, version: string, key: string) {
     (a.mcp && (await connection(scope, a.mcp)).revision !== a.mcpRevision)
   )
     throw Error("denied");
-  if (
-    await turns.findOne({ scope, "config.agent": version, status: "running" })
-  )
-    throw Error("overlap");
-  await entries.updateOne(
-    { scope, kind: "chat", key },
+  const claimed = await entries.updateOne(
     {
-      $setOnInsert: entry(scope, "chat", key, {
-        title: a.name,
-        updated: Date.now(),
-      }),
+      _id: group._id,
+      scope,
+      "data.paused": false,
+      "data.archived": { $ne: true },
+      $or: [
+        { "data.lease": { $exists: false } },
+        { "data.lease": { $lte: new Date() } },
+      ],
     },
-    { upsert: true },
-  );
-  await start(
-    scope,
-    key,
     {
+      $set: {
+        "data.running": key,
+        "data.lease": new Date(Date.now() + 120000),
+      },
+    },
+  );
+  if (!claimed.modifiedCount) throw Error("overlap");
+  try {
+    await entries.updateOne(
+      { scope, kind: "chat", key },
+      {
+        $setOnInsert: entry(scope, "chat", key, {
+          title: a.name,
+          updated: Date.now(),
+        }),
+      },
+      { upsert: true },
+    );
+    await start(
+      scope,
       key,
-      input: a.input,
-      provider: a.provider,
-      mcp: a.mcp,
-      devices: a.devices,
-      parent: "",
-      files: [],
-      change: false,
-      voice: false,
-    },
-    version,
-  );
-  return key;
+      {
+        key,
+        input: a.input,
+        provider: a.provider,
+        mcp: a.mcp,
+        devices: a.devices,
+        parent: "",
+        files: [],
+        change: false,
+        voice: false,
+      },
+      version,
+    );
+    return key;
+  } catch (e) {
+    await entries.updateOne(
+      { _id: group._id, scope, "data.running": key },
+      { $unset: { "data.running": "", "data.lease": "" } },
+    );
+    throw e;
+  }
+}
+async function dispatch(
+  scope: string,
+  run: string,
+  version: string,
+  due: Date,
+  now: Date,
+) {
+  const where = {
+    scope,
+    kind: "occurrence",
+    key: run,
+    "data.status": "claimed",
+  };
+  let status = "skipped";
+  if (await turns.findOne({ scope, key: run })) status = "started";
+  else if (+now - Number(due) < 60000) {
+    try {
+      await launch(scope, version, run);
+      status = "started";
+    } catch {
+      status = "denied";
+    }
+  }
+  await entries.updateOne(where, { $set: { "data.status": status } });
 }
 export async function tick(now = new Date()) {
   await turns.updateMany(
@@ -124,7 +187,7 @@ export async function tick(now = new Date()) {
   await entries.updateMany(
     {
       kind: "approval",
-      "data.status": "proposed",
+      "data.status": { $in: ["proposed", "waiting", "reviewed"] },
       "data.expires": { $lte: +now },
     },
     { $set: { "data.status": "expired" } },
@@ -132,10 +195,26 @@ export async function tick(now = new Date()) {
   await entries.updateMany(
     {
       kind: "approval",
-      "data.status": { $in: ["checking", "dispatched"] },
+      "data.status": { $in: ["checking", "dispatched", "confirm"] },
       created: { $lt: new Date(+now - 300000) },
     },
     { $set: { "data.status": "unknown" } },
+  );
+  await entries.updateMany(
+    {
+      kind: "operation",
+      "data.status": "checking",
+      "data.checked": { $lt: new Date(+now - 180000) },
+    },
+    { $set: { "data.status": "unknown" } },
+  );
+  await entries.updateMany(
+    {
+      kind: "operation",
+      "data.status": "review",
+      "data.expires": { $lte: +now },
+    },
+    { $set: { "data.status": "expired" } },
   );
   for await (const row of schedules
     .find({ active: true, due: { $lte: now } })
@@ -168,18 +247,15 @@ export async function tick(now = new Date()) {
       }),
     );
     if (!claimed) continue;
-    let status = "skipped";
-    if (+now - Number(due) < 60000) {
-      try {
-        await launch(scope, data.version, run);
-        status = "started";
-      } catch {
-        status = "denied";
-      }
-    }
-    await entries.updateOne(
-      { scope, kind: "occurrence", key: run },
-      { $set: { "data.status": status } },
-    );
+    await dispatch(scope, run, data.version, due, now);
+  }
+  for await (const row of entries
+    .find({
+      kind: "occurrence",
+      "data.status": "claimed",
+      created: { $lt: new Date(+now - 15000) },
+    })
+    .limit(100)) {
+    await dispatch(row.scope, row.key, row.data.version, row.data.due, now);
   }
 }

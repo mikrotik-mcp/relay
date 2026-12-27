@@ -1,5 +1,5 @@
-import { mkdir, unlink } from "node:fs/promises";
-import { get, uid, entry, entries } from "../db";
+import { mkdir, unlink, readdir, lstat } from "node:fs/promises";
+import { get, uid, entry, entries, client } from "../db";
 import { clean } from "./security";
 import { z } from "zod";
 const path = (key: string) => ".data/" + z.uuid().parse(key);
@@ -31,7 +31,26 @@ export async function upload(scope: string, raw: string, bytes: Uint8Array) {
   await Bun.write(path(key), content, { mode: 0o600 });
   const data = { name, image, size: Bun.file(path(key)).size };
   try {
-    await entries.insertOne(entry(scope, "file", key, data));
+    await client.withSession((session) =>
+      session.withTransaction(async () => {
+        await entries.updateOne(
+          { scope, kind: "file-quota", key: "counter" },
+          {
+            $inc: { "data.generation": 1 },
+            $setOnInsert: { created: new Date() },
+          },
+          { upsert: true, session },
+        );
+        if (
+          (await entries.countDocuments(
+            { scope, kind: "file" },
+            { session },
+          )) >= 20
+        )
+          throw Error("quota");
+        await entries.insertOne(entry(scope, "file", key, data), { session });
+      }),
+    );
   } catch (e) {
     await unlink(path(key));
     throw e;
@@ -44,7 +63,7 @@ export async function upload(scope: string, raw: string, bytes: Uint8Array) {
 }
 export async function blob(scope: string, key: string) {
   const row = await get(scope, "file", key);
-  if (!row) throw Error("file");
+  if (!row || expired(row.created)) throw Error("file");
   return {
     file: Bun.file(path(key)),
     image: !!row.data.image,
@@ -54,4 +73,36 @@ export async function blob(scope: string, key: string) {
 export async function remove(scope: string, key: string) {
   if ((await entries.deleteOne({ scope, kind: "file", key })).deletedCount)
     await unlink(path(key));
+}
+
+const retention = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(3650)
+  .parse(process.env.FILE_RETENTION_DAYS || 0);
+function expired(date: Date) {
+  return retention > 0 && +date < Date.now() - retention * 86400000;
+}
+export async function sweepFiles() {
+  if (!retention) return;
+  await mkdir(".data", { recursive: true, mode: 0o700 });
+  for await (const row of entries.find({
+    kind: "file",
+    created: { $lt: new Date(Date.now() - retention * 86400000) },
+  })) {
+    await remove(row.scope, row.key).catch(() =>
+      console.warn("File cleanup incomplete"),
+    );
+  }
+  for (const key of await readdir(".data")) {
+    if (!z.uuid().safeParse(key).success) continue;
+    const meta = await lstat(path(key)).catch(() => null);
+    if (
+      meta?.isFile() &&
+      meta.mtimeMs < Date.now() - 86400000 &&
+      !(await entries.findOne({ kind: "file", key }))
+    )
+      await unlink(path(key));
+  }
 }

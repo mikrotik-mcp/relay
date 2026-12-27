@@ -120,7 +120,39 @@ function App() {
     Files((old) => [...old, f]);
   }
   const main = useRef<HTMLElement>(null);
-  const current = state?.chats.find((x) => x.key === chat);
+  const [results, Results] = useState<State["chats"]>([]),
+    [more, More] = useState(""),
+    [older, Older] = useState(true);
+  useEffect(() => {
+    if (!state) return;
+    let alive = true;
+    const timeout = setTimeout(
+      () =>
+        api("history?kind=chat&q=" + encodeURIComponent(query))
+          .then((r) => {
+            if (alive) {
+              Results(r.items);
+              More(r.next);
+            }
+          })
+          .catch(fail),
+      query ? 250 : 0,
+    );
+    return () => {
+      alive = false;
+      clearTimeout(timeout);
+    };
+  }, [state, query]);
+  const allChats = Array.from(
+    new Map(
+      [...(state?.chats ?? []), ...results].map((x) => [x.key, x]),
+    ).values(),
+  );
+  const current = allChats.find((x) => x.key === chat);
+  async function previous(rows: Row[], id: string) {
+    if (!rows.length) return [];
+    return (await api("chats/" + id + "?before=" + rows[0].cursor)) as Row[];
+  }
   const models = state?.profiles.filter((x) => x.adapter !== "mcp") ?? [],
     servers = state?.profiles.filter((x) => x.adapter === "mcp") ?? [];
   const selected = models.find((x) => x.key === provider);
@@ -183,6 +215,7 @@ function App() {
     let live = true;
     Files([]);
     R([]);
+    Older(true);
     T(localStorage.getItem(draft) ?? "");
     G("");
     if (chat && state)
@@ -232,6 +265,8 @@ function App() {
     input: string,
     parent = branch || rows.at(-1)?.key || "",
     voice = false,
+    utterance?: string,
+    voiceSession?: string,
   ) {
     if (busy || running || !input.trim() || !provider) return;
     if (files.some((f) => f.image) && !selected?.vision) {
@@ -253,7 +288,8 @@ function App() {
       const target =
         chat || (await api("chats", { title: input.slice(0, 60) })).key;
       await api("chats/" + target + "/runs", {
-        key: crypto.randomUUID(),
+        key: utterance ?? crypto.randomUUID(),
+        voiceSession,
         parent: chat ? parent : "",
         input,
         provider,
@@ -303,6 +339,22 @@ function App() {
     },
     { ignoreInputs: true },
   );
+  const [approving, setApproving] = useState(false);
+  const watching = state?.approvals.some((x) =>
+    ["confirm", "dispatched", "checking", "waiting", "reviewed"].includes(
+      x.status,
+    ),
+  );
+  useEffect(() => {
+    if (!state || !(approving || watching || section === "approvals")) return;
+    const handle = setInterval(
+      () => {
+        if (!document.hidden) void reload().catch(fail);
+      },
+      approving ? 700 : 4000,
+    );
+    return () => clearInterval(handle);
+  }, [approving, watching, section, state?.login]);
   const modes = (
     <>
       <B variant="ghost" onClick={() => F(!fa)}>
@@ -364,12 +416,8 @@ function App() {
         </form>
       </main>
     );
-  const history = state.chats
-    .filter(
-      (x) =>
-        !!x.archived === arch &&
-        x.title.toLowerCase().includes(query.toLowerCase()),
-    )
+  const history = (query ? results : allChats)
+    .filter((x) => !!x.archived === arch)
     .sort((a, b) => b.updated - a.updated);
   const links = [
     ["devices", Router, t("Devices", "روترها")],
@@ -386,7 +434,7 @@ function App() {
   const head = branch || rows.at(-1)?.key || current?.head;
   const visible: Row[] = [];
   let node = rows.find((x) => x.key === head) ?? rows.at(-1);
-  while (node && visible.length < 150) {
+  while (node && visible.length < rows.length) {
     visible.unshift(node);
     const parent = node.parent;
     node = rows.find((x) => x.key === parent);
@@ -399,6 +447,8 @@ function App() {
             failed: "ناموفق",
             stale: "منقضی یا تغییر یافته",
             waiting: "منتظر تأیید بالادستی",
+            reviewed: "تأیید نفر دوم",
+            confirm: "تأیید درخواست سرور",
             expired: "منقضی",
             verified: "راستی‌آزمایی شد",
             unknown: "نامشخص",
@@ -434,6 +484,76 @@ function App() {
           {date(a.observation.at)} · {a.observation.value}
         </p>
       )}
+      {a.request && (
+        <p>
+          <bdi>{a.request}</bdi> ·{" "}
+          {t(
+            "Verify this request in the MCP dashboard before continuing.",
+            "پیش از ادامه، همین درخواست را در داشبورد MCP بررسی کنید.",
+          )}
+        </p>
+      )}
+      {a.owner && (
+        <>
+          <strong>
+            {t("Independent review", "بازبینی مستقل")} · {a.owner}
+          </strong>
+          <div className="row">
+            {[false, true].map((approve) => (
+              <B
+                key={String(approve)}
+                onClick={() =>
+                  mutate("approvals/" + a.key + "/review", {
+                    approve,
+                    request: a.request,
+                  })
+                }
+              >
+                {approve
+                  ? t("Dashboard approval checked", "تأیید داشبورد بررسی شد")
+                  : t("Reject", "رد")}
+              </B>
+            ))}
+          </div>
+        </>
+      )}
+      {a.status === "confirm" && a.challenge && (
+        <div className="row">
+          {[false, true].map((approve) => (
+            <B
+              key={String(approve)}
+              onClick={() =>
+                mutate("approvals/" + a.key + "/confirmation", {
+                  approve,
+                  challenge: a.challenge,
+                })
+              }
+            >
+              {approve
+                ? t("Confirm upstream action", "تأیید عملیات سرور")
+                : t("Decline", "رد")}
+            </B>
+          ))}
+        </div>
+      )}
+      {a.status === "reviewed" && (
+        <B
+          disabled={approving}
+          onClick={async () => {
+            setApproving(true);
+            try {
+              await mutate("approvals/" + a.key + "/resume", {});
+            } finally {
+              setApproving(false);
+            }
+          }}
+        >
+          {t(
+            "Continue approved request once",
+            "ادامه درخواست تأییدشده برای یک بار",
+          )}
+        </B>
+      )}
       {a.status === "unknown" && (
         <B onClick={() => mutate("approvals/" + a.key + "/reconcile", {})}>
           {t("Read current identity", "خواندن نام کنونی")}
@@ -451,9 +571,14 @@ function App() {
               key={String(ok)}
               variant={ok ? "primary" : "outline"}
               onClick={async () => {
-                await mutate("approvals/" + a.key + "/decision", {
-                  approve: ok,
-                });
+                setApproving(true);
+                try {
+                  await mutate("approvals/" + a.key + "/decision", {
+                    approve: ok,
+                  });
+                } finally {
+                  setApproving(false);
+                }
                 if (chat) R(await api("chats/" + chat));
               }}
             >
@@ -519,14 +644,30 @@ function App() {
                 {[
                   { key: "pin", name: t("Pinned", "سنجاق‌شده") },
                   ...state.folders,
-                  { key: "", name: t("Recent", "اخیر") },
+                  ...Array.from(
+                    new Set(
+                      history
+                        .filter((x) => !x.folder && !x.pinned)
+                        .map((x) =>
+                          new Date(x.updated).toLocaleDateString(
+                            fa ? "fa-IR" : "en-GB",
+                          ),
+                        ),
+                    ),
+                    (name) => ({ key: "", name }),
+                  ),
                 ].map((f) => {
                   const items = history.filter(
-                    (x) => (x.pinned ? "pin" : x.folder || "") === f.key,
+                    (x) =>
+                      (x.pinned ? "pin" : x.folder || "") === f.key &&
+                      (f.key ||
+                        new Date(x.updated).toLocaleDateString(
+                          fa ? "fa-IR" : "en-GB",
+                        ) === f.name),
                   );
                   if (!items.length && (!f.key || f.key === "pin")) return null;
                   return (
-                    <div key={f.key}>
+                    <div key={f.key || f.name}>
                       <div className="row">
                         <small>{f.name}</small>
                         {f.key && f.key !== "pin" && (
@@ -558,6 +699,23 @@ function App() {
                     </div>
                   );
                 })}
+                {more && (
+                  <B
+                    variant="ghost"
+                    onClick={async () => {
+                      const r = await api(
+                        "history?kind=chat&before=" +
+                          more +
+                          "&q=" +
+                          encodeURIComponent(query),
+                      );
+                      Results((v) => [...v, ...r.items]);
+                      More(r.next);
+                    }}
+                  >
+                    {t("Load older chats", "گفت‌وگوهای قدیمی‌تر")}
+                  </B>
+                )}
               </nav>
               <footer>
                 {links.map(([k, Icon, name]) => (
@@ -649,6 +807,20 @@ function App() {
                 busy={!!running}
                 label={t("Conversation", "گفت‌وگو")}
               >
+                {older && rows.length >= 150 && (
+                  <B
+                    variant="outline"
+                    onClick={async () => {
+                      const page = await previous(rows, chat);
+                      Older(page.length === 150);
+                      R((v) =>
+                        v[0]?.key === rows[0].key ? [...page, ...v] : v,
+                      );
+                    }}
+                  >
+                    {t("Earlier messages", "پیام‌های قبلی")}
+                  </B>
+                )}
                 {!rows.length && (
                   <div className="welcome">
                     <i>
@@ -723,6 +895,18 @@ function App() {
                     </Message>
                     <div className="row meta">
                       <small>{date(r.created)}</small>
+                      {r.config.files?.map((k) => {
+                        const f = state.files.find((x) => x.key === k);
+                        return f ? (
+                          <a key={k} href={"/api/files/" + k} download={f.name}>
+                            {f.name}
+                          </a>
+                        ) : (
+                          <small key={k}>
+                            {t("File removed", "فایل حذف شده")}
+                          </small>
+                        );
+                      })}
                       {rows.filter((x) => x.parent === r.parent).length > 1 &&
                         rows
                           .filter((x) => x.parent === r.parent)
@@ -730,7 +914,12 @@ function App() {
                             <B
                               key={x.key}
                               variant={x.key === r.key ? "outline" : "ghost"}
-                              onClick={() => go("chat", chat, x.key)}
+                              onClick={() => {
+                                let leaf = x.key;
+                                for (const child of rows)
+                                  if (child.parent === leaf) leaf = child.key;
+                                go("chat", chat, leaf);
+                              }}
                             >
                               {i + 1}
                             </B>
@@ -774,6 +963,24 @@ function App() {
                                   {x.value}
                                   {"\n"}
                                   {date(x.at)} · {x.call || x.ref}
+                                </pre>
+                              ),
+                            }))}
+                          />
+                        )}
+                        {!!r.timeline?.length && (
+                          <AgentActivity
+                            status="complete"
+                            summary={t(
+                              "Run timeline and usage",
+                              "روند اجرا و مصرف",
+                            )}
+                            items={r.timeline.map((item, i) => ({
+                              id: String(i),
+                              type: "text",
+                              content: (
+                                <pre dir="ltr">
+                                  {JSON.stringify(item, null, 2)}
                                 </pre>
                               ),
                             }))}
@@ -896,9 +1103,12 @@ function App() {
                           <Voice
                             demo={state.demo}
                             rows={rows}
-                            send={(v) => void send(v, undefined, true)}
+                            busy={busy || !!running}
+                            send={(v, k, s) =>
+                              void send(v, undefined, true, k, s)
+                            }
                             interrupt={() => {
-                              if (running)
+                              if (running?.config.voice)
                                 void api("runs/" + running.key + "/cancel", {});
                             }}
                           />
@@ -955,13 +1165,13 @@ function App() {
                   t("Conversation", "گفت‌وگو")}
               </h1>
               {section === "approvals" &&
-                (state.approvals.length
-                  ? state.approvals.map(review)
+                (state.approvals.length + state.reviews.length
+                  ? [...state.reviews, ...state.approvals].map(review)
                   : t("No requests", "درخواستی نیست"))}
               {section === "manage" && (
                 <>
                   <B onClick={() => go("chat", key)}>{t("Back", "بازگشت")}</B>
-                  {state.chats
+                  {allChats
                     .filter((c) => c.key === key)
                     .map((c) => (
                       <div key={key} className="stack">
@@ -1046,7 +1256,12 @@ function App() {
                           <B
                             key={ext}
                             onClick={async () => {
-                              const data: Row[] = await api("chats/" + key);
+                              let data: Row[] = await api("chats/" + key);
+                              while (data.length && data.length % 150 === 0) {
+                                const page = await previous(data, key);
+                                if (!page.length) break;
+                                data = [...page, ...data];
+                              }
                               download(
                                 "relay." + ext,
                                 ext === "json"

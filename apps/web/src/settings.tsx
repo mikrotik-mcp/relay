@@ -1,14 +1,7 @@
+import { Operations } from "./operations";
 import { Admin } from "./admin";
-import { useState } from "react";
-import {
-  api,
-  Button as B,
-  Input,
-  Pick,
-  useLang,
-  download,
-  type State,
-} from "./ui";
+import { useEffect, useState } from "react";
+import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
 import { policy, reads } from "../../../packages/core/catalog";
 export function Settings({
   section,
@@ -35,26 +28,34 @@ export function Settings({
   const [from, From] = useState(""),
     [to, To] = useState(""),
     [group, Group] = useState("day");
-  const usage = state.usage.filter(
-    (r) =>
-      (!from || r.created.slice(0, 10) >= from) &&
-      (!to || r.created.slice(0, 10) <= to),
-  );
-  const totals = new Map<
-    string,
-    { n: number; cost: number; unknown: number }
-  >();
-  for (const a of usage) {
-    const k =
-      group === "model"
-        ? a.model
-        : a.created.slice(0, group === "day" ? 10 : 7);
-    const row = totals.get(k) ?? { n: 0, cost: 0, unknown: 0 };
-    row.n++;
-    if (a.micros == null) row.unknown++;
-    else row.cost += a.micros;
-    totals.set(k, row);
-  }
+  const [usage, Ledger] = useState<State["usage"]>(state.usage);
+  const [nextPage, NextPage] = useState("");
+  const [totals, Totals] = useState<
+    { _id: string; n: number; cost: number; unknown: number; audioMs: number }[]
+  >([]);
+  const period = new URLSearchParams({ from, to }).toString();
+  useEffect(() => {
+    let active = true;
+    if (section === "usage") {
+      Ledger([]);
+      Totals([]);
+      NextPage("");
+      if (from && to && from > to) return;
+      Promise.all([
+        api("history?kind=usage&" + period),
+        api("usage?group=" + group + "&" + period),
+      ]).then(([page, summary]) => {
+        if (active) {
+          Ledger(page.items);
+          NextPage(page.next);
+          Totals(summary);
+        }
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [state, section, group, period]);
   const format = (micros: number) =>
     new Intl.NumberFormat(document.documentElement.lang, {
       style: "currency",
@@ -72,6 +73,20 @@ export function Settings({
       tool: string;
     }[]
   >([]);
+  const [watch, Watch] = useState(false),
+    [live, Live] = useState<{
+      at: string;
+      subscribed: boolean;
+      devices: { device: string; value: string | null }[];
+    }>();
+  useEffect(() => {
+    Live(undefined);
+    if (!mcp || !watch || section !== "devices") return;
+    const source = new EventSource("/api/devices/" + mcp + "/live");
+    source.onmessage = (e) => Live(JSON.parse(e.data));
+    source.onerror = () => Live(undefined);
+    return () => source.close();
+  }, [watch, mcp, section]);
   const servers = state.profiles.filter((p) => p.adapter === "mcp");
   if (section === "devices")
     return (
@@ -91,6 +106,46 @@ export function Settings({
             "Add an MCP connection in Settings.",
             "در تنظیمات یک اتصال MCP اضافه کنید.",
           )
+        )}
+        {mcp && (
+          <B
+            variant="outline"
+            aria-pressed={watch}
+            onClick={() => Watch(!watch)}
+          >
+            {watch
+              ? t("Stop monitoring", "توقف پایش")
+              : t("Monitor Safe Mode", "پایش Safe Mode")}
+          </B>
+        )}
+        {watch && (
+          <div role="status">
+            {live ? (
+              <>
+                <small>
+                  {new Date(live.at).toLocaleString()} ·{" "}
+                  {live.subscribed
+                    ? t("Subscribed", "اشتراک فعال")
+                    : t("Periodic checks", "بررسی دوره‌ای")}
+                </small>
+                {live.devices.map((d) => (
+                  <p key={d.device}>
+                    <bdi>{d.device}</bdi> ·{" "}
+                    {d.value ?? t("Unavailable", "نامشخص")}
+                  </p>
+                ))}
+              </>
+            ) : (
+              t("Connecting…", "در حال اتصال…")
+            )}
+          </div>
+        )}
+        {mcp && state.role !== "viewer" && (
+          <Operations
+            key={mcp}
+            {...{ mcp, state, reload }}
+            devices={servers.find((s) => s.key === mcp)?.devices ?? []}
+          />
         )}
         <Pick
           value={operation}
@@ -171,6 +226,17 @@ export function Settings({
           {t("Requests this month", "درخواست‌های این ماه")} · {state.requests} /{" "}
           {state.policy.limit}
         </strong>
+        <p role="status">
+          {t("Monthly estimates and holds", "برآورد و رزرو ماهانه")} ·{" "}
+          {state.unpriced ? t("Unknown", "نامشخص") : format(state.micros)}{" "}
+          {state.policy.cap != null && (
+            <>
+              / {format(state.policy.cap)}{" "}
+              {state.micros >= state.policy.cap * 0.8 &&
+                t("Budget warning", "هشدار بودجه")}
+            </>
+          )}
+        </p>
         {state.requests >= state.policy.limit * 0.8 && (
           <p role="status">
             {t(
@@ -180,8 +246,23 @@ export function Settings({
           </p>
         )}
         <small>
-          {t("Latest 150 attempts · UTC", "۱۵۰ درخواست اخیر به وقت UTC")}
+          {usage.length} ·{" "}
+          {t("Loaded attempts · UTC", "درخواست‌های بارگذاری‌شده · UTC")}
         </small>
+        {nextPage && (
+          <B
+            variant="outline"
+            onClick={async () => {
+              const page = await api(
+                "history?kind=usage&" + period + "&before=" + nextPage,
+              );
+              Ledger((v) => [...v, ...page.items]);
+              NextPage(page.next);
+            }}
+          >
+            {t("Load older usage", "سوابق قدیمی‌تر")}
+          </B>
+        )}
         <div className="row flex-wrap">
           <Input
             type="date"
@@ -197,37 +278,24 @@ export function Settings({
             ["day", t("Day", "روز")],
             ["month", t("Month", "ماه")],
             ["model", t("Model", "مدل")],
+            ["provider", t("Provider", "سرویس")],
+            ["agent", t("Agent version", "نسخه عامل")],
           ]}
           value={group}
           set={Group}
         />
-        {[...totals].map(([key, row]) => (
-          <div key={key}>
-            <bdi>{key}</bdi> · {row.n} ·{" "}
-            {row.unknown
-              ? row.unknown + " " + t("unknown costs", "هزینه نامشخص")
-              : format(row.cost)}
+        {totals.map((row) => (
+          <div key={row._id}>
+            <bdi>{row._id || "—"}</bdi> · {row.n} ·{" "}
+            {row.unknown < row.n && format(row.cost)}{" "}
+            {row.unknown > 0 &&
+              row.unknown + " " + t("unknown costs", "هزینه نامشخص")}{" "}
+            {row.audioMs > 0 && row.audioMs / 1000 + " s"}
           </div>
         ))}
         <B
-          onClick={() =>
-            download(
-              "usage.csv",
-              "UTC,model,input,output,USD,milliseconds\n" +
-                usage
-                  .map((a) =>
-                    [
-                      a.created,
-                      a.model.replace(/[^\w.]/g, "_"),
-                      a.input,
-                      a.output,
-                      a.micros == null ? "" : a.micros / 1e6,
-                      a.ms,
-                    ].join(","),
-                  )
-                  .join("\n"),
-            )
-          }
+          disabled={!totals.length}
+          onClick={() => location.assign("/api/usage?csv=1&" + period)}
         >
           CSV
         </B>
@@ -241,6 +309,7 @@ export function Settings({
               )}{" "}
               · {a.ms} ms
             </p>
+            {a.audioMs != null ? <span>{a.audioMs / 1000} s · </span> : null}
             {t("Tokens in / out", "توکن ورودی و خروجی")} {a.input ?? "—"} /{" "}
             {a.output ?? "—"} ·{" "}
             {a.micros == null
@@ -259,21 +328,36 @@ export function Settings({
             {p.name} · {p.adapter} · {p.model}
           </bdi>
           <div className="row">
-            {["openai", "responses", "mcp"].includes(p.adapter) &&
-              p.key !== "demo" && (
-                <B
-                  variant="outline"
-                  onClick={async () =>
-                    R(
-                      JSON.stringify(
-                        await api("profiles/" + p.key + "/test", {}),
-                      ),
-                    )
-                  }
-                >
-                  {t("Test", "آزمون")}
-                </B>
-              )}
+            {p.discovery && (
+              <small>
+                {p.discovery.listed
+                  ? t("Model listed", "مدل در فهرست است")
+                  : t("Model not listed", "مدل در فهرست نیست")}{" "}
+                · {new Date(p.discovery.testedAt).toLocaleString()}
+              </small>
+            )}
+            {p.adapter !== "mcp" && (
+              <small>
+                {t("Declared", "تعریف‌شده")} ·{" "}
+                {p.tools ? t("tools", "ابزار") : t("text", "متن")}{" "}
+                {p.vision ? t("and vision", "و تصویر") : ""}
+              </small>
+            )}
+            {p.key !== "demo" && (
+              <B
+                variant="outline"
+                onClick={async () => {
+                  R(
+                    JSON.stringify(
+                      await api("profiles/" + p.key + "/test", {}),
+                    ),
+                  );
+                  await reload();
+                }}
+              >
+                {t("Test", "آزمون")}
+              </B>
+            )}
             {state.role === "admin" && !["demo", "lab"].includes(p.key) && (
               <B
                 variant="outline"
@@ -325,6 +409,10 @@ export function Settings({
             await api("profiles", {
               ...fields,
               key: editing || undefined,
+              timeoutMs: Number(fields.timeoutMs || 30000),
+              contextTokens: fields.contextTokens
+                ? Number(fields.contextTokens)
+                : null,
               inputPrice: fields.inputPrice ? Number(fields.inputPrice) : null,
               outputPrice: fields.outputPrice
                 ? Number(fields.outputPrice)
@@ -366,19 +454,39 @@ export function Settings({
           />
           <Input
             name="secret"
-            label={t("API key or MCP bearer", "کلید مدل یا توکن MCP")}
+            label={t(
+              "API key, MCP bearer or OAuth client secret",
+              "کلید مدل، توکن MCP یا رمز کلاینت OAuth",
+            )}
             type="password"
             autoComplete="new-password"
           />
           {adapter === "mcp" ? (
-            <Input
-              name="devices"
-              defaultValue={edit?.devices.join(",")}
-              label={t(
-                "Allowed aliases, comma separated",
-                "نام روترها با ویرگول انگلیسی",
-              )}
-            />
+            <>
+              <Input
+                label="OAuth issuer"
+                name="issuer"
+                defaultValue={edit?.issuer}
+              />
+              <Input
+                label="OAuth client ID"
+                name="clientId"
+                defaultValue={edit?.clientId}
+              />
+              <Input
+                label="OAuth scopes"
+                name="oauthScope"
+                defaultValue={edit?.oauthScope}
+              />
+              <Input
+                name="devices"
+                defaultValue={edit?.devices.join(",")}
+                label={t(
+                  "Allowed aliases, comma separated",
+                  "نام روترها با ویرگول انگلیسی",
+                )}
+              />
+            </>
           ) : (
             <>
               <Input
@@ -404,6 +512,23 @@ export function Settings({
                 {t("Vision", "تصویر")} {vision ? "✓" : "—"}
               </B>
             </>
+          )}
+          {adapter !== "mcp" && (
+            <Input
+              name="timeoutMs"
+              defaultValue={String(edit?.timeoutMs ?? 30000)}
+              label={t("Model timeout (ms)", "مهلت پاسخ مدل (میلی‌ثانیه)")}
+            />
+          )}
+          {adapter !== "mcp" && (
+            <Input
+              name="contextTokens"
+              defaultValue={edit?.contextTokens?.toString()}
+              label={t(
+                "Provider context token ceiling for budgets",
+                "سقف توکن مدل برای رزرو بودجه",
+              )}
+            />
           )}
           <Input
             name="inputPrice"

@@ -1,4 +1,5 @@
-import { reserve } from "./meter";
+import { canResume, humanConfirmation, NotRun } from "./review";
+import { reserve, settle, estimate } from "./meter";
 import { blob } from "./files";
 import { streamText, tool, isStepCount, type ModelMessage } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
@@ -14,7 +15,7 @@ import {
   type Profile,
   type Turn,
 } from "./contracts";
-import { connection, clean, transport } from "./security";
+import { connection, clean, transport, physicalKey } from "./security";
 import { connect, openSession } from "./mcp";
 import { isDeepStrictEqual } from "node:util";
 export function model(p: Profile, request: typeof fetch = transport(p)) {
@@ -74,6 +75,7 @@ export async function start(
   const workspacePolicy = (await get(workspace, "policy", "active"))?.data;
   const selectedProvider = await connection(scope, t.provider);
   if (selectedProvider.adapter === "mcp") throw Error("provider");
+  const limits = agent ? (await get(scope, "version", agent))?.data : undefined;
   const record = {
     scope,
     key,
@@ -85,6 +87,7 @@ export async function start(
     output: "",
     config: {
       ...config,
+      timeout: limits?.timeout ?? 60,
       revision: selectedProvider.revision,
       policyVersion: workspacePolicy?.version ?? "",
       workspacePrompt: workspacePolicy?.instructions ?? "",
@@ -126,6 +129,7 @@ async function generate(
   t: Turn,
   cfg: {
     workspacePrompt: string;
+    timeout: number;
     revision: string;
     instructions: string;
     override: string;
@@ -134,14 +138,16 @@ async function generate(
 ) {
   const { key } = t,
     abort = new AbortController(),
-    signal = AbortSignal.any([abort.signal, AbortSignal.timeout(60000)]);
+    signal = AbortSignal.any([
+      abort.signal,
+      AbortSignal.timeout(cfg.timeout * 1000),
+    ]);
   controllers.set(scope + key, abort);
   let seq = 0,
     output = "",
-    status = "failed",
-    attempt = "",
-    started = 0,
-    first: number | undefined;
+    status = "failed";
+  // The SDK can dispatch the next step while the consumer is persisting the previous one.
+  const pending: { attempt: string; started: number; first?: number }[] = [];
   const emit = async (data: object) => {
     await events.insertOne({
       scope,
@@ -204,6 +210,7 @@ async function generate(
       : undefined;
     if (cfg.agent && (!version || version.revision !== provider.revision))
       throw Error("version");
+    const maxOutputTokens: number = version?.tokens ?? 1400;
     const operations: string[] | undefined = version?.operations;
     const toolsAllowed =
       !operations &&
@@ -304,6 +311,7 @@ async function generate(
             await emit({ type: "unavailable", ...error });
           }
         }
+      await emit({ type: "comparison", observations });
       messages.push({
         role: "user",
         content:
@@ -317,26 +325,59 @@ async function generate(
         Object.assign(
           async (input: RequestInfo | URL, init?: RequestInit) => {
             const user = await check();
-            const limit =
-              (await get(user.workspace, "policy", "active"))?.data.limit ??
-              10000;
-            await reserve(scope, limit);
+            const policy = (await get(user.workspace, "policy", "active"))
+              ?.data;
             if (
               (await connection(scope, t.provider)).revision !==
               provider.revision
             )
               throw Error("revoked");
-            return transport(provider)(input, init);
+            const attempt = uid();
+            pending.push({ attempt, started: Date.now() });
+            await entries.insertOne(
+              entry(scope, "usage", attempt, {
+                run: key,
+                chat,
+                provider: t.provider,
+                model: provider.model,
+                agent: cfg.agent,
+                state: "started",
+                currency: "USD",
+                priceRevision: provider.revision,
+                inputPrice: provider.inputPrice,
+                outputPrice: provider.outputPrice,
+              }),
+            );
+            await reserve(scope, policy?.limit ?? 10000, new Date(), {
+              attempt,
+              cap: policy?.cap ?? null,
+              max: estimate(provider, provider.contextTokens, maxOutputTokens),
+            });
+            return transport(provider)(input, {
+              ...init,
+              signal: AbortSignal.any([
+                signal,
+                init?.signal ?? signal,
+                AbortSignal.timeout(provider.timeoutMs),
+              ]),
+            });
           },
           { preconnect: fetch.preconnect },
         ),
       ),
       maxRetries: 0,
-      maxOutputTokens: 1400,
+      maxOutputTokens,
       abortSignal: signal,
       system: [
         policy,
         cfg.workspacePrompt,
+        version
+          ? version.format === "changes"
+            ? "Report only changes and unavailable devices. Mark missing baselines."
+            : version.format === "table"
+              ? "Present findings as a Markdown table."
+              : "Write a concise incident report."
+          : "",
         cfg.instructions,
         cfg.override,
         "Selected device aliases: " + t.devices.join(", "),
@@ -368,30 +409,12 @@ async function generate(
         : undefined,
       stopWhen: [isStepCount(4), () => proposed],
       onError: () => {},
-      onStepStart: async () => {
-        await check();
-        attempt = uid();
-        started = Date.now();
-        first = undefined;
-        await entries.insertOne(
-          entry(scope, "usage", attempt, {
-            run: key,
-            chat,
-            provider: t.provider,
-            model: provider.model,
-            agent: cfg.agent,
-            state: "started",
-            inputPrice: provider.inputPrice,
-            outputPrice: provider.outputPrice,
-          }),
-        );
-      },
     });
     let last = 0;
     for await (const part of result.fullStream) {
       signal.throwIfAborted();
       if (part.type === "text-delta") {
-        first ??= Date.now() - started;
+        if (pending[0]) pending[0].first ??= Date.now() - pending[0].started;
         output += part.text;
         if (Date.now() - last > 100) {
           await emit({ type: "text", output: clean(output) });
@@ -405,31 +428,28 @@ async function generate(
       )
         throw Error("failed");
       if (part.type === "finish-step") {
+        const { attempt, started, first } = pending[0];
         const { inputTokens, outputTokens } = part.usage;
-        const cost =
-          inputTokens != null &&
-          outputTokens != null &&
-          provider.inputPrice != null &&
-          provider.outputPrice != null
-            ? inputTokens * provider.inputPrice +
-              outputTokens * provider.outputPrice
-            : null;
-        await entries.updateOne(
-          { scope, kind: "usage", key: attempt },
-          {
-            $set: {
-              "data.state": "done",
-              "data.input": inputTokens ?? null,
-              "data.output": outputTokens ?? null,
-              "data.cached":
-                part.usage.inputTokenDetails.cacheReadTokens ?? null,
-              "data.micros": cost,
-              "data.ms": Date.now() - started,
-              "data.first": first ?? null,
-            },
-          },
+        const cost = estimate(
+          provider,
+          inputTokens ?? null,
+          outputTokens ?? null,
         );
-        attempt = "";
+        await settle(scope, attempt, cost, {
+          "data.input": inputTokens ?? null,
+          "data.output": outputTokens ?? null,
+          "data.cached": part.usage.inputTokenDetails.cacheReadTokens ?? null,
+          "data.ms": Date.now() - started,
+          "data.first": first ?? null,
+        });
+        await emit({
+          type: "usage",
+          attempt,
+          input: inputTokens ?? null,
+          output: outputTokens ?? null,
+          micros: cost,
+        });
+        pending.shift();
       }
     }
     if (!output && !proposed) throw Error("empty");
@@ -438,7 +458,7 @@ async function generate(
     status = abort.signal.aborted ? "cancelled" : "failed";
   } finally {
     controllers.delete(scope + key);
-    if (attempt)
+    for (const { attempt, started } of pending)
       await entries.updateOne(
         { scope, kind: "usage", key: attempt },
         { $set: { "data.state": status, "data.ms": Date.now() - started } },
@@ -448,6 +468,11 @@ async function generate(
       { $set: { status, output: clean(output) } },
     );
     await emit({ type: "end", status });
+    if (cfg.agent)
+      await entries.updateOne(
+        { scope, kind: "agent", "data.running": key },
+        { $unset: { "data.running": "", "data.lease": "" } },
+      );
     if (cfg.agent)
       await entries.insertOne(
         entry(scope, "notification", key, {
@@ -460,8 +485,19 @@ async function generate(
   }
 }
 
-export async function decide(scope: string, key: string, approve: boolean) {
-  const filter = { scope, key, kind: "approval", "data.status": "proposed" };
+export async function decide(
+  scope: string,
+  key: string,
+  approve: boolean,
+  resume = false,
+) {
+  if (resume) await canResume(scope, key);
+  const filter = {
+    scope,
+    key,
+    kind: "approval",
+    "data.status": resume ? "reviewed" : "proposed",
+  };
   const row = await entries.findOne(filter);
   if (!row) throw Error("conflict");
   const a = row.data;
@@ -477,22 +513,33 @@ export async function decide(scope: string, key: string, approve: boolean) {
     return status;
   };
   const claimed = await entries.updateOne(filter, {
-    $set: { "data.status": "checking" },
+    $set: { "data.status": "checking", "data.continued": resume },
   });
   if (!claimed.modifiedCount) throw Error("conflict");
   if (!approve) return finish("rejected");
   if (a.expires <= Date.now()) return finish("expired");
   let dispatched = false;
-  const lock = entry("system", "lock", a.device, { scope, key });
+
   let held = false;
   let c: Awaited<ReturnType<typeof openSession>> | undefined;
   try {
-    await entries.insertOne(lock);
+    const mcp = await connection(scope, a.mcp);
+    await entries.insertOne(
+      entry("system", "lock", physicalKey(mcp, a.device), { scope, key }),
+    );
     held = true;
     const user = await active(scope);
     if (user.role === "viewer") return finish("denied");
-    const mcp = await connection(scope, a.mcp);
-    c = await openSession(mcp, AbortSignal.timeout(35000));
+    c = await openSession(mcp, AbortSignal.timeout(90000), undefined, {
+      device: a.device,
+      ask: async () => {
+        if (!(await humanConfirmation(scope, key, a.expires))) return false;
+        return (
+          (await active(scope)).role !== "viewer" &&
+          (await connection(scope, a.mcp)).revision === mcp.revision
+        );
+      },
+    });
     const plan = await c.plan(a.device, a.name);
     const before = await c.observe("get_system_identity", a.device);
     const safe = await c.observe("safe_mode_status", a.device);
@@ -510,7 +557,11 @@ export async function decide(scope: string, key: string, approve: boolean) {
       return finish("stale");
     if (
       (await active(scope)).role === "viewer" ||
-      !(await turns.findOne({ scope, key: a.run, status: "review" }))
+      !(await turns.findOne({
+        scope,
+        key: a.run,
+        status: resume ? "reviewed" : "review",
+      }))
     )
       return finish("denied");
     if (a.expires <= Date.now()) return finish("expired");
@@ -530,20 +581,21 @@ export async function decide(scope: string, key: string, approve: boolean) {
     );
     return finish(after.value === a.name ? "verified" : "unknown", after.value);
   } catch (e) {
-    return finish(
-      e instanceof Error && e.message === "waiting"
-        ? "waiting"
-        : dispatched
-          ? "unknown"
-          : "denied",
-    );
+    if (dispatched && e instanceof NotRun) {
+      await entries.updateOne(
+        { _id: row._id, scope },
+        { $set: { "data.request": e.request } },
+      );
+      return finish(e.rejected ? "rejected" : "waiting");
+    }
+    return finish(dispatched ? "unknown" : "denied");
   } finally {
     await c?.close();
     if (held)
       await entries.deleteOne({
         scope: "system",
         kind: "lock",
-        key: a.device,
+        "data.scope": scope,
         "data.key": key,
       });
   }

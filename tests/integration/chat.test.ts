@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-const origin = "http://localhost:4391";
+const origin = process.env.ORIGIN ?? "http://localhost:4391";
 let cookie = "";
 async function api(path: string, body?: object) {
   const r = await fetch(origin + "/api/" + path, {
@@ -41,6 +41,33 @@ test("Persian evidence, idempotency, scoped event replay, plain chat", async () 
   const rows = await api("chats/" + key);
   expect(rows.length).toBe(1);
   expect(rows[0].output).toContain("17%");
+  expect(rows[0].config.workspacePrompt).toBeUndefined();
+  const totals = await api("usage?group=model");
+  expect(
+    totals.find((r: { _id: string }) => r._id === "relay-lab").unknown,
+  ).toBeGreaterThanOrEqual(2);
+  expect(await api("usage?from=1990-01-01&to=1990-01-02")).toEqual([]);
+  const csv = await fetch(origin + "/api/usage?csv=1", { headers: { cookie } });
+  expect(csv.headers.get("content-disposition")).toContain("usage.csv");
+  expect(await csv.text()).toContain("relay_lab");
+  expect((await fetch(origin + "/api/usage?csv=1")).status).toBe(401);
+  expect(await api("chats/" + key + "?before=" + rows[0].cursor)).toHaveLength(
+    0,
+  );
+  expect(
+    (await api("history?kind=chat&q=lab-edge")).items.some(
+      (x: { key: string }) => x.key === key,
+    ),
+  ).toBe(true);
+  expect(
+    (await api("history?kind=chat&q=" + encodeURIComponent(".*[("))).items
+      .length,
+  ).toBe(0);
+  expect(
+    (await api("history?kind=usage")).items.filter(
+      (x: { run: string }) => x.run === body.key,
+    ),
+  ).toHaveLength(2);
   const run = await api(path, {
     ...body,
     key: crypto.randomUUID(),

@@ -1,11 +1,20 @@
+import { usage, dates, range } from "./usage";
+import { discover } from "../../packages/core/discovery";
+import { ObjectId } from "mongodb";
+import { incidents } from "../../packages/core/incidents";
+import {
+  proposeOperation,
+  applyOperation,
+} from "../../packages/core/operations";
+import { answer, inbox, secondReview } from "../../packages/core/review";
 import { admin } from "./admin";
 import { voice } from "./voice";
-import { websocket } from "hono/bun";
-import { upload, blob, remove } from "../../packages/core/files";
+import { websocket } from "@hono/bun";
+import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
 import { reports } from "./reports";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { serveStatic } from "hono/bun";
+import { serveStatic } from "@hono/bun";
 import { streamSSE } from "hono/streaming";
 import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
@@ -40,9 +49,8 @@ import {
   connection,
   demo,
   endpoint,
-  transport,
 } from "../../packages/core/security";
-import { connect } from "../../packages/core/mcp";
+import { connect, openSession } from "../../packages/core/mcp";
 const origin = z.url().parse(process.env.ORIGIN);
 const secure = origin.startsWith("https:");
 if (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
@@ -161,10 +169,15 @@ app.post("/api/logout", async (c) => {
 });
 app.get("/api/state", async (c) => {
   const scope = c.get("scope");
+  const probes = new Map(
+    (await list(scope, "discovery")).map((r) => [r.key, r.data]),
+  );
   const profiles = (await list(scope, "profile")).map(({ key, data }) => ({
     key,
     ...data,
     secret: undefined,
+    discovery:
+      probes.get(key)?.revision === data.revision ? probes.get(key) : undefined,
   }));
   if (demo)
     for (const k of ["demo", "lab"])
@@ -180,12 +193,14 @@ app.get("/api/state", async (c) => {
     instructions: "",
     limit: 10000,
   };
-  const requests =
-    (await get(scope, "monthly", new Date().toISOString().slice(0, 7)))?.data
-      .requests ?? 0;
+  const monthly = (
+    await get(scope, "monthly", new Date().toISOString().slice(0, 7))
+  )?.data;
   return c.json({
     policy,
-    requests,
+    requests: monthly?.requests ?? 0,
+    micros: monthly?.micros ?? 0,
+    unpriced: monthly?.unpriced ?? 0,
     files: await rows("file"),
     notifications: await rows("notification"),
     demo,
@@ -196,10 +211,62 @@ app.get("/api/state", async (c) => {
     folders: await rows("folder"),
     instructions:
       (await get(scope, "instructions", "current"))?.data.text ?? guidance,
+    operations: c.get("role") === "viewer" ? [] : await rows("operation"),
     approvals: await rows("approval"),
+    reviews: c.get("role") === "viewer" ? [] : await inbox(scope),
     usage: await rows("usage"),
   });
 });
+app.get("/api/devices/:id/live", async (c) => {
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id")),
+    p = await connection(scope, key);
+  const signal = AbortSignal.any([
+    c.req.raw.signal,
+    AbortSignal.timeout(60000),
+  ]);
+  return streamSSE(c, async (s) => {
+    const session = await openSession(p, signal);
+    try {
+      let dirty = true;
+      const subscribed = await session
+        .watch(() => {
+          dirty = true;
+        })
+        .catch(() => false);
+      for (let i = 0; i < 18 && !s.aborted && !signal.aborted; i++) {
+        if (dirty || i % 5 === 0) {
+          dirty = false;
+          await active(scope);
+          if ((await connection(scope, key)).revision !== p.revision) return;
+          const devices = await session.live();
+          if ((await connection(scope, key)).revision !== p.revision) return;
+          await s.writeSSE({
+            data: JSON.stringify({ devices, subscribed, at: new Date() }),
+          });
+        }
+        await s.sleep(3000);
+      }
+    } finally {
+      await session.close();
+    }
+  });
+});
+app.post("/api/incidents", async (c) =>
+  c.json(await incidents(c.get("scope"), await c.req.json())),
+);
+app.post("/api/operations", async (c) =>
+  c.json({ key: await proposeOperation(c.get("scope"), await c.req.json()) }),
+);
+app.post("/api/operations/:id", async (c) =>
+  c.json({
+    status: await applyOperation(
+      c.get("scope"),
+      id.parse(c.req.param("id")),
+      await c.req.json(),
+    ),
+  }),
+);
 app.post("/api/devices/:id/check", async (c) => {
   const scope = c.get("scope");
   const request = z
@@ -238,6 +305,11 @@ app.post("/api/profiles", async (c) => {
       .extend({ key: z.uuid().optional() })
       .parse(await c.req.json());
   endpoint(p.url, p.adapter);
+  if (
+    (p.clientId || p.issuer || p.oauthScope) &&
+    !(p.adapter === "mcp" && p.issuer && p.clientId && p.oauthScope && p.secret)
+  )
+    return c.body(null, 400);
   if (p.adapter !== "mcp" && !p.model.trim()) return c.body(null, 400);
   if (await get(scope, "profile", key))
     await entries.deleteMany({
@@ -264,19 +336,18 @@ app.post("/api/profiles/:id/test", async (c) => {
       ms: Date.now() - at,
     });
   }
-  if (p.adapter !== "openai" && p.adapter !== "responses")
-    return c.body(null, 422);
-  const r = await transport(p)(p.url.replace(/\/$/, "") + "/models", {
-    headers: { authorization: "Bearer " + p.secret },
-  });
-  if (!r.ok) return c.body(null, 422);
-  const models = z
-    .object({ data: z.array(z.object({ id: label })) })
-    .parse(await r.json());
-  return c.json({
-    models: models.data.slice(0, 100).map((x) => x.id),
+  const models = await discover(p);
+  const result = {
+    models,
     ms: Date.now() - at,
+    testedAt: new Date(),
+    listed: models.includes(p.model),
+  };
+  await save(c.get("scope"), "discovery", p.key, {
+    ...result,
+    revision: p.revision,
   });
+  return c.json(result);
 });
 app.delete("/api/profiles/:id", async (c) => {
   if (c.get("role") !== "admin") return c.body(null, 403);
@@ -290,10 +361,8 @@ app.delete("/api/profiles/:id", async (c) => {
 app.post("/api/instructions", async (c) => {
   const scope = c.get("scope"),
     text =
-      z
-        .string()
-        .max(4000)
-        .parse((await c.req.json()).text) || guidance;
+      z.strictObject({ text: z.string().max(4000) }).parse(await c.req.json())
+        .text || guidance;
   await entries.insertOne(entry(scope, "instruction-version", uid(), { text }));
   await save(scope, "instructions", "current", { text });
   return c.json({ ok: true });
@@ -301,7 +370,7 @@ app.post("/api/instructions", async (c) => {
 app.post("/api/folders", async (c) => {
   const key = uid();
   await save(c.get("scope"), "folder", key, {
-    name: label.parse((await c.req.json()).name),
+    name: z.strictObject({ name: label }).parse(await c.req.json()).name,
   });
   return c.json({ key });
 });
@@ -315,10 +384,66 @@ app.delete("/api/folders/:id", async (c) => {
   );
   return c.json({ ok: true });
 });
+const cursor = z
+  .string()
+  .regex(/^[0-9a-f]{24}$/)
+  .optional();
+app.get("/api/usage", usage);
+app.get("/api/history", async (c) => {
+  const scope = c.get("scope");
+  const { kind, before, q, from, to } = z
+    .strictObject({
+      ...range,
+      kind: z.enum(["chat", "usage"]),
+      before: cursor,
+      q: z.string().max(120).default(""),
+    })
+    .parse(c.req.query());
+  const pattern = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const search = { $regex: pattern, $options: "i" };
+  const filter = {
+    scope,
+    kind,
+    ...dates(from, to),
+    ...(before ? { _id: { $lt: new ObjectId(before) } } : {}),
+  };
+  const rows = await entries
+    .find(
+      q && kind === "chat"
+        ? {
+            ...filter,
+            $or: [
+              { "data.title": search },
+              {
+                key: {
+                  $in: await turns.distinct(
+                    "chat",
+                    { scope, $or: [{ input: search }, { output: search }] },
+                    { maxTimeMS: 3000 },
+                  ),
+                },
+              },
+            ],
+          }
+        : filter,
+    )
+    .sort({ _id: -1 })
+    .limit(151)
+    .maxTimeMS(3000)
+    .toArray();
+  return c.json({
+    items: rows
+      .slice(0, 150)
+      .map(({ key, data, created }) => ({ key, ...data, created })),
+    next: rows.length > 150 ? rows[149]._id.toHexString() : null,
+  });
+});
 app.post("/api/chats", async (c) => {
   const key = uid();
   await save(c.get("scope"), "chat", key, {
-    title: clean(label.parse((await c.req.json()).title)),
+    title: clean(
+      z.strictObject({ title: label }).parse(await c.req.json()).title,
+    ),
     updated: Date.now(),
   });
   return c.json({ key });
@@ -365,31 +490,51 @@ app.get("/api/chats/:id", async (c) => {
   const scope = c.get("scope"),
     chat = id.parse(c.req.param("id"));
   if (!(await get(scope, "chat", chat))) return c.body(null, 404);
+  const before = cursor.parse(c.req.query("before"));
   const rows = await turns
     .find(
-      { scope, chat },
+      {
+        scope,
+        chat,
+        ...(before ? { _id: { $lt: new ObjectId(before) } } : {}),
+      },
       {
         projection: {
           scope: 0,
-          _id: 0,
+          "config.workspacePrompt": 0,
           "config.instructions": 0,
           "config.override": 0,
         },
       },
     )
-    .sort({ created: -1 })
+    .sort({ _id: -1 })
     .limit(150)
     .toArray();
   const evidence = await events
     .find(
-      { scope, run: { $in: rows.map((r) => r.key) }, "data.type": "evidence" },
-      { projection: { run: 1, data: 1 } },
+      {
+        scope,
+        run: { $in: rows.map((r) => r.key) },
+        "data.type": {
+          $in: ["evidence", "comparison", "usage", "unavailable"],
+        },
+      },
+      { projection: { run: 1, data: 1, created: 1 } },
     )
+    .sort({ seq: 1 })
     .toArray();
   return c.json(
-    rows.reverse().map((r) => ({
+    rows.reverse().map(({ _id, ...r }) => ({
       ...r,
-      evidence: evidence.filter((e) => e.run === r.key).map((e) => e.data),
+      cursor: _id.toHexString(),
+      evidence: evidence
+        .filter((e) => e.run === r.key && e.data.type === "evidence")
+        .map((e) => e.data),
+      timeline: r.config.agent
+        ? evidence
+            .filter((e) => e.run === r.key && e.data.type !== "evidence")
+            .map((e) => ({ at: e.created, ...e.data }))
+        : [],
     })),
   );
 });
@@ -466,6 +611,36 @@ app.post("/api/approvals/:id/reconcile", async (c) => {
     await m.close();
   }
 });
+app.post("/api/approvals/:id/confirmation", async (c) => {
+  const { approve, challenge } = z
+    .strictObject({ approve: z.boolean(), challenge: z.uuid() })
+    .parse(await c.req.json());
+  await answer(c.get("scope"), id.parse(c.req.param("id")), challenge, approve);
+  return c.json({ ok: true });
+});
+app.post("/api/approvals/:id/review", async (c) => {
+  const { approve, request } = z
+    .strictObject({ approve: z.boolean(), request: id })
+    .parse(await c.req.json());
+  await secondReview(
+    c.get("scope"),
+    id.parse(c.req.param("id")),
+    request,
+    approve,
+  );
+  return c.json({ ok: true });
+});
+app.post("/api/approvals/:id/resume", async (c) => {
+  z.strictObject({}).parse(await c.req.json());
+  return c.json({
+    status: await decide(
+      c.get("scope"),
+      id.parse(c.req.param("id")),
+      true,
+      true,
+    ),
+  });
+});
 app.post("/api/approvals/:id/decision", async (c) => {
   const { approve } = z
     .strictObject({ approve: z.boolean() })
@@ -522,6 +697,10 @@ const server = Bun.serve({
   websocket,
   idleTimeout: 100,
 });
+const cleanup = () =>
+  sweepFiles().catch(() => console.warn("File retention check failed"));
+void cleanup();
+setInterval(cleanup, 3600000).unref();
 console.log("Relay ready on port", server.port);
 process.on("SIGTERM", async () => {
   await server.stop();

@@ -1,3 +1,10 @@
+import { bearer } from "./oauth";
+import {
+  ResourceUpdatedNotificationSchema,
+  ToolListChangedNotificationSchema,
+  ElicitRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { checkNotRun } from "./review";
 import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
@@ -19,13 +26,31 @@ const shape = z
     type: z.literal("object"),
     properties: z.record(z.string(), z.unknown()).default({}),
   })
-  .passthrough();
+  .loose();
 export function extract(s: string) {
   const sections = s.split("JSON schema:\n");
   if (sections.length !== 2 || s.length > 64000) throw Error("schema");
   return shape.parse(JSON.parse(sections[1].split("\n\n")[0]));
 }
 const write = "set_system_identity";
+export const controlled = [
+  "enable_safe_mode",
+  "commit_safe_mode",
+  "rollback_safe_mode",
+  "begin_transaction",
+  "add_transaction_step",
+  "verify_transaction",
+  "commit_transaction",
+  "abort_transaction",
+  "get_transaction_status",
+  "add_schedule",
+  "list_schedules",
+  "run_schedule_now",
+  "remove_schedule",
+  "memory_find_similar_incidents",
+  "memory_get_evidence",
+] as const;
+export type Controlled = (typeof controlled)[number];
 type Args = Record<string, unknown>;
 function validate(schema: Args, args: Args) {
   const { properties } = shape.parse(schema);
@@ -67,13 +92,41 @@ export async function openSession(
   p: Profile,
   signal: AbortSignal,
   progress?: (value: number) => void,
+  confirmation?: { device: string; ask: () => Promise<boolean> },
 ) {
   if (p.adapter !== "mcp") throw Error("mcp");
-  const client = new Client({ name: "relay", version: "1.0" });
+  const client = new Client(
+    { name: "relay", version: "1.0" },
+    { capabilities: confirmation ? { elicitation: { form: {} } } : {} },
+  );
+  let dispatching = false,
+    asked = false;
+  if (confirmation)
+    client.setRequestHandler(ElicitRequestSchema, async ({ params }) => {
+      if (
+        !dispatching ||
+        asked ||
+        params.mode === "url" ||
+        !params.message.includes("(set_system_identity)") ||
+        !params.message.endsWith('on device "' + confirmation.device + '"?') ||
+        Object.keys(params.requestedSchema.properties).join() !== "approved" ||
+        params.requestedSchema.properties.approved?.type !== "boolean"
+      )
+        return { action: "decline" as const };
+      asked = true;
+      return (await confirmation.ask())
+        ? { action: "accept" as const, content: { approved: true } }
+        : { action: "decline" as const };
+    });
+  let invalid = false;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+    invalid = true;
+  });
+  const secret = await bearer(p, signal);
   const remote = new StreamableHTTPClientTransport(new URL(p.url), {
     fetch: transport(p),
     requestInit: {
-      headers: p.secret ? { Authorization: "Bearer " + p.secret } : {},
+      headers: secret ? { Authorization: "Bearer " + secret } : {},
     },
   });
   const close = async () => {
@@ -98,10 +151,11 @@ export async function openSession(
     } while (cursor);
     const listed = new Set(catalog.keys());
     async function call(name: string, args: Args) {
+      if (invalid) throw Error("stale");
       validate(catalog.get(name)!, args);
       const r = await client.callTool({ name, arguments: args }, undefined, {
         signal,
-        timeout: 15000,
+        timeout: dispatching ? 70000 : 15000,
         onprogress: (x) => progress?.(x.progress),
       });
       const text = z
@@ -109,8 +163,7 @@ export async function openSession(
         .parse(r.content)
         .map((x) => x.text ?? "")
         .join("\n");
-      if (/pending.*approval.*not run|not run.*pending.*approval/i.test(text))
-        throw Error("waiting");
+      checkNotRun(text);
       if (
         r.isError ||
         /^(?:denied|access denied|error|failed|unsupported|permission denied)/im.test(
@@ -128,6 +181,7 @@ export async function openSession(
       if (
         ![
           ...reads,
+          ...controlled,
           write,
           "get_access_scope",
           "list_mikrotik_devices",
@@ -137,7 +191,11 @@ export async function openSession(
       if (!catalog.has(name)) {
         await call("find_tools", { query: name });
         const result = await call("describe_tool", { name });
-        catalog.set(name, extract(result.text));
+        catalog.set(
+          name,
+          z.object({ inputSchema: shape }).safeParse(result.structured).data
+            ?.inputSchema ?? extract(result.text),
+        );
       }
       return shape.parse(catalog.get(name));
     }
@@ -273,15 +331,113 @@ export async function openSession(
         ms: Date.now() - started,
       };
     }
+    async function operation(
+      tool: Controlled,
+      device: string,
+      fields: Args,
+      reason: string,
+    ) {
+      if (
+        !controlled.includes(tool) ||
+        !devices.includes(device) ||
+        "device" in fields ||
+        "reason" in fields
+      )
+        throw Error("scope");
+      const schema = await resolve(tool);
+      const args: Args = { ...fields };
+      if ("device" in schema.properties) args.device = device;
+      else if (tool.endsWith("safe_mode") && names.length !== 1)
+        throw Error("scope");
+      if ("reason" in schema.properties) args.reason = reason;
+      validate(schema, args);
+      const r = await invoke(tool, args);
+      const text = r.text.split("Tool call ID:")[0].trim();
+      if (
+        !text ||
+        /^(?:not run|cannot |refused|invalid |no open transaction)/im.test(text)
+      )
+        throw Error("unsupported");
+      return {
+        text: clean(text).slice(0, 8000),
+        structured: r.structured,
+        call: r.call,
+      };
+    }
+    const fingerprint = async (tools: readonly Controlled[]) =>
+      createHash("sha256")
+        .update(
+          JSON.stringify([
+            p.revision,
+            version,
+            devices,
+            access.split("Tool call ID:")[0].trim(),
+            await Promise.all(tools.map(resolve)),
+          ]),
+        )
+        .digest("hex");
+    async function watch(notify: () => void) {
+      const features = client.getServerCapabilities()?.resources;
+      if (!features?.subscribe) return false;
+      const { resources } = await client.listResources(
+        {},
+        { signal, timeout: 5000 },
+      );
+      const uris = resources
+        .map((r) => r.uri)
+        .filter((x) =>
+          [
+            "mikrotik://live/devices",
+            "mikrotik://live/status",
+            "mikrotik://live/safe-mode",
+          ].includes(x),
+        );
+      if (!uris.length) return false;
+      // Only a refresh signal crosses the resource boundary. Never relay raw fleet data.
+      client.setNotificationHandler(ResourceUpdatedNotificationSchema, (n) => {
+        if (uris.includes(n.params.uri)) notify();
+      });
+      for (const uri of new Set(uris))
+        await client.subscribeResource({ uri }, { signal, timeout: 5000 });
+      return true;
+    }
+    async function live() {
+      if (
+        (await invoke("get_access_scope", { denials: 0 })).text
+          .split("Tool call ID:")[0]
+          .trim() !== access.split("Tool call ID:")[0].trim()
+      )
+        throw Error("scope");
+      const rows = [];
+      for (const d of devices.slice(0, 8)) {
+        try {
+          rows.push(await observe("safe_mode_status", d));
+        } catch {
+          rows.push({ device: d, value: null });
+        }
+      }
+      return rows;
+    }
     return {
       devices,
+      operation,
+      fingerprint,
+      watch,
+      live,
       version,
       sessionId: () => remote.sessionId,
       close,
       observe,
       plan: (device: string, name: string) => plan(write, device, name),
-      apply: async (device: string, name: string) =>
-        invoke(write, (await plan(write, device, name)).args),
+      apply: async (device: string, name: string) => {
+        const payload = (await plan(write, device, name)).args;
+        dispatching = true;
+        try {
+          return await invoke(write, payload);
+        } finally {
+          dispatching = false;
+        }
+      },
     };
   } catch (e) {
     await close();

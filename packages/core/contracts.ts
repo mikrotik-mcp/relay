@@ -9,10 +9,15 @@ export const profile = z.strictObject({
   adapter: z.enum(["openai", "responses", "anthropic", "google", "mcp"]),
   url: z.url().max(512),
   model: z.string().max(100),
+  clientId: z.string().trim().max(200).default(""),
+  issuer: z.string().trim().max(512).default(""),
+  oauthScope: z.string().trim().max(512).default(""),
   secret: z.string().max(4096).default(""),
   tools: z.boolean(),
   vision: z.boolean().default(false),
   devices: z.array(alias).max(64).default([]),
+  timeoutMs: z.number().int().min(1000).max(60000).default(30000),
+  contextTokens: z.number().int().min(1).max(10000000).nullable().default(null),
   inputPrice: z.number().int().min(0).max(100000000).nullable().default(null),
   outputPrice: z.number().int().min(0).max(100000000).nullable().default(null),
 });
@@ -29,6 +34,7 @@ export const turn = z.strictObject({
   devices: z.array(alias).max(8).default([]),
   change: z.boolean().default(false),
   files: z.array(id).max(3).default([]),
+  voiceSession: z.uuid().optional(),
   voice: z.boolean().default(false),
 });
 export type Turn = z.infer<typeof turn>;

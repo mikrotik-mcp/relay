@@ -1,4 +1,5 @@
-import { upgradeWebSocket } from "hono/bun";
+import { upgradeWebSocket } from "@hono/bun";
+import { uid, entries, entry } from "../../packages/db";
 import { z } from "zod";
 import { demo } from "../../packages/core/security";
 import { active } from "../../packages/core/runner";
@@ -6,6 +7,8 @@ export const voice = upgradeWebSocket((c) => {
   const lang = c.req.param("lang");
   const url = lang === "fa" ? process.env.VOSK_FA : process.env.VOSK_EN;
   const scope = c.get("scope");
+  const session = uid(),
+    started = Date.now();
   let upstream: WebSocket | undefined,
     timer: ReturnType<typeof setTimeout>,
     sent = 0,
@@ -14,7 +17,7 @@ export const voice = upgradeWebSocket((c) => {
     onOpen(_, ws) {
       timer = setTimeout(() => ws.close(1000), 600000);
       if (demo) {
-        ws.send(JSON.stringify({ ready: true, fixture: true }));
+        ws.send(JSON.stringify({ ready: true, fixture: true, session }));
         return;
       }
       if (!url) {
@@ -24,7 +27,7 @@ export const voice = upgradeWebSocket((c) => {
       upstream = new WebSocket(url);
       upstream.onopen = () => {
         upstream!.send(JSON.stringify({ config: { sample_rate: 16000 } }));
-        ws.send(JSON.stringify({ ready: true }));
+        ws.send(JSON.stringify({ ready: true, session }));
       };
       upstream.onmessage = (e) => {
         try {
@@ -34,7 +37,12 @@ export const voice = upgradeWebSocket((c) => {
               text: z.string().max(2000).optional(),
             })
             .parse(JSON.parse(String(e.data)));
-          ws.send(JSON.stringify(msg));
+          ws.send(
+            JSON.stringify({
+              ...msg,
+              ...(msg.text?.trim() ? { utterance: uid() } : {}),
+            }),
+          );
         } catch {
           ws.close(1008);
         }
@@ -67,6 +75,7 @@ export const voice = upgradeWebSocket((c) => {
         if (sent === 8)
           ws.send(
             JSON.stringify({
+              utterance: uid(),
               text:
                 lang === "fa"
                   ? "مصرف CPU روتر lab-edge چقدره؟"
@@ -93,6 +102,18 @@ export const voice = upgradeWebSocket((c) => {
     onClose() {
       clearTimeout(timer);
       upstream?.close();
+      void entries
+        .insertOne(
+          entry(scope, "usage", session, {
+            model: demo ? "STT fixture" : "Vosk " + lang,
+            state: "closed",
+            audioMs: Math.min(sent, 3200) * 200,
+            ms: Date.now() - started,
+            micros: null,
+            provider: "speech",
+          }),
+        )
+        .catch(() => console.warn("Voice usage unavailable"));
     },
   };
 });

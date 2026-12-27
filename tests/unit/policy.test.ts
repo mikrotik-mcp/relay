@@ -56,3 +56,18 @@ test("cron is timezone aware and bounded through DST", () => {
   }
   expect(() => next({ ...spec, tz: "no/such" })).toThrow();
 });
+
+test("a missing wall time shifts across the gap and a repeated hour fires once", () => {
+  const spec = {
+    kind: "cron" as const,
+    version: "fixed",
+    tz: "America/New_York",
+  };
+  const spring = next({ ...spec, when: "30 2 * * *" }, new Date("2026-03-08"));
+  expect(spring[0].toISOString()).toBe("2026-03-08T07:30:00.000Z");
+  const fall = next({ ...spec, when: "30 1 * * *" }, new Date("2026-11-01"));
+  expect(fall.slice(0, 2).map((d) => d.toISOString())).toEqual([
+    "2026-11-01T05:30:00.000Z",
+    "2026-11-02T06:30:00.000Z",
+  ]);
+});

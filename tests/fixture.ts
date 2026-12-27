@@ -14,12 +14,42 @@ export const stats = {
   failRead: false,
   failAfterWrite: false,
   safeMode: false,
+  partial: false,
   disconnect: false,
   pending: false,
+  elicit: false,
 };
 const identities: Record<string, string> = {
   "lab-edge": "Edge",
   "lab-west": "West",
+};
+const safe = new Map<string, string>();
+const transactions = new Map<
+  string,
+  { label: string; steps: Map<string, string> }
+>();
+const audits = new Map<string, string>();
+const fleetFields: Record<string, string[]> = {
+  memory_find_similar_incidents: [
+    "entityName",
+    "query",
+    "limit",
+    "includeShared",
+  ],
+  memory_get_evidence: ["call_id"],
+  enable_safe_mode: ["device"],
+  rollback_safe_mode: ["device"],
+  commit_safe_mode: ["device"],
+  begin_transaction: ["devices", "commit_order", "assertions", "label"],
+  add_transaction_step: ["txn_id", "target_device", "command"],
+  verify_transaction: ["txn_id"],
+  commit_transaction: ["txn_id"],
+  abort_transaction: ["txn_id"],
+  get_transaction_status: ["txn_id"],
+  add_schedule: ["id", "devices", "tool", "cron"],
+  list_schedules: ["job_id"],
+  run_schedule_now: ["id"],
+  remove_schedule: ["id"],
 };
 const catalog = [
   "get_access_scope",
@@ -28,6 +58,7 @@ const catalog = [
   "describe_tool",
   "invoke_tool",
   ...reads,
+  ...Object.keys(fleetFields),
   "set_system_identity",
 ];
 function schema(name: string) {
@@ -39,7 +70,7 @@ function schema(name: string) {
     invoke_tool: ["name", "arguments"],
     set_system_identity: ["device", "name", "reason"],
   };
-  const required = fields[name] ?? ["device"];
+  const required = fleetFields[name] ?? fields[name] ?? ["device"];
   return {
     type: "object" as const,
     properties: Object.fromEntries(
@@ -47,11 +78,17 @@ function schema(name: string) {
         k,
         {
           type:
-            k === "arguments"
-              ? "object"
-              : k === "denials"
-                ? "integer"
-                : "string",
+            k === "limit"
+              ? "integer"
+              : k === "includeShared"
+                ? "boolean"
+                : ["devices", "assertions", "commit_order"].includes(k)
+                  ? "array"
+                  : k === "arguments"
+                    ? "object"
+                    : k === "denials"
+                      ? "integer"
+                      : "string",
         },
       ]),
     ),
@@ -61,13 +98,14 @@ function schema(name: string) {
 }
 const sessions = new Map<string, WebStandardStreamableHTTPServerTransport>();
 async function mcp(req: Request, full: boolean) {
-  const stateful = new URL(req.url).pathname === "/expiry";
+  const stateful = stats.elicit || new URL(req.url).pathname === "/expiry";
   const session = req.headers.get("mcp-session-id");
   if (stateful && session) {
     const current = sessions.get(session);
     if (!current) return new Response("Expired", { status: 404 });
     if (
       req.method === "POST" &&
+      !stats.elicit &&
       !stats.expired &&
       (await req.clone().json()).params?.name === "get_system_resources"
     ) {
@@ -113,6 +151,89 @@ async function mcp(req: Request, full: boolean) {
       return result("  devices     : lab-edge, lab-west");
     if (name === "list_mikrotik_devices")
       return result("• lab-edge (default): fixture\n• lab-west: fixture");
+    if (name === "memory_find_similar_incidents")
+      return result(
+        JSON.stringify({ cases: [{ match: "call_1", errors: 1 }] }),
+      );
+    if (name === "memory_get_evidence")
+      return result(
+        JSON.stringify({
+          action: {
+            device: "lab-edge",
+            tool: "get_system_identity",
+            id: args.call_id,
+            outcome: "ok",
+            ts: new Date().toISOString(),
+            input: "sensitive",
+          },
+        }),
+      );
+    if (name === "list_schedules")
+      return result(
+        audits.get(args.job_id) ?? "No scheduled audit called " + args.job_id,
+      );
+    if (name === "add_schedule") {
+      audits.set(
+        args.id,
+        "● " +
+          args.id +
+          " — " +
+          args.tool +
+          "\n   devices: " +
+          (args.devices as unknown as string[]).join(", "),
+      );
+      return result("Scheduled");
+    }
+    if (name === "run_schedule_now") return result("Started");
+    if (name === "remove_schedule") {
+      audits.delete(args.id);
+      return result("Removed");
+    }
+    if (name === "begin_transaction") {
+      const id = crypto.randomUUID();
+      transactions.set(id, { label: args.label, steps: new Map() });
+      return result("Transaction " + id + " opened over 2 devices");
+    }
+    const tx = transactions.get(args.txn_id);
+    if (tx) {
+      if (name === "add_transaction_step") {
+        tx.steps.set(args.target_device, args.command.split('"')[1]);
+        return result("Queued for '" + args.target_device + "'");
+      }
+      if (name === "get_transaction_status")
+        return result(
+          "Transaction: " +
+            args.txn_id +
+            " (LIVE)\nLabel: " +
+            tx.label +
+            "\nCommit order: " +
+            Array.from(tx.steps.keys()).join(" → ") +
+            "\n" +
+            Array.from(
+              tx.steps.keys(),
+              (d) => "  " + d + ": prepared (1 queued step(s))",
+            ).join("\n"),
+        );
+      if (name === "verify_transaction") {
+        for (const [d, v] of tx.steps) {
+          safe.set(d, identities[d]);
+          identities[d] = v;
+        }
+        return result("PREPARED and VERIFIED");
+      }
+      if (name === "commit_transaction" || name === "abort_transaction") {
+        for (const d of tx.steps.keys()) {
+          if (
+            name === "abort_transaction" ||
+            (stats.partial && d === "lab-west")
+          )
+            identities[d] = safe.get(d)!;
+          safe.delete(d);
+        }
+        transactions.delete(args.txn_id);
+        return result(stats.partial ? "PARTIAL —" : "COMMITTED —");
+      }
+    }
     if (!Object.hasOwn(identities, args.device)) return result("Denied", true);
     if (extra._meta?.progressToken != null)
       await extra.sendNotification({
@@ -143,15 +264,54 @@ async function mcp(req: Request, full: boolean) {
         ? result("Failed", true)
         : result("name: " + identities[args.device]);
     if (name === "set_system_identity") {
-      if (stats.pending) return result("Pending dashboard approval, not run");
+      if (stats.elicit) {
+        const response = await server.elicitInput({
+          message:
+            'Confirm write action "Set System Identity" (set_system_identity) on device "' +
+            args.device +
+            '"?',
+          requestedSchema: {
+            type: "object",
+            properties: { approved: { type: "boolean" } },
+            required: ["approved"],
+          },
+        });
+        if (response.action !== "accept" || !response.content?.approved)
+          return result(
+            "Not run: a person rejected this change (request apr_12345678).",
+            true,
+          );
+      }
+      if (stats.pending)
+        return result(
+          "Not run: this write change needs a person to approve it. Request apr_12345678 now waits in the dashboard (Access page, Approvals).",
+          true,
+        );
       identities[args.device] = args.name;
       stats.writes++;
       if (stats.failAfterWrite) stats.failRead = true;
       if (stats.disconnect) throw Error("connection lost");
       return result("Updated");
     }
+    if (name === "enable_safe_mode") {
+      safe.set(args.device, identities[args.device]);
+      return result("Safe mode ENABLED");
+    }
+    if (name === "rollback_safe_mode") {
+      identities[args.device] = safe.get(args.device)!;
+      safe.delete(args.device);
+      return result("Reverted");
+    }
+    if (name === "commit_safe_mode") {
+      safe.delete(args.device);
+      return result("Changes committed successfully.");
+    }
     if (name === "safe_mode_status")
-      return result(stats.safeMode ? "Safe mode is ACTIVE" : "inactive");
+      return result(
+        stats.safeMode || safe.has(args.device)
+          ? "Safe mode is ACTIVE"
+          : "inactive",
+      );
     if (name === "get_system_health") return result("temperature: 37 C");
     if (name === "list_interfaces")
       return result("ether1 running rx-error=0 tx-error=0");
