@@ -1,13 +1,114 @@
 import { Button } from "@/components/beui/components/motion/button/base";
-import { Input } from "@/components/boardui/base/input/input";
+import {
+  Input as BoardInput,
+  type InputProps,
+} from "@/components/boardui/base/input/input";
 import {
   Select,
   SelectTrigger,
   SelectContent,
   SelectItem,
 } from "@/components/beui/components/motion/select";
-import { createContext, useContext } from "react";
-export { Input, Button };
+import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  LockKeyhole,
+  Link2,
+  Mail,
+  UserRound,
+  CalendarDays,
+  Clock,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ai-elements/_ui/dialog";
+export { Button };
+export function Input({ className, label, type, ...props }: InputProps) {
+  const icons: Record<string, InputProps["leadingIcon"]> = {
+    password: LockKeyhole,
+    url: Link2,
+    email: Mail,
+    date: CalendarDays,
+    time: Clock,
+    username: UserRound,
+  };
+  const icon = icons[String(props.autoComplete)] ?? icons[type ?? ""];
+  return (
+    <BoardInput
+      leadingIcon={icon}
+      {...props}
+      type={type}
+      className={["relay-field", className].filter(Boolean).join(" ")}
+      label={label && <span className="field-name">{label}</span>}
+    />
+  );
+}
+type PromptRequest = {
+  label: string;
+  initial: string;
+  resolve: (value: string | null) => void;
+};
+const FieldContext = createContext<
+  (label: string, initial?: string) => Promise<string | null>
+>(() => Promise.resolve(null));
+export const useFieldPrompt = () => useContext(FieldContext);
+export function FieldPrompts({ children }: { children: ReactNode }) {
+  const [request, set] = useState<PromptRequest>();
+  const t = (en: string, fa: string) =>
+    document.documentElement.lang === "fa" ? fa : en;
+  const finish = (answer: string | null) => {
+    request?.resolve(answer);
+    set(undefined);
+  };
+  return (
+    <FieldContext.Provider
+      value={(label, initial = "") =>
+        new Promise((resolve) => set({ label, initial, resolve }))
+      }
+    >
+      {children}
+      <Dialog
+        open={!!request}
+        onOpenChange={(open) => {
+          if (!open) finish(null);
+        }}
+      >
+        {request && (
+          <DialogContent className="field-dialog" aria-describedby={undefined}>
+            <DialogTitle>{request.label}</DialogTitle>
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                finish(
+                  String(new FormData(e.currentTarget).get("value") ?? ""),
+                );
+              }}
+            >
+              <Input
+                autoFocus
+                name="value"
+                aria-label={request.label}
+                defaultValue={request.initial}
+              />
+              <div className="row">
+                <Button type="submit">{t("Save", "ذخیره")}</Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => finish(null)}
+                >
+                  {t("Cancel", "لغو")}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
+    </FieldContext.Provider>
+  );
+}
 export const Lang = createContext((en: string, _fa: string) => en);
 export const useLang = () => useContext(Lang);
 export function Pick({
@@ -68,10 +169,28 @@ export type Chat = {
   head?: string;
   instructions?: string;
 };
+export type RunEvent =
+  | { type: "phase"; phase: string; model?: string }
+  | { type: "call"; operation: string; device: string; modelCall: string }
+  | { type: "approval"; key: string; modelCall: string }
+  | {
+      type: "usage";
+      input: number | null;
+      output: number | null;
+      micros: number | null;
+    }
+  | { type: "unavailable"; device: string; operation: string }
+  | { type: "comparison"; observations: unknown[] };
 export type Row = {
   cursor: string;
-  timeline: unknown[];
-  config: { mcp: string; files: string[]; voice: boolean };
+  timeline: RunEvent[];
+  config: {
+    model?: string;
+    provider: string;
+    mcp: string;
+    files: string[];
+    voice: boolean;
+  };
   key: string;
   parent: string;
   created: string;
@@ -85,6 +204,7 @@ export type Row = {
     at: string;
     value: string;
     call?: string;
+    modelCall?: string;
   }[];
 };
 export type Plan = {
@@ -122,7 +242,7 @@ export type State = {
   chats: Chat[];
   folders: { name: string; key: string }[];
   profiles: (import("../../../packages/core/contracts").Profile & {
-    discovery?: { testedAt: string; listed: boolean };
+    discovery?: { testedAt: string; listed: boolean; models: string[] };
   })[];
   instructions: string;
   operations: {

@@ -235,7 +235,7 @@ export function CpuReading({ value }: { value?: string }) {
       <motion.path
         d="M12 63a50 50 0 0 1 100 0"
         fill="none"
-        stroke="var(--hot)"
+        stroke={percent === 0 ? "transparent" : "var(--hot)"}
         strokeWidth="9"
         strokeLinecap="round"
         initial={still ? false : { pathLength: 0 }}

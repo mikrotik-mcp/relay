@@ -516,7 +516,15 @@ app.get("/api/chats/:id", async (c) => {
         scope,
         run: { $in: rows.map((r) => r.key) },
         "data.type": {
-          $in: ["evidence", "comparison", "usage", "unavailable"],
+          $in: [
+            "phase",
+            "call",
+            "approval",
+            "evidence",
+            "comparison",
+            "usage",
+            "unavailable",
+          ],
         },
       },
       { projection: { run: 1, data: 1, created: 1 } },
@@ -530,11 +538,9 @@ app.get("/api/chats/:id", async (c) => {
       evidence: evidence
         .filter((e) => e.run === r.key && e.data.type === "evidence")
         .map((e) => e.data),
-      timeline: r.config.agent
-        ? evidence
-            .filter((e) => e.run === r.key && e.data.type !== "evidence")
-            .map((e) => ({ at: e.created, ...e.data }))
-        : [],
+      timeline: evidence
+        .filter((e) => e.run === r.key && e.data.type !== "evidence")
+        .map((e) => ({ at: e.created, ...e.data })),
     })),
   );
 });
@@ -581,7 +587,7 @@ app.get("/api/runs/:id/events", async (c) => {
         await s.writeSSE({ id: String(seq), data: JSON.stringify(e.data) });
         if (e.data.type === "end") return;
       }
-      await s.sleep(175);
+      await s.sleep(95);
     }
   });
 });

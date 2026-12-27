@@ -34,11 +34,11 @@ export async function discover(p: Profile, request = transport(p)) {
     return z
       .object({ models: z.array(z.object({ name: label })) })
       .parse(body)
-      .models.slice(0, 100)
+      .models.slice(0, 2000)
       .map((x) => x.name.replace(/^models\//, ""));
   return z
     .object({ data: z.array(z.object({ id: label })) })
     .parse(body)
-    .data.slice(0, 100)
+    .data.slice(0, 2000)
     .map((x) => x.id);
 }

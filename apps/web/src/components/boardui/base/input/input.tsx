@@ -209,6 +209,7 @@ export function InputBase({
             <Leading className={inputStyles.icon} aria-hidden />
           ) : null}
           <AriaInput
+            dir="auto"
             ref={ref}
             {...inputProps}
             className={cx(inputStyles.input, ctx.inputClassName, className)}

@@ -27,7 +27,6 @@ import {
   Activity,
   Archive,
   ArrowUpRight,
-  Copy,
   Cpu,
   FolderPlus,
   Globe,
@@ -37,7 +36,6 @@ import {
   PanelLeft,
   PenLine,
   Plus,
-  RefreshCw,
   Router,
   Settings2,
   ShieldCheck,
@@ -59,12 +57,16 @@ import {
   MessageScroller,
 } from "@/components/beui/components/agents/message";
 import { AISidebar } from "@/components/beui/components/agents/ai-sidebar";
-import { AgentActivity } from "@/components/beui/components/agents/agent-activity";
+import { StreamingResponse } from "@/components/beui/components/agents/streaming-response";
+import { ToolApproval } from "@/components/beui/components/agents/tool-approval";
+import { Models, Trace } from "./trace";
 import {
   api,
   Button as B,
   Input,
   Lang,
+  FieldPrompts,
+  useFieldPrompt,
   Pick,
   download,
   type State,
@@ -85,42 +87,8 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
-function CopyAnswer({
-  output,
-  label,
-  done,
-}: {
-  output: string;
-  label: string;
-  done: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <B
-      variant="ghost"
-      aria-label={copied ? done : label}
-      onClick={async () => {
-        await navigator.clipboard.writeText(output);
-        setCopied(true);
-      }}
-    >
-      {copied ? (
-        <span className="copied" role="status">
-          <Check />
-          {done}
-        </span>
-      ) : (
-        <Copy />
-      )}
-    </B>
-  );
-}
 function App() {
+  const ask = useFieldPrompt();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [, section = "chat", key = "", branch = ""] = path.split("/");
@@ -173,6 +141,7 @@ function App() {
   const [rows, R] = useState<Row[]>([]),
     [text, T] = useState(""),
     [provider, P] = useState(""),
+    [choice, setChoice] = useState(""),
     [mcp, M] = useState(""),
     [device, V] = useState(""),
     [change, C] = useState(false),
@@ -234,6 +203,10 @@ function App() {
   const models = state?.profiles.filter((x) => x.adapter !== "mcp") ?? [],
     servers = state?.profiles.filter((x) => x.adapter === "mcp") ?? [];
   const selected = models.find((x) => x.key === provider);
+  const activeModel =
+    choice && selected?.discovery?.models.includes(choice)
+      ? choice
+      : selected?.model;
   const devices = servers.find((x) => x.key === mcp)?.devices ?? [];
   const running = rows.find((x) => x.status === "running");
   function go(section = "chat", id?: string, branch?: string) {
@@ -305,6 +278,7 @@ function App() {
             const config = x.at(-1)?.config;
             if (config) {
               P(config.provider);
+              setChoice(config.model ?? "");
               M(config.mcp);
               V(config.devices[0] ?? "");
             }
@@ -317,24 +291,54 @@ function App() {
   }, [chat, state?.login]);
   useEffect(() => {
     if (!running) return;
+    let active = true;
     const stream = new EventSource("/api/runs/" + running.key + "/events");
+    let timeline: Row["timeline"] = [];
+    let evidence: Row["evidence"] = [];
     stream.onmessage = async (e) => {
       const data = JSON.parse(e.data);
-      if (data.type === "text")
+      if (data.type === "progress") {
+        G(String(data.n));
+        return;
+      }
+      if (data.type === "evidence") {
+        evidence = [...evidence, data];
+        G("");
+      }
+      if (
+        [
+          "phase",
+          "call",
+          "usage",
+          "approval",
+          "unavailable",
+          "comparison",
+        ].includes(data.type)
+      )
+        timeline = [...timeline, data];
+      if (data.type === "approval") void reload().catch(fail);
+      const snapshot = {
+        timeline,
+        evidence,
+        ...(data.type === "text" ? { output: data.output } : {}),
+      };
+      if (data.type !== "end")
         R((old) =>
-          old.map((x) =>
-            x.key === running.key ? { ...x, output: data.output } : x,
-          ),
+          old.map((x) => (x.key === running.key ? { ...x, ...snapshot } : x)),
         );
-      if (data.type === "call") G(data.operation + " · " + data.device);
       if (data.type === "end") {
         stream.close();
         G("");
-        R(await api("chats/" + chat));
+        const completed = await api("chats/" + chat);
+        if (!active) return;
+        R(completed);
         await reload();
       }
     };
-    return () => stream.close();
+    return () => {
+      active = false;
+      stream.close();
+    };
   }, [running?.key, chat]);
   function draftText(v: string) {
     T(v);
@@ -372,6 +376,7 @@ function App() {
         parent: chat ? parent : "",
         input,
         provider,
+        model: activeModel || undefined,
         mcp,
         devices: device ? [device] : [],
         files: files.map((f) => f.key),
@@ -673,23 +678,92 @@ function App() {
           } as Record<string, string>
         )[s] ?? s)
       : s;
+  async function decide(a: Plan, approve: boolean) {
+    if (approving) return;
+    setApproving(true);
+    try {
+      await mutate("approvals/" + a.key + "/decision", { approve });
+      if (chat) R(await api("chats/" + chat));
+    } finally {
+      setApproving(false);
+    }
+  }
   const review = (a: Plan) => (
-    <section className="plan" key={a.key}>
-      <strong>
-        {a.device} · {statusName(a.status)}
-      </strong>
-      <pre>
-        {a.tool} {JSON.stringify(a.args, null, 2)}
-      </pre>
-      <bdi>
-        {a.before} → {a.name}
-      </bdi>
-      <p>
-        {t(
-          "Changes advertised identity. Verify by reading it again. Restore the old name with a new approved change.",
-          "نام نمایشی روتر تغییر می‌کند و دوباره خوانده می‌شود. بازگردانی نام قبلی نیازمند تأیید تازه است.",
-        )}
-      </p>
+    <section key={a.key} className="review">
+      <ToolApproval
+        className="plan approval"
+        defaultOpen={a.status === "proposed"}
+        status={
+          a.status === "proposed"
+            ? approving
+              ? "approving"
+              : "pending"
+            : a.status === "verified"
+              ? "complete"
+              : a.status === "reviewed"
+                ? "approved"
+                : ["failed", "unknown", "stale"].includes(a.status)
+                  ? "error"
+                  : ["denied", "rejected", "expired", "cancelled"].includes(
+                        a.status,
+                      )
+                    ? "denied"
+                    : "running"
+        }
+        title={
+          <>
+            <bdi>{a.device}</bdi> ·{" "}
+            {t("Change router identity", "تغییر نام روتر")}
+          </>
+        }
+        tool={a.tool}
+        description={
+          <>
+            <span className="identity-diff">
+              <span>
+                <small>{t("Before", "نام قبلی")}</small>
+                <bdi>{a.before}</bdi>
+              </span>
+              <ArrowRight />
+              <span>
+                <small>{t("Proposed", "نام پیشنهادی")}</small>
+                <bdi>{a.name}</bdi>
+              </span>
+            </span>
+            {t(
+              "The identity is verified after writing. Restoring it requires another approved change.",
+              "نام پس از ثبت بررسی می‌شود. بازگردانی به تأیید دیگری نیاز دارد.",
+            )}
+          </>
+        }
+        parameters={[
+          {
+            id: "args",
+            label: t("Arguments", "پارامترها"),
+            value: <pre>{JSON.stringify(a.args, null, 2)}</pre>,
+          },
+          ...(a.status === "proposed"
+            ? [
+                {
+                  id: "expires",
+                  label: t("Expires", "انقضا"),
+                  value: date(new Date(a.expires).toISOString()),
+                },
+              ]
+            : []),
+        ]}
+        labels={{
+          approve: t("Approve change", "تأیید تغییر"),
+          deny: t("Reject", "رد"),
+          details: t("View details", "جزئیات"),
+          status:
+            approving && a.status === "proposed"
+              ? t("Submitting", "در حال ثبت")
+              : statusName(a.status),
+        }}
+        onApprove={() => void decide(a, true)}
+        onDeny={() => void decide(a, false)}
+      />
       {a.observation && (
         <p>
           {date(a.observation.at)} · {a.observation.value}
@@ -770,34 +844,6 @@ function App() {
           {t("Read current identity", "خواندن نام کنونی")}
         </B>
       )}
-      {a.status === "proposed" && (
-        <small>
-          {t("Expires", "انقضا")} · {date(new Date(a.expires).toISOString())}
-        </small>
-      )}
-      {a.status === "proposed" && (
-        <div className="row">
-          {[false, true].map((ok) => (
-            <B
-              key={String(ok)}
-              variant={ok ? "primary" : "outline"}
-              onClick={async () => {
-                setApproving(true);
-                try {
-                  await mutate("approvals/" + a.key + "/decision", {
-                    approve: ok,
-                  });
-                } finally {
-                  setApproving(false);
-                }
-                if (chat) R(await api("chats/" + chat));
-              }}
-            >
-              {ok ? t("Approve change", "تأیید تغییر") : t("Reject", "رد")}
-            </B>
-          ))}
-        </div>
-      )}
     </section>
   );
   return (
@@ -851,8 +897,8 @@ function App() {
                 <B
                   variant="ghost"
                   aria-label={t("Folder", "پوشه")}
-                  onClick={() => {
-                    const name = prompt(t("New folder", "پوشهٔ جدید"));
+                  onClick={async () => {
+                    const name = await ask(t("New folder", "پوشهٔ جدید"));
                     if (name) return mutate("folders", { name });
                   }}
                 >
@@ -1087,7 +1133,7 @@ function App() {
                           t("Chat without a router", "گفت‌وگو بدون روتر")
                         )}{" "}
                         ·{" "}
-                        {selected?.model ??
+                        {activeModel ??
                           t(
                             "Configure a model in Settings",
                             "مدل را در تنظیمات تعریف کنید",
@@ -1209,79 +1255,57 @@ function App() {
                             <Waypoints />
                             <strong>Relay</strong>
                             <small role="status">
-                              {r.status === "running"
-                                ? progress || t("Thinking…", "در حال بررسی…")
-                                : r.status === "done"
-                                  ? ""
-                                  : statusName(r.status)}
+                              {!["done", "running"].includes(r.status) &&
+                                statusName(r.status)}
                             </small>
                           </div>
-                          {!!r.evidence.length && (
-                            <AgentActivity
-                              status="complete"
-                              summary={t("View evidence", "مشاهدهٔ شواهد")}
-                              items={r.evidence.map((x) => ({
-                                type: "text",
-                                id: x.ref,
-                                content: (
-                                  <pre dir="ltr">
-                                    {x.tool} · {x.device}
-                                    {"\n"}
-                                    {x.value}
-                                    {"\n"}
-                                    {date(x.at)} · {x.call || x.ref}
-                                  </pre>
-                                ),
-                              }))}
-                            />
-                          )}
-                          {!!r.timeline?.length && (
-                            <AgentActivity
-                              status="complete"
-                              summary={t(
-                                "Run timeline and usage",
-                                "روند اجرا و مصرف",
-                              )}
-                              items={r.timeline.map((item, i) => ({
-                                id: String(i),
-                                type: "text",
-                                content: (
-                                  <pre dir="ltr">
-                                    {JSON.stringify(item, null, 2)}
-                                  </pre>
-                                ),
-                              }))}
-                            />
-                          )}
-                          <div className="answer" dir="auto">
-                            <Markdown
-                              remarkPlugins={[remarkGfm]}
-                              skipHtml
-                              components={{
-                                img: () => null,
-                                a: ({ children }) => <span>{children}</span>,
-                              }}
-                            >
-                              {r.output}
-                            </Markdown>
-                          </div>
+                          <Trace row={r} progress={progress} />
+                          <StreamingResponse
+                            status={
+                              r.status === "running"
+                                ? "streaming"
+                                : r.status === "failed"
+                                  ? "error"
+                                  : "complete"
+                            }
+                            copyText={r.output}
+                            showActions={r.status !== "review" || !!r.output}
+                            onRetry={
+                              running || r.status === "review"
+                                ? undefined
+                                : () => void send(r.input, r.parent)
+                            }
+                            labels={{
+                              copy: t("Copy", "کپی"),
+                              copied: t("Copied", "کپی شد"),
+                              retry: t("Regenerate", "تولید دوباره"),
+                            }}
+                          >
+                            <div className="answer" dir="auto">
+                              <Markdown
+                                remarkPlugins={[remarkGfm]}
+                                skipHtml
+                                components={{
+                                  p: ({ children }) => (
+                                    <p dir="auto">{children}</p>
+                                  ),
+                                  li: ({ children }) => (
+                                    <li dir="auto">{children}</li>
+                                  ),
+                                  td: ({ children }) => (
+                                    <td dir="auto">{children}</td>
+                                  ),
+                                  img: () => null,
+                                  a: ({ children }) => <span>{children}</span>,
+                                }}
+                              >
+                                {r.output}
+                              </Markdown>
+                            </div>
+                          </StreamingResponse>
                           {state.approvals
                             .filter((a) => a.run === r.key)
                             .map(review)}
-                          <div className="row meta">
-                            <CopyAnswer
-                              output={r.output}
-                              label={t("Copy", "کپی")}
-                              done={t("Copied", "کپی شد")}
-                            />
-                            <B
-                              variant="ghost"
-                              aria-label={t("Regenerate", "تولید دوباره")}
-                              onClick={() => send(r.input, r.parent)}
-                            >
-                              <RefreshCw />
-                            </B>
-                          </div>
                         </MessageContent>
                       </Message>
                     </article>
@@ -1342,7 +1366,10 @@ function App() {
                           "Select a new provider",
                           "سرویس جدید انتخاب کنید",
                         )}
-                        set={P}
+                        set={(k) => {
+                          P(k);
+                          setChoice("");
+                        }}
                         options={models.map((p) => [p.key, p.name])}
                       />
                     ) : (
@@ -1387,6 +1414,17 @@ function App() {
                             >
                               <Paperclip />
                             </B>
+                            <Models
+                              providers={models}
+                              selected={selected}
+                              model={activeModel ?? ""}
+                              disabled={!!running || busy}
+                              select={(k, v) => {
+                                P(k);
+                                setChoice(v);
+                                C(false);
+                              }}
+                            />
                           </>
                         }
                         className="prompt"
@@ -1401,13 +1439,7 @@ function App() {
                         onSubmit={(v) =>
                           send(v, branch === "root" ? "" : undefined)
                         }
-                        models={models.map((p) => ({
-                          value: p.key,
-                          label: p.name,
-                          icon: <Waypoints />,
-                        }))}
-                        model={provider}
-                        onModelChange={P}
+                        dir={text ? "auto" : t("ltr", "rtl")}
                         loading={!!running || busy}
                         onStop={() =>
                           running &&
@@ -1529,8 +1561,8 @@ function App() {
                             ]}
                           />
                           <B
-                            onClick={() => {
-                              const title = prompt(
+                            onClick={async () => {
+                              const title = await ask(
                                 t("Rename", "تغییر عنوان"),
                                 c.title,
                               );
@@ -1545,8 +1577,8 @@ function App() {
                             {t("Rename", "تغییر عنوان")}
                           </B>
                           <B
-                            onClick={() => {
-                              const instructions = prompt(
+                            onClick={async () => {
+                              const instructions = await ask(
                                 t("Chat instructions", "دستورهای چت"),
                                 c.instructions,
                               );
@@ -1640,6 +1672,8 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <MotionConfig reducedMotion="user">
-    <RouterProvider router={router} />
+    <FieldPrompts>
+      <RouterProvider router={router} />
+    </FieldPrompts>
   </MotionConfig>,
 );

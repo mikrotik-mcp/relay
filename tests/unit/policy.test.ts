@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { extract } from "../../packages/core/mcp";
+import { extract, readIdentity } from "../../packages/core/mcp";
 import { clean, endpoint } from "../../packages/core/security";
 import { read, rename } from "../../packages/core/contracts";
 test("gateway and nested targets never enter the policy", () => {
@@ -111,4 +111,16 @@ test("configured aliases can contain spaces while proposed identity values remai
     expect(
       read.safeParse({ device, operation: "get_system_resources" }).success,
     ).toBe(false);
+});
+
+test("existing names can include apostrophes without relaxing proposed names", () => {
+  const value = "West's-router";
+  expect(readIdentity("RouterOS\r\n  name: " + value + "\r\n")).toBe(value);
+  expect(readIdentity("", "روتر شعبه ۲")).toBe("روتر شعبه ۲");
+  expect(rename.safeParse({ name: value, device: "lab-edge" }).success).toBe(
+    false,
+  );
+  for (const invalid of ["a; b", "line\nnext", "sk-private", " "])
+    expect(() => readIdentity("", invalid)).toThrow();
+  expect(() => readIdentity("name:\nother: nope")).toThrow();
 });

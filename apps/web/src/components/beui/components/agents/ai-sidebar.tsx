@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { InputBase } from "@/components/boardui/base/input/input";
 
 import {
   ArrowDown,
@@ -511,7 +512,9 @@ function ResourceRow({
       </span>
 
       {renaming ? (
-        <input
+        <InputBase
+          size="small"
+          fieldClassName="relay-rename"
           ref={inputRef}
           value={draft}
           aria-label={`Rename ${row.item.label}`}

@@ -34,6 +34,7 @@ export const turn = z.strictObject({
   input: z.string().trim().min(1).max(8000),
   parent: id.or(z.literal("")).default(""),
   provider: id,
+  model: label.optional(),
   mcp: id.or(z.literal("")).default(""),
   devices: z.array(alias).max(8).default([]),
   change: z.boolean().default(false),

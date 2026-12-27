@@ -301,3 +301,45 @@ test("trusted form elicitation never treats chat as confirmation", async () => {
     stats.elicit = false;
   }
 }, 15000);
+
+test("model selection must belong to this profile's current discovery", async () => {
+  const model = "fixture-choice";
+  const submit = () =>
+    start(scope, chat, {
+      key: uid(),
+      input: "hello",
+      provider: "demo",
+      mcp: "",
+      devices: [],
+      files: [],
+      change: false,
+      parent: "",
+      voice: false,
+      model,
+    });
+  await expect(submit()).rejects.toThrow("model");
+  await entries.insertOne(
+    entry(scope, "discovery", "demo", { revision: "old", models: [model] }),
+  );
+  await expect(submit()).rejects.toThrow("model");
+  await entries.updateOne(
+    { scope, kind: "discovery", key: "demo" },
+    { $set: { "data.revision": "demo1" } },
+  );
+  const key = await submit();
+  for (let i = 0; i < 60; i++) {
+    const row = await turns.findOne({ scope, key });
+    if (row?.status === "running") {
+      await Bun.sleep(100);
+      continue;
+    }
+    expect(row?.status).toBe("done");
+    expect(row?.config.model).toBe(model);
+    expect(
+      (await entries.findOne({ scope, kind: "usage", "data.run": key }))?.data
+        .model,
+    ).toBe(model);
+    return;
+  }
+  throw Error("timeout");
+});

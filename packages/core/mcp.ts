@@ -33,6 +33,19 @@ export function extract(s: string) {
   return shape.parse(JSON.parse(sections[1].split("\n\n")[0]));
 }
 const write = "set_system_identity";
+
+// Existing RouterOS names are display data. New names still require identityName.
+export function readIdentity(raw: string, structured?: unknown) {
+  const name =
+    structured ?? raw.match(/^[ \t]*name:[ \t]*([^\r\n]+?)[ \t]*$/m)?.[1];
+  return z
+    .string()
+    .min(1)
+    .max(63)
+    .regex(/^[\p{L}\p{M}\p{N}_. '’()-]+$/u)
+    .refine((v) => v.trim().length > 0 && clean(v) === v)
+    .parse(name);
+}
 export const controlled = [
   "enable_safe_mode",
   "commit_safe_mode",
@@ -296,9 +309,7 @@ export async function openSession(
         if (!cpu || Number(cpu) > 100 || !uptime) throw Error("parser");
         value = "CPU " + cpu + "% · uptime " + uptime;
       } else if (name === "get_system_identity")
-        value = identityName.parse(
-          structured?.name ?? raw.match(/^\s*name:\s*([\w.-]+)\s*$/m)?.[1],
-        );
+        value = readIdentity(raw, structured?.name);
       else if (name === "list_dhcp_leases" || name === "list_wireguard_peers") {
         const count =
           raw.match(/\((\d+)\)/)?.[1] ??

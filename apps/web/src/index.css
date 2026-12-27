@@ -2,7 +2,13 @@
 @import "./components/boardui/styles/globals.css";
 @import "../styles/agents.css";
 @import "../styles/animations.css";
-@import "@fontsource-variable/vazirmatn";
+@font-face {
+  font-family: Estedad;
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../styles/estedad/estedad.woff2") format("woff2");
+}
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -15,7 +21,7 @@
   --color-popover-foreground: var(--popover-foreground);
 }
 html:root {
-  --font-inter: "Instrument Sans", "Vazirmatn Variable", sans-serif;
+  --font-inter: "Instrument Sans", "Estedad", sans-serif;
   --ink: #192438;
   --sub: #5f6c7f;
   --surface: #fff;
@@ -1268,5 +1274,406 @@ nav .truncate {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Field focus runs from the leading contact to the edge of the active input. */
+.relay-field {
+  gap: 7px;
+  min-width: 0;
+}
+.relay-field .field-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 520;
+  transition: color 0.18s;
+}
+.relay-field .field-name::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 0 1px var(--sub) inset;
+  border-radius: 50%;
+  transition:
+    transform 0.28s var(--ease),
+    background 0.18s;
+}
+.relay-field:focus-within .field-name {
+  color: var(--accent);
+}
+.relay-field:focus-within .field-name::before {
+  background: var(--hot);
+  box-shadow: 0 0 0 3px var(--tint);
+  transform: scale(1.12);
+}
+main .relay-field .bg-background-tertiary-default,
+.field-dialog .relay-field .bg-background-tertiary-default {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  box-shadow: 0 2px 3px #16223c06;
+  min-height: 44px;
+  padding-inline: 12px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.22s;
+  overflow: hidden;
+  color: var(--sub);
+}
+.relay-field input {
+  color: var(--ink);
+  text-align: start;
+  font-family: inherit;
+  padding-inline: 0;
+  outline: none;
+}
+.relay-field svg {
+  width: 17px;
+  margin-inline-end: 7px;
+}
+.relay-field
+  input:is(
+    [type="url"],
+    [type="email"],
+    [type="password"],
+    [type="number"],
+    [type="date"],
+    [type="time"],
+    [type="datetime-local"]
+  ) {
+  direction: ltr;
+}
+main .relay-field .bg-background-tertiary-default:focus-within,
+.field-dialog .relay-field .bg-background-tertiary-default:focus-within {
+  outline: none;
+  border-color: var(--hot);
+  box-shadow: 0 0 0 3px var(--tint);
+  color: var(--accent);
+}
+.relay-field .bg-background-tertiary-default::after,
+.prompt::after,
+[data-slot="command-input-wrapper"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--hot);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.36s var(--ease);
+  pointer-events: none;
+}
+:dir(rtl):is(.relay-field, .prompt, [data-slot="command-input-wrapper"])::after,
+.relay-field:dir(rtl) .bg-background-tertiary-default::after {
+  transform-origin: right;
+}
+.relay-field:focus-within .bg-background-tertiary-default::after,
+.prompt:focus-within::after,
+[data-slot="command-input-wrapper"]:focus-within::after {
+  transform: scaleX(1);
+}
+.prompt::after {
+  margin-inline: 21px;
+}
+.search input {
+  padding-inline: 34px 50px;
+  direction: inherit;
+}
+.model-trigger {
+  height: 33px;
+  padding: 4px 9px;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+  border-radius: 8px;
+  max-width: min(48%, 255px);
+  background: var(--paper);
+  color: var(--ink);
+}
+.model-trigger bdi {
+  direction: ltr;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-trigger svg:first-child {
+  color: var(--accent);
+  width: 15px;
+}
+.model-trigger svg:last-child {
+  width: 14px;
+}
+.model-dialog,
+.field-dialog {
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: 18px;
+  border: 1px solid var(--edge);
+  box-shadow: 0 22px 86px #071b373d;
+}
+.model-dialog {
+  overflow: hidden;
+}
+.model-dialog [data-slot="command-input-wrapper"] {
+  position: relative;
+  padding-inline: 18px 48px;
+  min-height: 58px;
+}
+.relay-rename {
+  min-width: 0;
+  background: var(--rail);
+  box-shadow: 0 0 0 1px var(--hot);
+}
+.model-dialog input {
+  outline: none;
+  font-size: 16px;
+  text-align: start;
+}
+.model-dialog [cmdk-list] {
+  max-height: min(56dvh, 470px);
+  padding: 4px 8px;
+  overscroll-behavior: contain;
+}
+.model-dialog [cmdk-group-heading] {
+  font-weight: 600;
+  color: var(--sub);
+  padding-block: 12px;
+  font-size: 14px;
+}
+.model-dialog [cmdk-item] {
+  cursor: pointer;
+  padding: 9px 10px;
+  border-radius: 9px;
+  min-height: 40px;
+}
+.model-dialog [cmdk-item][data-selected="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.model-dialog [cmdk-item] svg {
+  color: var(--accent);
+}
+[data-slot="dialog-close"] {
+  inset-inline: auto 15px;
+  top: 15px;
+  padding: 4px;
+}
+.trace {
+  padding: 8px 0 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: 14px;
+}
+.trace > div:first-child > button {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--sub);
+  gap: 8px;
+  min-height: 32px;
+  text-align: start;
+}
+.trace > div:first-child > button > svg:first-child {
+  color: var(--accent);
+}
+.trace > div:first-child > button small {
+  font-size: 13px;
+}
+.trace [data-slot="collapsible-content"] {
+  margin-block: 8px 15px;
+  padding: 15px 16px 10px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.trace [data-slot="collapsible-content"] .relative > svg {
+  color: var(--accent);
+}
+.trace .result {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 9px;
+  padding-inline: 10px;
+}
+.trace .result button {
+  text-align: start;
+}
+.trace .result button span {
+  unicode-bidi: isolate;
+}
+.trace .result pre {
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.trace .result small {
+  font-size: 12px;
+}
+.trace .result [role="region"] > div {
+  padding-inline: 0;
+  padding-bottom: 8px;
+}
+.trace .result[data-state="running"] {
+  border-color: var(--hot);
+}
+.trace .result[data-state="success"] button > span:last-child {
+  color: var(--ok);
+}
+.review {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+  min-width: 0;
+}
+.review .plan.approval {
+  padding: 0;
+  margin: 0;
+}
+.plan.approval[data-state="complete"] {
+  border-color: var(--ok);
+}
+.plan.approval[data-state="denied"] {
+  border-color: var(--sub);
+}
+.identity-diff {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--edge);
+}
+.identity-diff > span {
+  display: grid;
+  gap: 6px;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.identity-diff small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.identity-diff bdi {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.identity-diff span:last-child bdi {
+  color: var(--accent);
+}
+.identity-diff:dir(rtl) svg {
+  transform: rotate(180deg);
+}
+.plan.approval {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--hot) 60%, var(--edge));
+  border-inline-start: 4px solid var(--hot);
+  overflow-wrap: anywhere;
+}
+.plan.approval pre {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.plan.approval button {
+  font-size: 14px;
+}
+.plan.approval dl {
+  background: var(--paper);
+}
+.plan.approval dl > div {
+  grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+}
+.plan.approval dd,
+.plan.approval dt {
+  font-size: 13px;
+}
+.answer {
+  font-size: 16px;
+  line-height: 1.88;
+  color: var(--ink);
+}
+.answer :is(p, h1, h2, h3, h4, li, blockquote, th, td),
+.question,
+.prompt textarea {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.answer :is(ul, ol) {
+  padding-inline: 1.45em 0;
+}
+.answer :is(code, pre, kbd),
+.trace pre {
+  unicode-bidi: isolate;
+  direction: ltr;
+  text-align: left;
+}
+.answer pre {
+  white-space: pre;
+  max-width: 100%;
+  overflow: auto;
+}
+.answer :is(h1, h2, h3) {
+  font-size: 1.16em;
+  margin-block: 1em 0.45em;
+}
+.answer table {
+  max-width: 100%;
+  font-size: 0.92em;
+}
+.question {
+  line-height: 1.8;
+}
+article [aria-busy="true"] .answer p:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 1em;
+  border-radius: 2px;
+  background: var(--hot);
+  margin-inline-start: 4px;
+  vertical-align: middle;
+  animation: blink 0.7s ease-in-out infinite alternate;
+}
+@keyframes blink {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 760px) {
+  .relay-field input {
+    font-size: 16px;
+  }
+  .model-trigger {
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .trace [data-slot="collapsible-content"] {
+    padding: 10px;
+  }
+  .trace .result button > span:first-child {
+    display: none;
+  }
+  .trace .result button {
+    gap: 4px;
+  }
+  .trace .result {
+    padding-inline: 6px;
+  }
+  .trace .result button > span:nth-child(2) > span:last-child {
+    display: none;
+  }
+  .approval > div:first-child {
+    padding: 12px;
+    gap: 6px;
+  }
+  .plan.approval dl > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .answer {
+    font-size: 15px;
   }
 }

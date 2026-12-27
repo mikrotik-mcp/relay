@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
+import {
+  api,
+  Button as B,
+  Input,
+  Pick,
+  useLang,
+  useFieldPrompt,
+  type State,
+} from "./ui";
 export function Admin({
   state,
   reload,
@@ -8,6 +16,7 @@ export function Admin({
   reload: () => Promise<void>;
 }) {
   const t = useLang();
+  const ask = useFieldPrompt();
   const [members, S] = useState<
       { login: string; role: string; active: boolean }[]
     >([]),
@@ -146,7 +155,7 @@ export function Admin({
                       const p = profiles.find((v) => v.key === selected);
                       const grant =
                         p?.adapter === "mcp"
-                          ? prompt(
+                          ? await ask(
                               t("Permitted aliases", "روترهای مجاز"),
                               p.devices.join(","),
                             )

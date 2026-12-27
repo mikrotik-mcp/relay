@@ -30,6 +30,12 @@ docker compose start
 
 Use `docker compose down` to remove containers while retaining volumes. Rebuild the shared image with `docker compose build migrate` after code changes. See [operator notes](docs/operator.md) for credentials, permissions, storage, voice, recovery and real connections.
 
+### Provider models
+
+Allow the exact provider URL in `PROVIDER_URLS` for the web and worker containers. For Sotoon use `https://api.intelligence.sotoon.ir/v1`, the OpenAI-compatible protocol and `google/gemini-4-neon` as the default. Store the API key through **Settings → Connections**. Use **Test** to refresh the model catalog. Search by model or provider in the composer. Catalog availability does not guarantee that each model accepts chat, tools or attachments. Check the selected provider before sending router evidence.
+
+Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
+
 ## Development and verification
 
 Work in a fresh checkout with a disposable .env. The test suite creates accounts and schedules and restarts a worker. Never point it at a live instance. Stop the regular stack first to free the web port. The local override publishes only loopback MongoDB and Redis ports. Use a distinct project and credentials for the tests.

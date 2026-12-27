@@ -437,7 +437,8 @@ export function Settings({
                       {p.discovery.listed
                         ? t("Model listed", "مدل در فهرست است")
                         : t("Model not listed", "مدل در فهرست نیست")}{" "}
-                      · {new Date(p.discovery.testedAt).toLocaleString()}
+                      · {p.discovery.models.length} {t("models", "مدل")} ·{" "}
+                      {new Date(p.discovery.testedAt).toLocaleString()}
                     </small>
                   )}
                   {p.adapter !== "mcp" && (
@@ -451,10 +452,18 @@ export function Settings({
                     <B
                       variant="outline"
                       onClick={async () => {
+                        const probe = await api(
+                          "profiles/" + p.key + "/test",
+                          {},
+                        );
                         R(
-                          JSON.stringify(
-                            await api("profiles/" + p.key + "/test", {}),
-                          ),
+                          probe.models
+                            ? p.name +
+                                " · " +
+                                probe.models.length +
+                                " " +
+                                t("models", "مدل")
+                            : JSON.stringify(probe),
                         );
                         await reload();
                       }}

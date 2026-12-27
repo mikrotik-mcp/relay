@@ -267,3 +267,87 @@ test("mobile RTL drawers retain drafts and respect reduced motion", async ({
       ),
   ).toBe(true);
 });
+
+test("model search finds a late catalog entry and preserves the draft", async ({
+  page,
+}) => {
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const data = await response.json();
+    const demo = data.profiles.find((p: { key: string }) => p.key === "demo");
+    demo.discovery = {
+      listed: true,
+      testedAt: new Date(),
+      models: [
+        ...Array.from({ length: 468 }, (_, i) => "fixture/sample-" + i),
+        "google/gemini-4-neon",
+      ],
+    };
+    await route.fulfill({ response, json: data });
+  });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.locator("textarea").fill("draft");
+  await page.getByRole("button", { name: "Select model" }).click();
+  const search = page.getByRole("dialog").locator("input");
+  await search.fill("gemini neon");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await search.fill("google/gemini-4-neon");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await search.press("Enter");
+  await expect(page.locator(".model-trigger")).toContainText("gemini-4-neon");
+  await expect(page.locator("textarea")).toHaveValue("draft");
+});
+
+test("kit field dialogs, bidirectional composition and tool history work in Persian", async ({
+  page,
+}) => {
+  await page.goto("/chat");
+  await page.getByText("فارسی").click();
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.getByRole("button", { name: "پوشه", exact: true }).click();
+  await expect(page.locator(".field-dialog .relay-field input")).toBeFocused();
+  await page.keyboard.press("Escape");
+  const input = page.locator("textarea");
+  await input.fill("CPU lab-edge");
+  await expect(input).toHaveCSS("direction", "ltr");
+  await input.fill("مصرف CPU روتر lab-edge چقدره؟");
+  await expect(input).toHaveCSS("direction", "rtl");
+  await input.press("Enter");
+  await expect(page.locator(".answer")).toContainText("17%");
+  await page.reload();
+  const tool = page.locator(".trace .result");
+  await expect(tool).toHaveAttribute("data-state", "success");
+  await tool.locator("button").first().click();
+  await expect(tool.locator("pre")).toContainText("CPU 17%");
+  await expect(tool.locator("pre")).toHaveCSS("direction", "ltr");
+  expect(
+    await page.evaluate(() =>
+      Array.from(document.fonts).some(
+        (f) => f.family === "Estedad" && f.status === "loaded",
+      ),
+    ),
+  ).toBe(true);
+});
+
+test("streamed proposal can be rejected without a write", async ({ page }) => {
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.getByRole("button", { name: "Read only" }).click();
+  await page.locator("textarea").fill("rename lab-edge to rejected-preview");
+  await page.locator("textarea").press("Enter");
+  const card = page.locator(".plan.approval");
+  await expect(card).toHaveAttribute("data-state", "pending");
+  await expect(card.locator(".identity-diff bdi").last()).toHaveText(
+    "rejected-preview",
+  );
+  await expect(card.getByText("Always allow")).toHaveCount(0);
+  await card.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(card).toHaveAttribute("data-state", "denied");
+  await page.reload();
+  await expect(card).toHaveAttribute("data-state", "denied");
+});

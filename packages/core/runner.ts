@@ -25,6 +25,8 @@ export function model(p: Profile, request: typeof fetch = transport(p)) {
       return createOpenAICompatible({
         ...config,
         name: "compatible",
+        // Some compatible servers reject stream_options. Sotoon supports opt-in usage.
+        includeUsage: new URL(p.url).hostname === "api.intelligence.sotoon.ir",
       }).chatModel(p.model);
     case "responses":
       return createOpenAI(config).responses(p.model);
@@ -75,6 +77,15 @@ export async function start(
   const workspacePolicy = (await get(workspace, "policy", "active"))?.data;
   const selectedProvider = await connection(scope, t.provider);
   if (selectedProvider.adapter === "mcp") throw Error("provider");
+  if (t.model && t.model !== selectedProvider.model) {
+    const catalog = await get(scope, "discovery", t.provider);
+    if (
+      agent ||
+      catalog?.data.revision !== selectedProvider.revision ||
+      !catalog?.data.models?.includes(t.model)
+    )
+      throw Error("model");
+  }
   const limits = agent ? (await get(scope, "version", agent))?.data : undefined;
   const record = {
     scope,
@@ -87,6 +98,7 @@ export async function start(
     output: "",
     config: {
       ...config,
+      model: t.model ?? selectedProvider.model,
       timeout: limits?.timeout ?? 60,
       revision: selectedProvider.revision,
       policyVersion: workspacePolicy?.version ?? "",
@@ -165,7 +177,18 @@ async function generate(
   };
   try {
     const account = await check();
-    const provider = await connection(scope, t.provider);
+    const profile = await connection(scope, t.provider);
+    // Catalog entries share the connection, not its default model's price or context limit.
+    const provider =
+      t.model && t.model !== profile.model
+        ? {
+            ...profile,
+            model: t.model,
+            inputPrice: null,
+            outputPrice: null,
+            contextTokens: null,
+          }
+        : profile;
     if (provider.revision !== cfg.revision) throw Error("revoked");
     const messages: ModelMessage[] = [];
     let parent = t.parent;
@@ -256,7 +279,7 @@ async function generate(
           name ? "get_system_identity" : operation,
           device,
         );
-        await emit({ type: "evidence", ...observation });
+        await emit({ type: "evidence", ...observation, modelCall });
         if (!name) return observation;
         const plan = await c.plan(device, name);
         await check();
@@ -271,7 +294,7 @@ async function generate(
           expires: Date.now() + 180000,
         });
         await entries.insertOne(proposal);
-        await emit({ type: "approval", key: proposal.key });
+        await emit({ type: "approval", key: proposal.key, modelCall });
         return { status: "proposed", device, name };
       } finally {
         await c.close();
@@ -319,6 +342,7 @@ async function generate(
           JSON.stringify(observations),
       });
     }
+    await emit({ type: "phase", phase: "request", model: provider.model });
     const result = streamText({
       model: model(
         provider,
@@ -410,14 +434,18 @@ async function generate(
       stopWhen: [isStepCount(4), () => proposed],
       onError: () => {},
     });
-    let last = 0;
+    let last = 0,
+      emitted = 0;
     for await (const part of result.fullStream) {
       signal.throwIfAborted();
+      if (part.type === "reasoning-start" || part.type === "reasoning-end")
+        await emit({ type: "phase", phase: part.type });
       if (part.type === "text-delta") {
         if (pending[0]) pending[0].first ??= Date.now() - pending[0].started;
         output += part.text;
-        if (Date.now() - last > 100) {
+        if (Date.now() - last > 80) {
           await emit({ type: "text", output: clean(output) });
+          emitted = output.length;
           last = Date.now();
         }
       }
@@ -428,6 +456,10 @@ async function generate(
       )
         throw Error("failed");
       if (part.type === "finish-step") {
+        if (output.length !== emitted) {
+          await emit({ type: "text", output: clean(output) });
+          emitted = output.length;
+        }
         const { attempt, started, first } = pending[0];
         const { inputTokens, outputTokens } = part.usage;
         const cost = estimate(

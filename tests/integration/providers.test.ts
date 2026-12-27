@@ -191,3 +191,73 @@ test("model discovery sends only the selected protocol credential", async () => 
     expect(await discover(p, request)).toEqual(["fixture"]);
   }
 });
+
+test("Sotoon-sized catalogs retain models beyond the first page", async () => {
+  const p = {
+    ...profile.parse({
+      name: "fixture",
+      url: "https://fixture.invalid/v1",
+      adapter: "openai",
+      model: "model-217",
+      tools: true,
+    }),
+    revision: "fixture",
+    key: "test",
+  };
+  const request = Object.assign(
+    async () =>
+      Response.json({
+        data: Array.from({ length: 469 }, (_, i) => ({ id: "model-" + i })),
+      }),
+    { preconnect: fetch.preconnect },
+  );
+  const models = await discover(p, request);
+  expect(models).toHaveLength(469);
+  expect(models).toContain(p.model);
+});
+
+test("Sotoon streaming requests opt into usage and retain token counts", async () => {
+  const p = {
+    ...profile.parse({
+      name: "Sotoon",
+      url: "https://api.intelligence.sotoon.ir/v1",
+      adapter: "openai",
+      model: "fixture",
+      tools: true,
+    }),
+    revision: "fixture",
+    key: "test",
+  };
+  const request = Object.assign(
+    async (_url: RequestInfo | URL, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body)).stream_options.include_usage).toBe(
+        true,
+      );
+      const chunks = [
+        {
+          choices: [
+            { index: 0, delta: { content: "Ready" }, finish_reason: "stop" },
+          ],
+        },
+        {
+          choices: [],
+          usage: { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 },
+        },
+      ];
+      return new Response(
+        chunks.map((x) => "data: " + JSON.stringify(x) + "\n\n").join("") +
+          "data: [DONE]\n\n",
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    },
+    { preconnect: fetch.preconnect },
+  );
+  const result = streamText({
+    model: model(p, request),
+    prompt: "Hello",
+    maxRetries: 0,
+  });
+  await result.consumeStream();
+  expect((await result.usage).inputTokens).toBe(12);
+  expect((await result.usage).outputTokens).toBe(3);
+});

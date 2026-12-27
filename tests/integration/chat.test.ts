@@ -42,6 +42,18 @@ test("Persian evidence, idempotency, scoped event replay, plain chat", async () 
   expect(rows.length).toBe(1);
   expect(rows[0].output).toContain("17%");
   expect(rows[0].config.workspacePrompt).toBeUndefined();
+  expect(rows[0].config.model).toBe("relay-lab");
+  const calls = rows[0].timeline.filter(
+    (e: { type: string }) => e.type === "call",
+  );
+  expect(calls).toHaveLength(1);
+  expect(calls[0].modelCall).toBe(rows[0].evidence[0].modelCall);
+  expect(
+    rows[0].timeline.some((e: { type: string }) => e.type === "usage"),
+  ).toBe(true);
+  expect(stream.indexOf('"type":"call"')).toBeLessThan(
+    stream.indexOf('"type":"evidence"'),
+  );
   const totals = await api("usage?group=model");
   expect(
     totals.find((r: { _id: string }) => r._id === "relay-lab").unknown,
