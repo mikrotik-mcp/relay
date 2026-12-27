@@ -1,0 +1,159 @@
+import { lookup } from "node:dns/promises";
+import { EncryptJWT, jwtDecrypt } from "jose";
+import ipaddr from "ipaddr.js";
+import { isIP } from "node:net";
+import { get } from "../db";
+import { profile, type Profile } from "./contracts";
+const key = Buffer.from(process.env.MASTER_KEY ?? "", "hex");
+if (key.length !== 32) throw Error("Set a 32-byte MASTER_KEY");
+export const demo = process.env.DEMO === "true";
+export const encrypt = (secret: string, context: string) =>
+  new EncryptJWT({ secret })
+    .setAudience(context)
+    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+    .encrypt(key);
+export async function decrypt(token: string, context: string) {
+  return String(
+    (await jwtDecrypt(token, key, { audience: context })).payload.secret,
+  );
+}
+export function endpoint(raw: string, kind: string) {
+  const url = new URL(raw);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const approved =
+    (kind === "mcp" ? process.env.MCP_URLS : process.env.PROVIDER_URLS)?.split(
+      ",",
+    ) ?? [];
+  if (
+    !approved.includes(raw) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw Error("endpoint");
+  if (!isIP(host)) {
+    if (
+      url.hostname === "mikrotik-mcp" &&
+      kind === "mcp" &&
+      url.protocol === "http:" &&
+      url.port === "8000"
+    )
+      return url;
+    if (
+      url.protocol !== "https:" ||
+      !host.includes(".") ||
+      host.endsWith(".local")
+    )
+      throw Error("endpoint");
+    return url;
+  }
+  const range = ipaddr.process(host).range();
+  if (
+    !["private", "uniqueLocal", "unicast"].includes(range) ||
+    !(
+      url.protocol === "https:" ||
+      (url.protocol === "http:" && range !== "unicast")
+    )
+  )
+    throw Error("endpoint");
+  return url;
+}
+export function transport(p: Profile) {
+  const base = new URL(p.url);
+  if (p.key !== "demo" && p.key !== "lab") endpoint(p.url, p.adapter);
+  return Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = new URL(input instanceof Request ? input.url : input);
+      if (
+        u.origin !== base.origin ||
+        !(
+          u.pathname === base.pathname ||
+          u.pathname.startsWith(base.pathname.replace(/\/$/, "") + "/")
+        )
+      )
+        throw Error("endpoint");
+      const options = {
+        ...init,
+        redirect: "error" as const,
+        signal: init?.signal ?? AbortSignal.timeout(15000),
+      };
+      const host = u.hostname;
+      if (isIP(host.replace(/^\[|\]$/g, ""))) return fetch(input, options);
+      const addresses = await lookup(host, { all: true, verbatim: false });
+      const local = host === "mikrotik-mcp" && p.adapter === "mcp";
+      if (
+        !addresses.length ||
+        addresses.some(
+          (a) =>
+            ipaddr.process(a.address).range() !==
+            (local ? "private" : "unicast"),
+        )
+      )
+        throw Error("endpoint");
+      const target = addresses[0];
+      const headers = new Headers(
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
+      );
+      headers.set("host", u.host);
+      u.hostname =
+        target.family === 6 ? "[" + target.address + "]" : target.address;
+      if (input instanceof Request && !init?.method) throw Error("request");
+      return fetch(u, {
+        ...options,
+        headers,
+        keepalive: false,
+        tls: { serverName: host, rejectUnauthorized: true },
+      });
+    },
+    { preconnect: fetch.preconnect },
+  );
+}
+export async function connection(scope: string, k: string): Promise<Profile> {
+  if (demo && (k === "demo" || k === "lab")) {
+    const { fixtureURL } = await import("../../tests/fixture");
+    const mcp = k === "lab";
+    return {
+      ...profile.parse({
+        name: mcp ? "Lab MCP" : "Relay Demo",
+        adapter: mcp ? "mcp" : "openai",
+        url: fixtureURL + (mcp ? "/core" : "/v1"),
+        model: "relay-lab",
+        tools: true,
+        devices: mcp ? ["lab-edge", "lab-west"] : [],
+        secret: "synthetic",
+      }),
+      key: k,
+      revision: "demo1",
+    };
+  }
+  const doc = await get(scope, "profile", k);
+  if (!doc) throw Error("profile");
+  const { revision, ...data } = doc.data;
+  return {
+    ...profile.parse({
+      ...data,
+      secret: await decrypt(doc.data.secret, scope + k),
+    } as object),
+    key: k,
+    revision,
+  };
+}
+export const scopeOf = (a: { workspace: string; login: string }) =>
+  a.workspace + "/" + a.login;
+export const clean = (s: string) =>
+  s
+    .replace(
+      /(["']?(?:password|secret|community|token|key|authorization|psk|api[_-]?key)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*')/gi,
+      "$1[redacted]",
+    )
+    .replace(/authorization\s*:\s*[^\n]+/gi, "authorization: [redacted]")
+    .replace(
+      /-----BEGIN [^-]+-----[\s\S]*?(?:-----END [^-]+-----|$)/gi,
+      "[redacted]",
+    )
+    .replace(
+      /((?:password|secret|community|token|key|authorization|bearer|psk)\s*[:= ]\s*)(?:"[^"]*"|[^\s]+)/gi,
+      "$1[redacted]",
+    )
+    .replace(/\b(?:sk-|ghp_)[\w-]+/g, "[redacted]");

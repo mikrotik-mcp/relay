@@ -1,0 +1,64 @@
+# Relay · MikroTik Chat Portal
+
+Self-hosted English and Persian chat for inspecting MikroTik devices through an external MCP server. The first release is a development preview. Start with the isolated demo. Read [implementation status](docs/implementation.md) before connecting infrastructure.
+
+## Run locally
+
+Use Docker Compose and Bun 1.5.0. Run commands from the repository root. Port 4391 must be available. The installation has no default password.
+
+```sh
+bun install --frozen-lockfile
+bun run setup
+docker compose config --quiet
+docker compose build migrate
+docker compose up -d --wait --wait-timeout 120
+```
+
+Setup creates a private, ignored `.env` and refuses to overwrite an existing one. Skip setup if the file already exists. Open [localhost:4391](http://localhost:4391), use the username `owner` and read `OWNER_PASSWORD` locally in that file. Keep the hostname consistent with `ORIGIN`. The bootstrap password is used once per empty database.
+
+Try **مصرف CPU روتر lab-edge چقدره؟** (“What is the CPU usage on lab-edge?”). Expect 17% in the fixture. Expand evidence to see the timestamp and portal reference. Try **Hello** for ordinary chat. Select **Change**, enter **rename lab-edge to office-edge**, review the old and proposed values, then accept or reject. The demo identity is synthetic and resets with the fixture process. Conversation records survive restart. The demo microphone generates a scripted question when audio frames arrive.
+
+```sh
+docker compose ps
+docker compose stop
+docker compose start
+```
+
+Use `docker compose down` to remove containers while retaining volumes. Rebuild the shared image with `docker compose build migrate` after code changes. See [operator notes](docs/operator.md) for credentials, permissions, storage, voice, recovery and real connections.
+
+## Development and verification
+
+Work in a fresh checkout with a disposable .env. The test suite creates accounts and schedules and restarts a worker. Never point it at a live instance. Stop the regular stack first to free the web port. The local override publishes only loopback MongoDB and Redis ports. Use a distinct project and credentials for the tests.
+
+```sh
+bun install --frozen-lockfile
+bun run setup
+export COMPOSE_PROJECT_NAME=relay-check
+export COMPOSE_FILE=compose.yml:compose.local.yml
+docker compose config --quiet
+docker compose build migrate
+docker compose up -d --wait --wait-timeout 120
+bun run generate
+bun run verify
+bun run compat
+bun run lint
+bun run typecheck
+bun run test
+docker compose stop worker
+bun run integration
+bunx playwright install chromium --only-shell
+bun run browser
+bun run build
+sh scripts/restore-check.sh
+docker compose down
+```
+
+For host development, start only `mongo redis init migrate` with that override. Run `bun run build` then `bun run dev` and `bun run worker` in separate terminals. The API watches backend code and serves the built Vite bundle. Rebuild after UI changes. Use `bun run test` for the unit script. Browser tests use Playwright separately and its CLI needs Node.js. See [compatibility](docs/compatibility.md) for the MongoDB migration workflow and upstream handshake, [UI inventory](docs/ui-inventory.md) for source and license information, and [CI](.github/workflows/check.yml) for the disposable test job.
+
+## Troubleshooting
+
+- A 403 at login usually means the opened origin differs from the configured origin. Use localhost instead of changing the URL to the loopback IP.
+- If Mongo fails to elect a primary, inspect `docker compose logs --tail=30 init mongo`. Keep the hostname `mongo`, replica name `rs0`, original key volume and both original database passwords. Restore the matching secrets before restarting.
+- If a provider fails, verify the exact allowed base URL, adapter and model. The MCP dashboard password cannot be used as an MCP bearer. Check **Devices → Check access**. A configured name alone does not establish a live connection.
+- An empty or unknown token count means the provider supplied no usable figure. The demo omits billing details deliberately.
+- If port 4391 is occupied, stop the other portal stack. Keep the test instance separate from the deployment. Never remove unrelated Docker volumes.

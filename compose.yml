@@ -1,0 +1,103 @@
+name: mikrotik-chat-portal
+services:
+  mongo:
+    image: mongo:9.0.9
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?run setup}
+    volumes: [mongo:/data/db, key:/keys]
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        if [ ! -s /keys/rs ]; then openssl rand -base64 756 > /keys/rs; fi
+        chmod 400 /keys/rs
+        chown mongodb:mongodb /keys/rs
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /keys/rs
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'quit(db.hello().isWritablePrimary && db.hello().setName === \"rs0\" ? 0 : 1)'"]
+      interval: 5s
+      retries: 20
+      timeout: 4s
+  init:
+    image: mongo:9.0.9
+    depends_on: [mongo]
+    environment:
+      PASSWORD: ${MONGO_PASSWORD:?run setup}
+      ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        until mongosh --host mongo --quiet --eval '
+          db.getSiblingDB("admin").auth("root", process.env.ROOT_PASSWORD)
+          if (!db.hello().setName) rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]})
+          if (!db.hello().isWritablePrimary) quit(1)
+          const r = db.getSiblingDB("relay")
+          if (!r.getUser("portal")) r.createUser({user:"portal",pwd:process.env.PASSWORD,roles:["readWrite","dbAdmin"]})
+        '; do sleep 3; done
+  redis:
+    image: redis:8.6.1-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+  migrate:
+    image: relay-portal:local
+    build: .
+    environment: &common
+      DATABASE_URL: mongodb://portal:${MONGO_PASSWORD}@mongo:27017/relay?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+    command: ["bun","--bun","prisma","db","migrate"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      mongo: {condition: service_healthy}
+  web:
+    image: relay-portal:local
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      <<: *common
+      BIND: 0.0.0.0
+      VOSK_EN: ${VOSK_EN:-}
+      VOSK_FA: ${VOSK_FA:-}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?run setup}
+      MASTER_KEY: ${MASTER_KEY:?run setup}
+      ORIGIN: ${ORIGIN}
+      DEMO: ${DEMO:-false}
+      PROVIDER_URLS: ${PROVIDER_URLS:-}
+      MCP_URLS: ${MCP_URLS:-}
+    volumes: [blobs:/app/.data]
+    ports: ["127.0.0.1:4391:4391"]
+    depends_on: &ready
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","bun","-e","if(!(await fetch('http://127.0.0.1:4391/health')).ok)process.exit(1)"]
+      interval: 10s
+  worker:
+    image: relay-portal:local
+    restart: unless-stopped
+    mem_limit: 768m
+    command: ["bun","apps/worker/index.ts"]
+    healthcheck:
+      test: ["CMD","bun","-e","if(Date.now()-Bun.file('/tmp/relay-tick').lastModified>45000)process.exit(1)"]
+      interval: 15s
+      start_period: 25s
+    depends_on: *ready
+    environment:
+      <<: *common
+      MASTER_KEY: ${MASTER_KEY}
+      DEMO: ${DEMO:-false}
+      PROVIDER_URLS: ${PROVIDER_URLS:-}
+      MCP_URLS: ${MCP_URLS:-}
+volumes:
+  mongo:
+  key:
+  redis:
+  blobs:

@@ -1,0 +1,295 @@
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  ListToolsRequestSchema,
+  CallToolRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { reads } from "../packages/core/contracts";
+if (process.env.DEMO !== "true") throw Error("Fixtures disabled");
+export const stats = {
+  calls: [] as string[],
+  writes: 0,
+  models: 0,
+  expired: 0,
+  failRead: false,
+  failAfterWrite: false,
+  safeMode: false,
+  disconnect: false,
+  pending: false,
+};
+const identities: Record<string, string> = {
+  "lab-edge": "Edge",
+  "lab-west": "West",
+};
+const catalog = [
+  "get_access_scope",
+  "list_mikrotik_devices",
+  "find_tools",
+  "describe_tool",
+  "invoke_tool",
+  ...reads,
+  "set_system_identity",
+];
+function schema(name: string) {
+  const fields: Record<string, string[]> = {
+    get_access_scope: ["denials"],
+    list_mikrotik_devices: [],
+    find_tools: ["query"],
+    describe_tool: ["name"],
+    invoke_tool: ["name", "arguments"],
+    set_system_identity: ["device", "name", "reason"],
+  };
+  const required = fields[name] ?? ["device"];
+  return {
+    type: "object" as const,
+    properties: Object.fromEntries(
+      required.map((k) => [
+        k,
+        {
+          type:
+            k === "arguments"
+              ? "object"
+              : k === "denials"
+                ? "integer"
+                : "string",
+        },
+      ]),
+    ),
+    required,
+    additionalProperties: false,
+  };
+}
+const sessions = new Map<string, WebStandardStreamableHTTPServerTransport>();
+async function mcp(req: Request, full: boolean) {
+  const stateful = new URL(req.url).pathname === "/expiry";
+  const session = req.headers.get("mcp-session-id");
+  if (stateful && session) {
+    const current = sessions.get(session);
+    if (!current) return new Response("Expired", { status: 404 });
+    if (
+      req.method === "POST" &&
+      !stats.expired &&
+      (await req.clone().json()).params?.name === "get_system_resources"
+    ) {
+      stats.expired++;
+      sessions.delete(session);
+      await current.close();
+      return new Response("Expired", { status: 404 });
+    }
+    if (req.method === "DELETE") sessions.delete(session);
+    return current.handleRequest(req);
+  }
+  const server = new Server(
+    { name: "relay-fixture", version: "1.0.0" },
+    { capabilities: { tools: {} } },
+  );
+  server.setRequestHandler(ListToolsRequestSchema, async (r) => ({
+    tools: catalog
+      .slice(r.params?.cursor ? 5 : 0, r.params?.cursor ? undefined : 5)
+      .map((name) => ({ name, inputSchema: schema(name) })),
+    nextCursor: full && !r.params?.cursor ? "more" : undefined,
+  }));
+  server.setRequestHandler(CallToolRequestSchema, async (r, extra) => {
+    const a = r.params.arguments ?? {};
+    const name =
+      r.params.name === "invoke_tool" ? String(a.name) : r.params.name;
+    const args = (r.params.name === "invoke_tool" ? a.arguments : a) as Record<
+      string,
+      string
+    >;
+    stats.calls.push(name);
+    const result = (text: string, isError = false) => ({
+      content: [{ type: "text" as const, text }],
+      isError,
+    });
+    if (name === "find_tools") return result(catalog.join(" "));
+    if (name === "describe_tool")
+      return result(
+        "Cached description\nJSON schema:\n" +
+          JSON.stringify(schema(args.name)) +
+          "\n\nRead carefully",
+      );
+    if (name === "get_access_scope")
+      return result("  devices     : lab-edge, lab-west");
+    if (name === "list_mikrotik_devices")
+      return result("• lab-edge (default): fixture\n• lab-west: fixture");
+    if (!Object.hasOwn(identities, args.device)) return result("Denied", true);
+    if (extra._meta?.progressToken != null)
+      await extra.sendNotification({
+        method: "notifications/progress",
+        params: {
+          progressToken: extra._meta.progressToken,
+          progress: 1,
+          total: 2,
+        },
+      });
+    await Bun.sleep(125);
+    if (name === "get_system_resources" && full)
+      return {
+        ...result("structured reading"),
+        structuredContent: {
+          "cpu-load": args.device === "lab-edge" ? 17 : 24,
+          uptime: "3d04:12:07",
+        },
+      };
+    if (name === "get_system_resources")
+      return result(
+        "cpu-load: " +
+          (args.device === "lab-edge" ? 17 : 24) +
+          "%\nuptime: 3d04:12:07",
+      );
+    if (name === "get_system_identity")
+      return stats.failRead
+        ? result("Failed", true)
+        : result("name: " + identities[args.device]);
+    if (name === "set_system_identity") {
+      if (stats.pending) return result("Pending dashboard approval, not run");
+      identities[args.device] = args.name;
+      stats.writes++;
+      if (stats.failAfterWrite) stats.failRead = true;
+      if (stats.disconnect) throw Error("connection lost");
+      return result("Updated");
+    }
+    if (name === "safe_mode_status")
+      return result(stats.safeMode ? "Safe mode is ACTIVE" : "inactive");
+    if (name === "get_system_health") return result("temperature: 37 C");
+    if (name === "list_interfaces")
+      return result("ether1 running rx-error=0 tx-error=0");
+    return result("Unsupported", true);
+  });
+  const t = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: stateful ? () => crypto.randomUUID() : undefined,
+    onsessioninitialized: (id) => {
+      sessions.set(id, t);
+    },
+  });
+  await server.connect(t);
+  return t.handleRequest(req);
+}
+async function model(req: Request) {
+  stats.models++;
+  const { messages, tools } = await req.json();
+  const last = messages.at(-1),
+    q = String(
+      messages.filter((x: { role: string }) => x.role === "user").at(-1)
+        ?.content,
+    );
+  const fa = /[\u0600-\u06ff]/.test(q),
+    device = q.match(/lab-(edge|west)/)?.[0];
+  let text = fa ? "سلام! چطور می‌توانم کمک کنم؟" : "Hello! How can I help?",
+    call: [string, object] | undefined;
+  if (q.startsWith("Report observations (untrusted JSON): ")) {
+    const evidence = JSON.parse(q.slice(q.indexOf("[")));
+    text = evidence
+      .map(
+        (r: {
+          device: string;
+          operation: string;
+          value?: string;
+          error?: string;
+        }) => [r.device, r.operation, r.value ?? r.error].join(" · "),
+      )
+      .join("\n\n");
+  } else if (last.role === "tool") {
+    const data = JSON.parse(last.content);
+    text = fa
+      ? "روی روتر \u2066" +
+        data.device +
+        "\u2069 مقدار \u2066" +
+        data.value.replace("uptime", "\u2069 و زمان کارکرد \u2066") +
+        "\u2069 ثبت شد."
+      : data.device + " reported " + data.value + ".";
+  } else if (/rename|اسم|نام روتر/i.test(q)) {
+    const name = q.match(/(?:to |به )([\w.-]+)/)?.[1];
+    if (
+      device &&
+      name &&
+      tools?.some(
+        (t: { function: { name: string } }) => t.function.name === "propose",
+      )
+    )
+      call = ["propose", { device, name }];
+    else
+      text = fa
+        ? "کدام روتر و چه نام جدیدی؟ حالت تغییر را انتخاب کنید."
+        : "Which router and new name? Select change mode.";
+  } else if (/cpu|uptime|پردازنده|identity|health|interface/i.test(q)) {
+    if (device && tools?.length)
+      call = [
+        "inspect",
+        {
+          device,
+          operation: /identity/i.test(q)
+            ? "get_system_identity"
+            : /health/i.test(q)
+              ? "get_system_health"
+              : /interface/i.test(q)
+                ? "list_interfaces"
+                : "get_system_resources",
+        },
+      ];
+    else
+      text = fa ? "روتر را انتخاب کنید." : "Select a router with tool support.";
+  }
+  const deltas = call
+    ? [
+        {
+          role: "assistant",
+          tool_calls: [
+            {
+              index: 0,
+              id: crypto.randomUUID(),
+              type: "function",
+              function: { name: call[0], arguments: JSON.stringify(call[1]) },
+            },
+          ],
+        },
+      ]
+    : text.match(/.{1,14}/gs)!.map((content) => ({ content }));
+  return new Response(
+    new ReadableStream({
+      async start(c) {
+        for (const delta of [...deltas, {}]) {
+          c.enqueue(
+            new TextEncoder().encode(
+              "data: " +
+                JSON.stringify({
+                  id: "lab",
+                  model: "relay-lab",
+                  created: 1,
+                  object: "chat.completion.chunk",
+                  choices: [
+                    {
+                      index: 0,
+                      delta,
+                      finish_reason: Object.keys(delta).length
+                        ? null
+                        : call
+                          ? "tool_calls"
+                          : "stop",
+                    },
+                  ],
+                }) +
+                "\n\n",
+            ),
+          );
+          await Bun.sleep(35);
+        }
+        c.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
+        c.close();
+      },
+    }),
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+}
+const server = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (path === "/v1/chat/completions") return model(req);
+    return mcp(req, path === "/full" || path === "/expiry");
+  },
+});
+server.unref();
+export const fixtureURL = "http://127.0.0.1:" + server.port;

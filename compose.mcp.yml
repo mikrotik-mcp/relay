@@ -1,0 +1,22 @@
+services:
+  mikrotik-mcp:
+    image: alimaster/mikrotik-mcp:7.21.2
+    profiles: [mcp]
+    command: ["serve"]
+    environment:
+      MIKROTIK_CONFIG_FILE: /home/bun/.mikrotik-mcp/devices.json
+      MCP_TRANSPORT: http
+      MIKROTIK_MCP__HOST: 0.0.0.0
+      MIKROTIK_MCP__ALLOWED_HOSTS: mikrotik-mcp
+    volumes:
+      - type: bind
+        source: ${MIKROTIK_CONFIG_PATH:?Set an absolute path}
+        target: /home/bun/.mikrotik-mcp/devices.json
+        read_only: true
+    networks: [router]
+  web:
+    networks: [default, router]
+  worker:
+    networks: [default, router]
+networks:
+  router:

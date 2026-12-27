@@ -1,0 +1,6 @@
+node_modules
+venv
+migrations
+apps/web/src/components
+packages/db/contract.*
+apps/web/styles

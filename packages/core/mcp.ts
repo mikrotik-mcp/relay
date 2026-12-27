@@ -1,0 +1,290 @@
+import { createHash } from "node:crypto";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import Ajv from "ajv";
+import { type Profile, reads, alias } from "./contracts";
+import { clean, transport } from "./security";
+import { uid } from "../db";
+import { z } from "zod";
+const ajv = new Ajv({
+  strict: false,
+  validateFormats: false,
+  addUsedSchema: false,
+});
+const shape = z
+  .object({
+    type: z.literal("object"),
+    properties: z.record(z.string(), z.unknown()).default({}),
+  })
+  .passthrough();
+export function extract(s: string) {
+  const sections = s.split("JSON schema:\n");
+  if (sections.length !== 2 || s.length > 64000) throw Error("schema");
+  return shape.parse(JSON.parse(sections[1].split("\n\n")[0]));
+}
+const write = "set_system_identity";
+type Args = Record<string, unknown>;
+function validate(schema: Args, args: Args) {
+  const { properties } = shape.parse(schema);
+  if (
+    !Object.keys(args).every((k) => Object.hasOwn(properties, k)) ||
+    !ajv.validate(schema, args)
+  )
+    throw Error("schema");
+}
+export async function connect(
+  p: Profile,
+  signal: AbortSignal,
+  progress?: (value: number) => void,
+) {
+  const current = await openSession(p, signal, progress);
+  return {
+    ...current,
+    observe: async (name: string, device: string) => {
+      try {
+        return await current.observe(name, device);
+      } catch (e) {
+        if (!(
+          e instanceof StreamableHTTPError &&
+          e.code === 404 &&
+          current.sessionId()
+        ))
+          throw e;
+        const refreshed = await openSession(p, signal, progress);
+        try {
+          return await refreshed.observe(name, device);
+        } finally {
+          await refreshed.close();
+        }
+      }
+    },
+  };
+}
+export async function openSession(
+  p: Profile,
+  signal: AbortSignal,
+  progress?: (value: number) => void,
+) {
+  if (p.adapter !== "mcp") throw Error("mcp");
+  const client = new Client({ name: "relay", version: "1.0" });
+  const remote = new StreamableHTTPClientTransport(new URL(p.url), {
+    fetch: transport(p),
+    requestInit: {
+      headers: p.secret ? { Authorization: "Bearer " + p.secret } : {},
+    },
+  });
+  const close = async () => {
+    if (remote.sessionId) await remote.terminateSession().catch(() => {});
+    await client.close();
+  };
+  try {
+    await client.connect(remote, { timeout: 10000, signal });
+    const catalog = new Map<string, Args>(),
+      cursors = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await client.listTools(
+        { cursor },
+        { signal, timeout: 10000 },
+      );
+      for (const tool of page.tools) catalog.set(tool.name, tool.inputSchema);
+      cursor = page.nextCursor;
+      if (cursor && (cursors.has(cursor) || cursors.size > 64))
+        throw Error("pagination");
+      if (cursor) cursors.add(cursor);
+    } while (cursor);
+    const listed = new Set(catalog.keys());
+    async function call(name: string, args: Args) {
+      validate(catalog.get(name)!, args);
+      const r = await client.callTool({ name, arguments: args }, undefined, {
+        signal,
+        timeout: 15000,
+        onprogress: (x) => progress?.(x.progress),
+      });
+      const text = z
+        .array(z.object({ type: z.string(), text: z.string().optional() }))
+        .parse(r.content)
+        .map((x) => x.text ?? "")
+        .join("\n");
+      if (/pending.*approval.*not run|not run.*pending.*approval/i.test(text))
+        throw Error("waiting");
+      if (
+        r.isError ||
+        /^(?:denied|access denied|error|failed|unsupported|permission denied)/im.test(
+          text,
+        )
+      )
+        throw Error("denied");
+      return {
+        text,
+        structured: r.structuredContent,
+        call: text.match(/Tool call ID: ([\w-]+)/)?.[1],
+      };
+    }
+    async function resolve(name: string) {
+      if (
+        ![
+          ...reads,
+          write,
+          "get_access_scope",
+          "list_mikrotik_devices",
+        ].includes(name)
+      )
+        throw Error("denied");
+      if (!catalog.has(name)) {
+        await call("find_tools", { query: name });
+        const result = await call("describe_tool", { name });
+        catalog.set(name, extract(result.text));
+      }
+      return shape.parse(catalog.get(name));
+    }
+    async function invoke(name: string, args: Args) {
+      validate(await resolve(name), args);
+      return listed.has(name)
+        ? call(name, args)
+        : call("invoke_tool", { name, arguments: args });
+    }
+    const access = (await invoke("get_access_scope", { denials: 0 })).text;
+    const allowed = access.match(/^\s*devices\s*:\s*(.+)$/m)?.[1];
+    const denied =
+      access.match(/^\s*denied devs\s*:\s*(.+)$/m)?.[1].split(/, */) ?? [];
+    const inventory = await invoke("list_mikrotik_devices", {});
+    const names = Array.from(
+      inventory.text.matchAll(/^• ([\w.-]+)(?: \(default\))?:/gm),
+      (x) => x[1],
+    );
+    const devices = p.devices.filter(
+      (d) =>
+        names.includes(d) &&
+        !denied.includes(d) &&
+        (access.includes("ACCESS SCOPE: not enforced.") ||
+          allowed === "(all configured)" ||
+          allowed?.split(/, */).includes(d)),
+    );
+    const version = client.getServerVersion()?.version;
+    async function plan(name: string, device: string, identity?: string) {
+      if (!devices.includes(device)) throw Error("scope");
+      const schema = await resolve(name);
+      const args: Args = {};
+      if ("device" in schema.properties) args.device = device;
+      else if (names.length !== 1 || names[0] !== device) throw Error("scope");
+      if (name === "list_wireguard_peers" && "key_free" in schema.properties)
+        args.key_free = true;
+      if (name === "config_check_drift") {
+        args.include_logs = false;
+        args.max_output_lines = 50;
+      }
+      if (name === "diff_config_snapshots") {
+        args.from = "latest";
+        args.to = "live";
+        args.max_output_lines = 50;
+      }
+      if (name === "list_config_snapshots" && "limit" in schema.properties)
+        args.limit = 5;
+      if (name === write) args.name = alias.parse(identity);
+      if ("reason" in schema.properties)
+        args.reason = "Relay reviewed " + name + " for " + device;
+      validate(schema, args);
+      return {
+        device,
+        tool: name,
+        args,
+        schema: createHash("sha256")
+          .update(
+            JSON.stringify([
+              version,
+              schema,
+              p.revision,
+              access.split("Tool call ID:")[0].trim(),
+            ]),
+          )
+          .digest("hex"),
+      };
+    }
+    async function observe(name: string, device: string) {
+      if (!reads.some((x) => x === name)) throw Error("denied");
+      const { args } = await plan(name, device);
+      const started = Date.now();
+      const r = await invoke(name, args);
+      const raw = r.text.split("Tool call ID:")[0].trim();
+      if (raw.length > 64000) throw Error("limit");
+      const structured = z
+        .record(z.string(), z.unknown())
+        .optional()
+        .parse(r.structured);
+      let value = clean(raw).slice(0, 2000);
+      if (name === "get_system_resources") {
+        const cpu =
+            structured?.["cpu-load"] != null
+              ? String(
+                  z.coerce
+                    .number()
+                    .int()
+                    .min(0)
+                    .max(100)
+                    .parse(structured["cpu-load"]),
+                )
+              : raw.match(/cpu-load:\s*(\d+)%/i)?.[1],
+          uptime =
+            structured?.uptime != null
+              ? z
+                  .string()
+                  .regex(/^[\w:.-]{1,60}$/)
+                  .parse(structured.uptime)
+              : raw.match(/uptime:\s*([\w:.-]+)/i)?.[1];
+        if (!cpu || Number(cpu) > 100 || !uptime) throw Error("parser");
+        value = "CPU " + cpu + "% · uptime " + uptime;
+      } else if (name === "get_system_identity")
+        value = alias.parse(
+          structured?.name ?? raw.match(/^\s*name:\s*([\w.-]+)\s*$/m)?.[1],
+        );
+      else if (name === "list_dhcp_leases" || name === "list_wireguard_peers") {
+        const count =
+          raw.match(/\((\d+)\)/)?.[1] ??
+          raw.match(/^(?:\s*\d+\s+|\s*\.id=)/gm)?.length;
+        if (count === undefined) throw Error("parser");
+        value = "Rows: " + count;
+      } else if (
+        name === "diff_config_snapshots" ||
+        name === "config_check_drift"
+      ) {
+        const lines = raw
+          .split("\n")
+          .filter(
+            (x) =>
+              /^(?:[+-]\d+|.*(?:unchanged|no changes|no drift|added:|removed:|identical|in sync))/i.test(
+                x,
+              ) && !x.includes("="),
+          );
+        if (!lines.length) throw Error("parser");
+        value = clean(lines.join("\n")).slice(0, 500);
+      }
+      if (!value) throw Error("parser");
+      return {
+        tool: name,
+        device,
+        value,
+        at: new Date().toISOString(),
+        call: r.call,
+        ref: uid(),
+        ms: Date.now() - started,
+      };
+    }
+    return {
+      devices,
+      version,
+      sessionId: () => remote.sessionId,
+      close,
+      observe,
+      plan: (device: string, name: string) => plan(write, device, name),
+      apply: async (device: string, name: string) =>
+        invoke(write, (await plan(write, device, name)).args),
+    };
+  } catch (e) {
+    await close();
+    throw e;
+  }
+}

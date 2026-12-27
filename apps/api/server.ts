@@ -1,0 +1,531 @@
+import { admin } from "./admin";
+import { voice } from "./voice";
+import { websocket } from "hono/bun";
+import { upload, blob, remove } from "../../packages/core/files";
+import { reports } from "./reports";
+import { Hono } from "hono";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { serveStatic } from "hono/bun";
+import { streamSSE } from "hono/streaming";
+import { secureHeaders } from "hono/secure-headers";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import {
+  accounts,
+  db,
+  entries,
+  turns,
+  events,
+  entry,
+  get,
+  list,
+  save,
+  uid,
+  prisma,
+} from "../../packages/db";
+import {
+  id,
+  label,
+  turn,
+  profile,
+  guidance,
+  read,
+} from "../../packages/core/contracts";
+import { start, decide, cancel, active } from "../../packages/core/runner";
+import {
+  clean,
+  encrypt,
+  decrypt,
+  scopeOf,
+  connection,
+  demo,
+  endpoint,
+  transport,
+} from "../../packages/core/security";
+import { connect } from "../../packages/core/mcp";
+const origin = z.url().parse(process.env.ORIGIN);
+const secure = origin.startsWith("https:");
+if (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
+  throw Error("Use HTTPS");
+if (!(await prisma.orm.accounts.where({ login: "owner" }).first())) {
+  const password = z.string().min(14).parse(process.env.OWNER_PASSWORD);
+  await accounts.updateOne(
+    { login: "owner" },
+    {
+      $setOnInsert: {
+        workspace: uid(),
+        hash: await Bun.password.hash(password),
+        role: "admin",
+        active: true,
+        epoch: 0,
+      },
+    },
+    { upsert: true },
+  );
+}
+type Env = { Variables: { scope: string; role: string } };
+const app = new Hono<Env>();
+const redis = new Bun.RedisClient(process.env.REDIS_URL!);
+app.use(
+  "*",
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      imgSrc: ["'self'", "blob:", "data:"],
+    },
+  }),
+);
+app.onError((e, c) =>
+  c.json({ error: e instanceof z.ZodError ? "invalid" : "unavailable" }, 400),
+);
+app.get("/health", async (c) => {
+  await db.command({ ping: 1 });
+  await redis.send("PING", []);
+  return c.json({ ready: true, demo });
+});
+app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  if (
+    c.req.method !== "GET" &&
+    (c.req.header("origin") !== origin || c.req.header("x-relay") !== "1")
+  )
+    return c.body(null, 403);
+  const login = c.req.path === "/api/login";
+  if (!login) {
+    const token = getCookie(c, "relay");
+    if (!token) return c.body(null, 401);
+    try {
+      const { scope, epoch, expires } = JSON.parse(
+        await decrypt(token, "session"),
+      );
+      const user = await active(scope);
+      if (expires < Date.now() || epoch !== user.epoch) throw Error();
+      c.set("scope", scope);
+      c.set("role", user.role);
+    } catch {
+      return c.body(null, 401);
+    }
+  }
+  const key =
+    "rate:" +
+    Math.floor(Date.now() / 60000) +
+    ":" +
+    (login ? "login" : c.get("scope"));
+  if ((await redis.incr(key)) === 1) await redis.expire(key, 70);
+  if (Number(await redis.get(key)) > (login ? 24 : 300))
+    return c.body(null, 429);
+  await next();
+});
+app.get(
+  "/api/voice/:lang",
+  async (c, next) => {
+    if (
+      c.req.header("origin") !== origin ||
+      !["fa", "en"].includes(c.req.param("lang"))
+    )
+      return c.body(null, 403);
+    await next();
+  },
+  voice,
+);
+app.post("/api/login", async (c) => {
+  const { login, password } = z
+    .strictObject({ login: id, password: z.string().max(200) })
+    .parse(await c.req.json());
+  const a = await prisma.orm.accounts.where({ login }).first();
+  if (!a?.active || !(await Bun.password.verify(password, a.hash)))
+    return c.body(null, 401);
+  const scope = scopeOf(a);
+  setCookie(
+    c,
+    "relay",
+    await encrypt(
+      JSON.stringify({ scope, epoch: a.epoch, expires: Date.now() + 43200000 }),
+      "session",
+    ),
+    { httpOnly: true, secure, sameSite: "Strict", path: "/", maxAge: 43200 },
+  );
+  return c.json({ ok: true });
+});
+app.post("/api/logout", async (c) => {
+  await accounts.updateOne(
+    { _id: (await active(c.get("scope")))._id },
+    { $inc: { epoch: 1 } },
+  );
+  deleteCookie(c, "relay", { path: "/" });
+  return c.json({ ok: true });
+});
+app.get("/api/state", async (c) => {
+  const scope = c.get("scope");
+  const profiles = (await list(scope, "profile")).map(({ key, data }) => ({
+    key,
+    ...data,
+    secret: undefined,
+  }));
+  if (demo)
+    for (const k of ["demo", "lab"])
+      profiles.push({ ...(await connection(scope, k)), secret: undefined });
+  const rows = async (kind: string) =>
+    (await list(scope, kind)).map(({ key, data, created }) => ({
+      key,
+      ...data,
+      created,
+    }));
+  const workspace = scope.split("/")[0];
+  const policy = (await get(workspace, "policy", "active"))?.data ?? {
+    instructions: "",
+    limit: 10000,
+  };
+  const requests =
+    (await get(scope, "monthly", new Date().toISOString().slice(0, 7)))?.data
+      .requests ?? 0;
+  return c.json({
+    policy,
+    requests,
+    files: await rows("file"),
+    notifications: await rows("notification"),
+    demo,
+    role: c.get("role"),
+    login: scope.split("/")[1],
+    profiles,
+    chats: await rows("chat"),
+    folders: await rows("folder"),
+    instructions:
+      (await get(scope, "instructions", "current"))?.data.text ?? guidance,
+    approvals: await rows("approval"),
+    usage: await rows("usage"),
+  });
+});
+app.post("/api/devices/:id/check", async (c) => {
+  const scope = c.get("scope");
+  const request = z
+    .strictObject({
+      operation: read.shape.operation,
+      devices: z.array(read.shape.device).min(1).max(8),
+    })
+    .parse(await c.req.json());
+  const p = await connection(scope, id.parse(c.req.param("id")));
+  if (request.devices.some((d) => !p.devices.includes(d)))
+    return c.body(null, 403);
+  const result = [];
+  const signal = AbortSignal.timeout(30000);
+  for (const device of new Set(request.devices)) {
+    try {
+      const m = await connect(p, signal);
+      try {
+        const observation = await m.observe(request.operation, device);
+        await entries.insertOne(
+          entry(scope, "observation", observation.ref, observation),
+        );
+        result.push(observation);
+      } finally {
+        await m.close();
+      }
+    } catch {
+      result.push({ device, tool: request.operation, error: true });
+    }
+  }
+  return c.json(result);
+});
+app.post("/api/profiles", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const scope = c.get("scope"),
+    { key = uid(), ...p } = profile
+      .extend({ key: z.uuid().optional() })
+      .parse(await c.req.json());
+  endpoint(p.url, p.adapter);
+  if (p.adapter !== "mcp" && !p.model.trim()) return c.body(null, 400);
+  if (await get(scope, "profile", key))
+    await entries.deleteMany({
+      scope: { $ne: scope, $regex: "^" + scope.split("/")[0] + "/" },
+      kind: "profile",
+      key,
+    });
+  await save(scope, "profile", key, {
+    ...p,
+    secret: await encrypt(p.secret, scope + key),
+    revision: uid(),
+  });
+  return c.json({ key });
+});
+app.post("/api/profiles/:id/test", async (c) => {
+  const p = await connection(c.get("scope"), id.parse(c.req.param("id"))),
+    at = Date.now();
+  if (p.adapter === "mcp") {
+    const m = await connect(p, AbortSignal.timeout(15000));
+    await m.close();
+    return c.json({
+      devices: m.devices,
+      version: m.version,
+      ms: Date.now() - at,
+    });
+  }
+  if (p.adapter !== "openai" && p.adapter !== "responses")
+    return c.body(null, 422);
+  const r = await transport(p)(p.url.replace(/\/$/, "") + "/models", {
+    headers: { authorization: "Bearer " + p.secret },
+  });
+  if (!r.ok) return c.body(null, 422);
+  const models = z
+    .object({ data: z.array(z.object({ id: label })) })
+    .parse(await r.json());
+  return c.json({
+    models: models.data.slice(0, 100).map((x) => x.id),
+    ms: Date.now() - at,
+  });
+});
+app.delete("/api/profiles/:id", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  await entries.deleteMany({
+    scope: { $regex: "^" + c.get("scope").split("/")[0] + "/" },
+    kind: "profile",
+    key: c.req.param("id"),
+  });
+  return c.json({ ok: true });
+});
+app.post("/api/instructions", async (c) => {
+  const scope = c.get("scope"),
+    text =
+      z
+        .string()
+        .max(4000)
+        .parse((await c.req.json()).text) || guidance;
+  await entries.insertOne(entry(scope, "instruction-version", uid(), { text }));
+  await save(scope, "instructions", "current", { text });
+  return c.json({ ok: true });
+});
+app.post("/api/folders", async (c) => {
+  const key = uid();
+  await save(c.get("scope"), "folder", key, {
+    name: label.parse((await c.req.json()).name),
+  });
+  return c.json({ key });
+});
+app.delete("/api/folders/:id", async (c) => {
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id"));
+  await entries.deleteOne({ scope, kind: "folder", key });
+  await entries.updateMany(
+    { scope, kind: "chat", "data.folder": key },
+    { $set: { "data.folder": "" } },
+  );
+  return c.json({ ok: true });
+});
+app.post("/api/chats", async (c) => {
+  const key = uid();
+  await save(c.get("scope"), "chat", key, {
+    title: clean(label.parse((await c.req.json()).title)),
+    updated: Date.now(),
+  });
+  return c.json({ key });
+});
+app.patch("/api/chats/:id", async (c) => {
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id"));
+  const fields = z
+    .strictObject({
+      title: label.transform(clean),
+      pinned: z.boolean(),
+      archived: z.boolean(),
+      folder: id.or(z.literal("")),
+      instructions: z.string().max(3000),
+    })
+    .partial()
+    .parse(await c.req.json());
+  if (fields.folder && !(await get(scope, "folder", fields.folder)))
+    return c.body(null, 404);
+  const r = await entries.updateOne(
+    { scope, kind: "chat", key },
+    {
+      $set: Object.fromEntries(
+        Object.entries(fields).map(([k, v]) => ["data." + k, v]),
+      ),
+    },
+  );
+  return c.json({ ok: !!r.matchedCount });
+});
+app.delete("/api/chats/:id", async (c) => {
+  const scope = c.get("scope"),
+    chat = id.parse(c.req.param("id"));
+  if (await turns.findOne({ scope, chat, status: "running" }))
+    return c.body(null, 409);
+  await entries.deleteOne({ scope, kind: "chat", key: chat });
+  for await (const run of turns.find({ scope, chat })) {
+    await cancel(scope, run.key);
+    await events.deleteMany({ scope, run: run.key });
+  }
+  await turns.deleteMany({ scope, chat });
+  return c.json({ ok: true });
+});
+app.get("/api/chats/:id", async (c) => {
+  const scope = c.get("scope"),
+    chat = id.parse(c.req.param("id"));
+  if (!(await get(scope, "chat", chat))) return c.body(null, 404);
+  const rows = await turns
+    .find(
+      { scope, chat },
+      {
+        projection: {
+          scope: 0,
+          _id: 0,
+          "config.instructions": 0,
+          "config.override": 0,
+        },
+      },
+    )
+    .sort({ created: -1 })
+    .limit(150)
+    .toArray();
+  const evidence = await events
+    .find(
+      { scope, run: { $in: rows.map((r) => r.key) }, "data.type": "evidence" },
+      { projection: { run: 1, data: 1 } },
+    )
+    .toArray();
+  return c.json(
+    rows.reverse().map((r) => ({
+      ...r,
+      evidence: evidence.filter((e) => e.run === r.key).map((e) => e.data),
+    })),
+  );
+});
+app.post("/api/chats/:id/runs", async (c) =>
+  c.json({
+    key: await start(
+      c.get("scope"),
+      id.parse(c.req.param("id")),
+      turn.parse(await c.req.json()),
+    ),
+  }),
+);
+app.post("/api/runs/:id/cancel", async (c) => {
+  await cancel(c.get("scope"), id.parse(c.req.param("id")));
+  return c.json({ ok: true });
+});
+app.get("/api/runs/:id/events", async (c) => {
+  const scope = c.get("scope"),
+    run = id.parse(c.req.param("id"));
+  if (!(await turns.findOne({ scope, key: run }))) return c.body(null, 404);
+  return streamSSE(c, async (s) => {
+    let seq = Number(c.req.header("Last-Event-ID") ?? 0);
+    for (let n = 0; n < 600 && !s.aborted; n++) {
+      if (n % 12 === 0) {
+        const row = await turns.findOne({ scope, key: run });
+        if (!row) return;
+        if (
+          row.status !== "running" &&
+          !(await events.findOne({ scope, run, "data.type": "end" }))
+        ) {
+          await s.writeSSE({
+            data: JSON.stringify({ type: "end", status: row.status }),
+          });
+          return;
+        }
+      }
+      if (n % 20 === 0) await active(scope);
+      for (const e of await events
+        .find({ scope, run, seq: { $gt: seq } })
+        .sort({ seq: 1 })
+        .limit(100)
+        .toArray()) {
+        seq = e.seq;
+        await s.writeSSE({ id: String(seq), data: JSON.stringify(e.data) });
+        if (e.data.type === "end") return;
+      }
+      await s.sleep(175);
+    }
+  });
+});
+app.post("/api/approvals/:id/reconcile", async (c) => {
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id"));
+  const row = await entries.findOne({
+    scope,
+    kind: "approval",
+    key,
+    "data.status": "unknown",
+  });
+  if (!row) return c.body(null, 404);
+  const m = await connect(
+    await connection(scope, row.data.mcp),
+    AbortSignal.timeout(15000),
+  );
+  try {
+    const observation = await m.observe("get_system_identity", row.data.device);
+    await entries.insertOne(entry(scope, "audit", uid(), { key, observation }));
+    await entries.updateOne(
+      { _id: row._id, scope },
+      { $set: { "data.observation": observation } },
+    );
+    return c.json(observation);
+  } finally {
+    await m.close();
+  }
+});
+app.post("/api/approvals/:id/decision", async (c) => {
+  const { approve } = z
+    .strictObject({ approve: z.boolean() })
+    .parse(await c.req.json());
+  return c.json({
+    status: await decide(c.get("scope"), id.parse(c.req.param("id")), approve),
+  });
+});
+app.post("/api/files", async (c) =>
+  c.json(
+    await upload(
+      c.get("scope"),
+      decodeURIComponent(c.req.header("x-name") ?? ""),
+      new Uint8Array(await c.req.arrayBuffer()),
+    ),
+  ),
+);
+app.get("/api/files/:id", async (c) => {
+  const { file, image } = await blob(c.get("scope"), c.req.param("id"));
+  return new Response(file, {
+    headers: {
+      "content-type": image ? "image/jpeg" : "text/plain; charset=utf-8",
+      "Content-Disposition": image ? "inline" : "attachment",
+      "Cache-Control": "private, no-store",
+    },
+  });
+});
+app.delete("/api/files/:id", async (c) => {
+  await remove(c.get("scope"), c.req.param("id"));
+  return c.json({ ok: true });
+});
+app.post("/api/notifications/:id", async (c) => {
+  await entries.updateOne(
+    {
+      scope: c.get("scope"),
+      kind: "notification",
+      key: id.parse(c.req.param("id")),
+    },
+    { $set: { "data.seen": true } },
+  );
+  return c.json({ ok: true });
+});
+app.route("/api/reports", reports);
+app.route("/api/admin", admin);
+app.all("/api/*", (c) => c.body(null, 404));
+app.use("/*", serveStatic({ root: "./apps/web/dist" }));
+app.get("*", async (c) =>
+  c.html(await Bun.file("apps/web/dist/index.html").text()),
+);
+const server = Bun.serve({
+  port: 4391,
+  hostname: process.env.BIND ?? "127.0.0.1",
+  fetch: app.fetch,
+  websocket,
+  idleTimeout: 100,
+});
+console.log("Relay ready on port", server.port);
+process.on("SIGTERM", async () => {
+  await server.stop();
+  await prisma.close();
+  redis.close();
+  process.exit();
+});

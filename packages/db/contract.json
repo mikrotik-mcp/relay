@@ -1,0 +1,974 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "accounts": {
+      "model": "Account",
+      "namespace": "unbound"
+    },
+    "entries": {
+      "model": "Entry",
+      "namespace": "unbound"
+    },
+    "events": {
+      "model": "Event",
+      "namespace": "unbound"
+    },
+    "probes": {
+      "model": "Probe",
+      "namespace": "unbound"
+    },
+    "schedules": {
+      "model": "Schedule",
+      "namespace": "unbound"
+    },
+    "turns": {
+      "model": "Turn",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Account": {
+            "fields": {
+              "active": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "epoch": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int32@1",
+                  "kind": "scalar"
+                }
+              },
+              "hash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "login": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "role": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "workspace": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "accounts",
+              "fields": {
+                "active": {
+                  "field": "active"
+                },
+                "epoch": {
+                  "field": "epoch"
+                },
+                "hash": {
+                  "field": "hash"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "login": {
+                  "field": "login"
+                },
+                "role": {
+                  "field": "role"
+                },
+                "workspace": {
+                  "field": "workspace"
+                }
+              }
+            }
+          },
+          "Entry": {
+            "fields": {
+              "created": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "data": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "scope": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "entries",
+              "fields": {
+                "created": {
+                  "field": "created"
+                },
+                "data": {
+                  "field": "data"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "key": {
+                  "field": "key"
+                },
+                "kind": {
+                  "field": "kind"
+                },
+                "scope": {
+                  "field": "scope"
+                }
+              }
+            }
+          },
+          "Event": {
+            "fields": {
+              "created": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "data": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "run": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "scope": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "seq": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int32@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "events",
+              "fields": {
+                "created": {
+                  "field": "created"
+                },
+                "data": {
+                  "field": "data"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "run": {
+                  "field": "run"
+                },
+                "scope": {
+                  "field": "scope"
+                },
+                "seq": {
+                  "field": "seq"
+                }
+              }
+            }
+          },
+          "Probe": {
+            "fields": {
+              "counter": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int64@1",
+                  "kind": "scalar"
+                }
+              },
+              "created": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "parts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "probes",
+              "fields": {
+                "counter": {
+                  "field": "counter"
+                },
+                "created": {
+                  "field": "created"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "key": {
+                  "field": "key"
+                },
+                "parts": {
+                  "field": "parts"
+                }
+              }
+            }
+          },
+          "Schedule": {
+            "fields": {
+              "active": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "data": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "due": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "scope": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "schedules",
+              "fields": {
+                "active": {
+                  "field": "active"
+                },
+                "data": {
+                  "field": "data"
+                },
+                "due": {
+                  "field": "due"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "key": {
+                  "field": "key"
+                },
+                "scope": {
+                  "field": "scope"
+                }
+              }
+            }
+          },
+          "Turn": {
+            "fields": {
+              "chat": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "config": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "created": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "input": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "key": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "output": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "parent": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "scope": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "turns",
+              "fields": {
+                "chat": {
+                  "field": "chat"
+                },
+                "config": {
+                  "field": "config"
+                },
+                "created": {
+                  "field": "created"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "input": {
+                  "field": "input"
+                },
+                "key": {
+                  "field": "key"
+                },
+                "output": {
+                  "field": "output"
+                },
+                "parent": {
+                  "field": "parent"
+                },
+                "scope": {
+                  "field": "scope"
+                },
+                "status": {
+                  "field": "status"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "accounts": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "login"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "login_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "active": {
+                      "bsonType": "bool"
+                    },
+                    "epoch": {
+                      "bsonType": "int"
+                    },
+                    "hash": {
+                      "bsonType": "string"
+                    },
+                    "login": {
+                      "bsonType": "string"
+                    },
+                    "role": {
+                      "bsonType": "string"
+                    },
+                    "workspace": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "active",
+                    "epoch",
+                    "hash",
+                    "login",
+                    "role",
+                    "workspace"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "entries": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "scope"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "kind"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "created"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "scope_1_kind_1_created_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "scope"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "kind"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "key"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "scope_1_kind_1_key_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "created": {
+                      "bsonType": "date"
+                    },
+                    "data": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
+                    "key": {
+                      "bsonType": "string"
+                    },
+                    "kind": {
+                      "bsonType": "string"
+                    },
+                    "scope": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "created",
+                    "data",
+                    "key",
+                    "kind",
+                    "scope"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "events": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "scope"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "run"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "seq"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "scope_1_run_1_seq_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "created": {
+                      "bsonType": "date"
+                    },
+                    "data": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
+                    "run": {
+                      "bsonType": "string"
+                    },
+                    "scope": {
+                      "bsonType": "string"
+                    },
+                    "seq": {
+                      "bsonType": "int"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "created",
+                    "data",
+                    "run",
+                    "scope",
+                    "seq"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "probes": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "key"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "key_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "counter": {
+                      "bsonType": "long"
+                    },
+                    "created": {
+                      "bsonType": "date"
+                    },
+                    "key": {
+                      "bsonType": "string"
+                    },
+                    "parts": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "counter",
+                    "created",
+                    "key",
+                    "parts"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "schedules": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "active"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "due"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "active_1_due_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "scope"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "key"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "scope_1_key_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "active": {
+                      "bsonType": "bool"
+                    },
+                    "data": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
+                    "due": {
+                      "bsonType": "date"
+                    },
+                    "key": {
+                      "bsonType": "string"
+                    },
+                    "scope": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "active",
+                    "data",
+                    "due",
+                    "key",
+                    "scope"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "turns": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "scope"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "chat"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "created"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "scope_1_chat_1_created_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "scope"
+                    },
+                    {
+                      "direction": 1,
+                      "field": "key"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "scope_1_key_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "chat": {
+                      "bsonType": "string"
+                    },
+                    "config": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
+                    "created": {
+                      "bsonType": "date"
+                    },
+                    "input": {
+                      "bsonType": "string"
+                    },
+                    "key": {
+                      "bsonType": "string"
+                    },
+                    "output": {
+                      "bsonType": "string"
+                    },
+                    "parent": {
+                      "bsonType": "string"
+                    },
+                    "scope": {
+                      "bsonType": "string"
+                    },
+                    "status": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "chat",
+                    "config",
+                    "created",
+                    "input",
+                    "key",
+                    "output",
+                    "parent",
+                    "scope",
+                    "status"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "c992128273e3bf49e9e9ca845644399c35c5bb85c3103ad891f3fbbda274d29a"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "mikrotik-chat-portal",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun --watch apps/api/server.ts",
+    "build": "cd apps/web && bun --bun vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "bun --bun oxlint apps packages tests scripts --ignore-pattern '**/components/**'",
+    "test": "bun test tests/unit",
+    "integration": "bun test tests/integration",
+    "browser": "playwright test",
+    "worker": "bun apps/worker/index.ts",
+    "compat": "sh scripts/check.sh",
+    "migrate": "bun --bun prisma db migrate",
+    "generate": "bun --bun prisma contract emit",
+    "verify": "bun --bun prisma db verify",
+    "setup": "sh scripts/setup.sh"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.129",
+    "@ai-sdk/google": "4.0.149",
+    "@ai-sdk/openai": "4.0.145",
+    "@ai-sdk/openai-compatible": "3.0.112",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@prisma/orm-family-mongo": "8.0.1-ea.0",
+    "@prisma/orm-framework": "8.0.1",
+    "@prisma/orm-mongo": "8.0.1-ea.0",
+    "@prisma/orm-target-mongo": "8.0.1-ea.0",
+    "@prisma/orm-toolchain": "8.0.1",
+    "ai": "7.1.21",
+    "ajv": "8.21.0",
+    "ajv-formats": "3.0.1",
+    "arktype": "3.0.11",
+    "bullmq": "6.9.3",
+    "cron-parser": "5.12.0",
+    "dotenv": "18.0.10",
+    "file-type": "22.4.0",
+    "hono": "4.13.28",
+    "ioredis": "6.2.0",
+    "ipaddr.js": "2.5.0",
+    "jose": "6.3.1",
+    "mongodb": "7.10.1",
+    "pdfjs-dist": "6.5.438",
+    "prisma": "8.0.1",
+    "sharp": "0.35.6",
+    "temporal-polyfill": "1.0.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/bun": "1.5.0",
+    "oxlint": "1.99.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}

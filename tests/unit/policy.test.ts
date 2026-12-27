@@ -1,0 +1,58 @@
+import { test, expect } from "bun:test";
+import { extract } from "../../packages/core/mcp";
+import { clean, endpoint } from "../../packages/core/security";
+import { read, rename } from "../../packages/core/contracts";
+test("gateway and nested targets never enter the policy", () => {
+  for (const operation of [
+    "invoke_tool",
+    "run_script",
+    "set_system_identity",
+    "../device",
+  ])
+    expect(read.safeParse({ operation, device: "lab-edge" }).success).toBe(
+      false,
+    );
+  expect(
+    rename.safeParse({ name: "abc", device: "lab-edge", arguments: {} })
+      .success,
+  ).toBe(false);
+  expect(rename.safeParse({ name: "abc; x", device: "lab-edge" }).success).toBe(
+    false,
+  );
+  expect(
+    extract('Cached\nJSON schema:\n{"type":"object"}\n\nRun it').type,
+  ).toBe("object");
+  expect(() => extract("JSON schema:\n{}\nJSON schema:\n{}")).toThrow();
+});
+test("metadata, local addresses, protocol downgrade and secret output", () => {
+  for (const url of [
+    "http://169.254.169.254",
+    "http://[::1]",
+    "https://[::ffff:127.0.0.1]",
+    "http://1.1.1.1",
+    "https://a@1.2.3.4",
+  ]) {
+    process.env.MCP_URLS = url;
+    expect(() => endpoint(url, "mcp")).toThrow();
+  }
+  expect(clean('password="test-secret" private-key=abcd')).not.toContain(
+    "test-secret",
+  );
+});
+import { next } from "../../packages/core/automation";
+test("cron is timezone aware and bounded through DST", () => {
+  const spec = {
+    version: "v",
+    kind: "cron" as const,
+    when: "0 8 * * *",
+    tz: "America/New_York",
+  };
+  for (const [date, hours] of [
+    ["2026-03-07", 23],
+    ["2026-10-31", 25],
+  ] as const) {
+    const [a, b] = next(spec, new Date(date));
+    expect(+b - +a).toBe(hours * 3600000);
+  }
+  expect(() => next({ ...spec, tz: "no/such" })).toThrow();
+});

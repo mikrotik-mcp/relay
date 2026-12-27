@@ -1,0 +1,71 @@
+// use prisma-8
+model Probe {
+ id ObjectId @id @map("_id")
+ key String @unique
+ created DateTime
+ counter BigInt
+ parts Json
+ @@map("probes")
+}
+
+model Account {
+ id ObjectId @id @map("_id")
+ login String @unique
+ hash String
+ workspace String
+ role String
+ active Boolean
+ epoch Int
+ @@map("accounts")
+}
+
+model Entry {
+ id ObjectId @id @map("_id")
+ scope String
+ kind String
+ key String
+ created DateTime
+ data Json
+ @@unique([scope, kind, key])
+ @@index([scope, kind, created])
+ @@map("entries")
+}
+
+model Turn {
+ id ObjectId @id @map("_id")
+ scope String
+ chat String
+ key String
+ parent String
+ created DateTime
+ status String
+ input String
+ output String
+ config Json
+ @@unique([scope, key])
+ @@index([scope, chat, created])
+ @@map("turns")
+}
+
+model Event {
+ id ObjectId @id @map("_id")
+ scope String
+ run String
+ seq Int
+ created DateTime
+ data Json
+ @@unique([scope, run, seq])
+ @@map("events")
+}
+
+model Schedule {
+ id ObjectId @id @map("_id")
+ scope String
+ key String
+ active Boolean
+ due DateTime
+ data Json
+ @@unique([scope, key])
+ @@index([active, due])
+ @@map("schedules")
+}
