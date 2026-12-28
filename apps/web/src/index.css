@@ -225,8 +225,11 @@ footer button:hover svg {
 .search input:focus-visible {
   outline: none;
 }
+.search .relay-field .bg-background-tertiary-default::after {
+  content: none;
+}
 .search > svg,
-.search kbd {
+.history-actions .search > kbd {
   position: absolute;
   z-index: 1;
   pointer-events: none;
