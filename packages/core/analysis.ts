@@ -4,6 +4,7 @@ import { model, active, selectModel, generationSettings } from "./runner";
 import { connection, clean } from "./security";
 import { reserve, estimate, settle } from "./meter";
 import { planKey } from "./subscription";
+import { privacyFor } from "./governance";
 
 export async function analyze(
   scope: string,
@@ -33,6 +34,11 @@ export async function analyze(
       throw Error("model");
   }
   const selected = selectModel(p, modelId);
+  const mask = await privacyFor(scope);
+  if (mask) {
+    system = mask.hide(system);
+    prompt = mask.hide(prompt);
+  }
   const limits = (await get(user.workspace, "policy", "active"))?.data;
   const settings = generationSettings(
     selected,

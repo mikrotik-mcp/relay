@@ -4,6 +4,7 @@ import { CronExpressionParser } from "cron-parser";
 import { alias, identityName, id, label } from "./contracts";
 import { openSession, type Controlled } from "./mcp";
 import { active } from "./runner";
+import { policyFor } from "./governance";
 import { connection, physicalKey, clean } from "./security";
 import { entries, entry, uid, client } from "../db";
 
@@ -120,7 +121,7 @@ export async function proposeOperation(scope: string, raw: unknown) {
         plans,
         schema,
         status: "review",
-        expires: Date.now() + 180000,
+        expires: Date.now() + (await policyFor(scope)).minutes * 60000,
         steps: flows[s.kind],
       }),
     );

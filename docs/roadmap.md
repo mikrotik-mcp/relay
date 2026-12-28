@@ -72,3 +72,13 @@ Administrators choose the connection and up to eight devices in Settings → Int
 - Web Push requires HTTPS or localhost and browser permission. Configure PUSH_SUBJECT with a monitored mailto address. Subscription and VAPID secrets remain encrypted. The service worker does not cache chat content.
 
 Tested local receivers, concurrent alert timestamps, Telegram authentication, mobile data rendering, Grafana download and credential revocation. A temporary local exporter matched 13, 15 and 15 measurements respectively on home-ax3, Netherlands v3 and netherlands-v2 and was removed. No production message, external integration or push subscription was activated.
+
+## 8. Change center
+
+Approvals → Change center stores local versions of observed identity, interface type and enabled state, plus the MCP snapshot count and available drift summaries. Pick two versions to compare, add comments or filter audit events. The view shows up to 150 versions per device and connection revision. These records are for comparison and cannot restore a configuration. A failed read is marked unavailable. Preview impact reads the identity and Safe Mode and validates the proposed name against the current tool schema. This is a local plan check, not an execution or a simulation of external dependencies.
+
+Admins can set proposal lifetime and require a second authorized operator on chat identity changes before the initiator can continue. Safe Mode preparation still has its own commit and rollback stages. Vault rotation replaces the locally encrypted provider or MCP credential, invalidates the revision and removes shared copies. It does not change the credential at the upstream service.
+
+Optional workspace privacy masks common secret patterns, addresses and known aliases before text generation, titles and analyses. It refuses chat changes and attachments. Voice audio, existing history, notification delivery and free-form identifiers are outside this text filter. Do not rely on pattern matching for anonymization.
+
+Fixture tests covered independent approval, expiry, rotation, scope, missing data and preview with zero writes. Live captures recorded 35, 15 and 21 fields respectively. The home router reported drift but snapshot diff was unavailable. The Netherlands routers had no usable drift result. No router was modified.

@@ -114,6 +114,7 @@ export async function inbox(scope: string) {
       key,
       status: "waiting",
       request: data.request,
+      localReview: data.localReview,
       device: data.device,
       before: data.before,
       name: data.name,

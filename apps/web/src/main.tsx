@@ -45,6 +45,7 @@ import {
   Check,
 } from "lucide-react";
 import { usePreferences } from "./preferences";
+import Governance from "./governance";
 import { PlanRail, usePlan } from "./plan";
 import { Voice } from "./voice";
 import { lazy, Suspense } from "react";
@@ -1312,10 +1313,15 @@ function App() {
       {a.request && (
         <p>
           <bdi>{a.request}</bdi> ·{" "}
-          {t(
-            "Verify this request in the MCP dashboard before continuing.",
-            "پیش از ادامه، همین درخواست را در داشبورد MCP بررسی کنید.",
-          )}
+          {a.localReview
+            ? t(
+                "Independent Relay approval required.",
+                "تأیید کاربر دوم در Relay لازم است.",
+              )
+            : t(
+                "Verify this request in the MCP dashboard before continuing.",
+                "پیش از ادامه، همین درخواست را در داشبورد MCP بررسی کنید.",
+              )}
         </p>
       )}
       {a.owner && (
@@ -2662,6 +2668,9 @@ function App() {
                       {links.find((x) => x[0] === section)?.[2] ??
                         t("Conversation", "گفت‌وگو")}
                     </h1>
+                  )}
+                  {section === "approvals" && state.role !== "viewer" && (
+                    <Governance {...{ state, mcp, device, reload }} />
                   )}
                   {section === "approvals" &&
                     (state.approvals.length + state.reviews.length ? (

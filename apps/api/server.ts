@@ -33,6 +33,7 @@ import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
 import { reports } from "./reports";
 import { bridge, integrations } from "./integrations";
 import { metrics } from "./history";
+import { governance } from "./governance";
 import { studio } from "./studio";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
@@ -1286,6 +1287,7 @@ app.post("/api/notifications/:id", async (c) => {
   return c.json({ ok: true });
 });
 app.route("/api/metrics", metrics);
+app.route("/api/governance", governance);
 app.route("/api/studio", studio);
 app.route("/api/reports", reports);
 app.route("/api/integrations", integrations);

@@ -343,3 +343,40 @@ test("model selection must belong to this profile's current discovery", async ()
   }
   throw Error("timeout");
 });
+test("local two-person gate runs before dispatch and binds the expiry", async () => {
+  const login = uid(),
+    other = workspace + "/" + login;
+  await accounts.insertOne({
+    workspace,
+    login,
+    role: "operator",
+    active: true,
+    hash: "!",
+    epoch: 0,
+  });
+  await entries.insertOne(
+    entry(workspace, "controls", "current", {
+      privacy: false,
+      minutes: 1,
+      second: true,
+    }),
+  );
+  try {
+    const writes = stats.writes;
+    const a = await propose();
+    expect(a.data.expires - Date.now()).toBeLessThanOrEqual(60000);
+    expect(await decide(scope, a.key, true)).toBe("waiting");
+    expect(stats.writes).toBe(writes);
+    const req = (await inbox(other)).find((r) => r.key === a.key)!;
+    expect(req.localReview).toBe(true);
+    await expect(
+      secondReview(scope, a.key, req.request, true),
+    ).rejects.toThrow();
+    await secondReview(other, a.key, req.request, true);
+    expect(await decide(scope, a.key, true, true)).toBe("verified");
+    expect(stats.writes).toBe(writes + 1);
+  } finally {
+    await entries.deleteMany({ scope: workspace, kind: "controls" });
+    await accounts.deleteOne({ workspace, login });
+  }
+}, 12000);

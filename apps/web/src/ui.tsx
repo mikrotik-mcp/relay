@@ -248,6 +248,7 @@ export type Row = {
   }[];
 };
 export type Plan = {
+  localReview?: boolean;
   challenge?: string;
   request?: string;
   continued?: boolean;
