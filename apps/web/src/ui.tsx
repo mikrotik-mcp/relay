@@ -1,3 +1,4 @@
+import type { Skill } from "../../../packages/core/skills";
 import type { Mention } from "../../../packages/core/contracts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/beui/components/motion/button/base";
@@ -206,6 +207,8 @@ export type Row = {
   config: {
     model?: string;
     provider: string;
+    devices: string[];
+    skill?: Skill;
     mentions?: Mention[];
     mcp: string;
     files: string[];
@@ -248,6 +251,7 @@ export type Plan = {
   expires: number;
 };
 export type State = {
+  skills: (Skill & { enabled: boolean | null })[];
   subscription?: { online: boolean; enabled: boolean };
   notifications: { key: string; chat: string; seen: boolean; status: string }[];
   policy: {

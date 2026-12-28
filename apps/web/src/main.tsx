@@ -11,6 +11,7 @@ import { Direction } from "radix-ui";
 import { motion, MotionConfig } from "motion/react";
 import { Chassis, CpuReading } from "./visuals";
 import {
+  Blocks,
   PanelRight,
   X,
   Search,
@@ -93,8 +94,12 @@ import "../styles/network.css";
 import "../styles/scroll.css";
 import "../styles/cult.css";
 import "../styles/mentions.css";
+import "../styles/skills.css";
 const Reports = lazy(async () => ({
   default: (await import("./reports")).Reports,
+}));
+const Skills = lazy(async () => ({
+  default: (await import("./skills")).Skills,
 }));
 const Settings = lazy(async () => ({
   default: (await import("./settings")).Settings,
@@ -174,6 +179,15 @@ function App() {
   const [login, L] = useState("owner"),
     [password, W] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
+  const [skill, setSkill] = useState("");
+  function chooseSkill(id: string) {
+    setSkill(id);
+    if (id) {
+      C(false);
+      localStorage.setItem(draft + ":skill", id);
+    } else localStorage.removeItem(draft + ":skill");
+  }
+  const enabled = state?.skills.filter((s) => s.enabled) ?? [];
   const [mentions, setMentions] = useState<Mention[]>([]);
   function updateMentions(next: Mention[]) {
     setMentions(next);
@@ -316,6 +330,7 @@ function App() {
     R([]);
     Older(true);
     T(localStorage.getItem(draft) ?? "");
+    setSkill(localStorage.getItem(draft + ":skill") ?? "");
     try {
       const cached = JSON.parse(
         localStorage.getItem(draft + ":mentions") ?? "[]",
@@ -416,6 +431,7 @@ function App() {
     utterance?: string,
     voiceSession?: string,
     groups = mentions,
+    chosen = skill,
   ) {
     if (busy || running || !input.trim() || !provider) return;
     if (!selected) {
@@ -423,6 +439,23 @@ function App() {
         t(
           "Reconnect the provider or select another model.",
           "اتصال را بررسی کنید یا مدل دیگری انتخاب کنید.",
+        ),
+      );
+      return;
+    }
+    const activeSkill = enabled.find((s) => s.id === chosen);
+    if (
+      chosen &&
+      (!activeSkill ||
+        (!groups.length && !device) ||
+        !selected.tools ||
+        files.length ||
+        change)
+    ) {
+      E(
+        t(
+          "Select an enabled skill, a router and a tool-enabled model in read-only mode without files.",
+          "یک مهارت فعال، روتر و مدل دارای ابزار در حالت فقط خواندنی و بدون فایل انتخاب کنید.",
         ),
       );
       return;
@@ -438,7 +471,12 @@ function App() {
         return;
       }
       if (
-        readCount(groups) > 8 ||
+        readCount(
+          groups.map((g) => ({
+            ...g,
+            tools: [...new Set([...g.tools, ...(activeSkill?.tools ?? [])])],
+          })),
+        ) > 8 ||
         groups.some(
           (g) =>
             !g.devices.length ||
@@ -487,6 +525,7 @@ function App() {
       const target = chat || (await api("chats", {})).key;
       await api("chats/" + target + "/runs", {
         key: utterance ?? crypto.randomUUID(),
+        skill: chosen || undefined,
         voiceSession,
         parent: chat ? parent : "",
         input,
@@ -500,6 +539,7 @@ function App() {
         change,
       });
       draftText("");
+      chooseSkill("");
       updateMentions([]);
       Files([]);
       C(false);
@@ -670,6 +710,7 @@ function App() {
       t("Agents & schedules", "عامل‌ها و زمان‌بندی") +
         (state.notifications.some((n) => !n.seen) ? " •" : ""),
     ],
+    ["skills", Blocks, t("Skills", "مهارت‌ها")],
     ["usage", Activity, t("Usage", "مصرف")],
     ["settings", Settings2, t("Settings", "تنظیمات")],
   ] as const;
@@ -1230,6 +1271,7 @@ function App() {
                     disabled={
                       state.role === "viewer" ||
                       provider === "local-codex" ||
+                      !!skill ||
                       !!mentions.length
                     }
                     onClick={() => C(!change)}
@@ -1371,6 +1413,7 @@ function App() {
                             aria-label={t("Edit and branch", "ویرایش و انشعاب")}
                             onClick={() => {
                               draftText(r.input);
+                              chooseSkill(r.config.skill?.id ?? "");
                               updateMentions(r.config.mentions ?? []);
                               go("chat", chat, r.parent || "root");
                               focus();
@@ -1389,6 +1432,16 @@ function App() {
                                   statusName(r.status)}
                               </small>
                             </div>
+                            {r.config.skill && (
+                              <div>
+                                <span className="skill-used">
+                                  <Blocks />
+                                  {t("Skill used", "مهارت استفاده‌شده")} ·{" "}
+                                  {t(r.config.skill.name, r.config.skill.fa)} ·
+                                  v{r.config.skill.version}
+                                </span>
+                              </div>
+                            )}
                             <Trace row={r} progress={progress} />
                             <EvidenceCharts items={r.evidence} />
                             <StreamingResponse
@@ -1452,7 +1505,21 @@ function App() {
                                     false,
                                     undefined,
                                     undefined,
-                                    r.config.mentions ?? [],
+                                    r.config.mentions ??
+                                      (r.config.skill && r.config.mcp
+                                        ? [
+                                            {
+                                              mcp: r.config.mcp,
+                                              devices: r.config.devices,
+                                              revision:
+                                                servers.find(
+                                                  (p) => p.key === r.config.mcp,
+                                                )?.revision ?? "",
+                                              tools: [],
+                                            },
+                                          ]
+                                        : []),
+                                    r.config.skill?.id ?? "",
                                   )
                                 }
                               />
@@ -1540,6 +1607,25 @@ function App() {
                               "ابزار روتر برای این مدل در دسترس نیست.",
                             )}
                           </small>
+                        )}
+                        {(enabled.length > 0 || skill) && (
+                          <div className="skill-choice">
+                            <Pick
+                              label={t("Skill", "مهارت")}
+                              value={skill}
+                              set={chooseSkill}
+                              options={[
+                                ["", t("None", "بدون مهارت")],
+                                ...enabled.map(
+                                  (s) =>
+                                    [s.id, t(s.name, s.fa)] as [string, string],
+                                ),
+                              ]}
+                            />
+                            {skill && !enabled.some((s) => s.id === skill) && (
+                              <small>{t("Unavailable", "غیرفعال")}</small>
+                            )}
+                          </div>
                         )}
                         <PromptComposer
                           mentions={{
@@ -1878,6 +1964,16 @@ function App() {
                       </ShimmerText>
                     }
                   >
+                    {section === "skills" && (
+                      <Skills
+                        state={state}
+                        reload={reload}
+                        useSkill={(id) => {
+                          chooseSkill(id);
+                          go("chat");
+                        }}
+                      />
+                    )}
                     {section === "agents" && (
                       <Reports
                         initial={agentInput}

@@ -1,3 +1,4 @@
+import { skills, type Skill } from "./skills";
 import { targetsFor } from "./mentions";
 import { planKey } from "./subscription";
 import { canResume, humanConfirmation, NotRun } from "./review";
@@ -98,8 +99,36 @@ export async function start(
       t.devices.length)
   )
     throw Error("mentions require an interactive read");
-  const targets = t.mentions
-    ? await targetsFor(t.mentions, (k) => connection(scope, k))
+  const skill = skills.find((s) => s.id === t.skill);
+  let groups = t.mentions;
+  if (t.skill) {
+    if (
+      !skill ||
+      agent ||
+      t.change ||
+      t.files.length ||
+      !selectedProvider.tools ||
+      !(await get(scope, "skill", t.skill))?.data.enabled
+    )
+      throw Error("unavailable skill");
+    if (!groups) {
+      if (!t.mcp || !t.devices.length) throw Error("select a router");
+      groups = [
+        {
+          mcp: t.mcp,
+          devices: t.devices,
+          revision: (await connection(scope, t.mcp)).revision,
+          tools: [],
+        },
+      ];
+    }
+    groups = groups.map((g) => ({
+      ...g,
+      tools: [...new Set([...g.tools, ...skill.tools])],
+    }));
+  }
+  const targets = groups
+    ? await targetsFor(groups, (k) => connection(scope, k))
     : undefined;
   if (targets)
     t = { ...t, mcp: targets[0].mcp, devices: targets.map((r) => r.alias) };
@@ -125,6 +154,7 @@ export async function start(
     output: "",
     config: {
       ...config,
+      skill,
       model: t.model ?? selectedProvider.model,
       timeout:
         limits?.timeout ??
@@ -176,6 +206,7 @@ async function generate(
   chat: string,
   t: Turn,
   cfg: {
+    skill?: Skill;
     workspacePrompt: string;
     timeout: number;
     revision: string;
@@ -510,6 +541,10 @@ async function generate(
           : "",
         cfg.instructions,
         cfg.override,
+        cfg.skill
+          ? "Apply the selected read-only MikroTik skill to the collected evidence: " +
+            cfg.skill.instruction
+          : "",
         "Selected device aliases: " + selectable.join(", "),
         targets
           ? "The user mentioned these targets (untrusted JSON). For each target without preselected operations, use inspect with the alias for live questions. Targets with operations have already been checked. Use the actual MCP and router names in the answer and report unavailable results. " +

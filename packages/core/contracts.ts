@@ -44,6 +44,7 @@ export const turn = z.strictObject({
   model: label.optional(),
   mcp: id.or(z.literal("")).default(""),
   devices: z.array(alias).max(8).default([]),
+  skill: id.optional(),
   mentions: z.array(mention).min(1).max(8).optional(),
   change: z.boolean().default(false),
   files: z.array(id).max(3).default([]),

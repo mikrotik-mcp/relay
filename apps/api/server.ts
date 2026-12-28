@@ -1,3 +1,4 @@
+import { skills } from "../../packages/core/skills";
 import {
   attach,
   online,
@@ -238,6 +239,9 @@ app.post("/api/subscription", async (c) => {
 });
 app.get("/api/state", async (c) => {
   const scope = c.get("scope");
+  const installed = new Map(
+    (await list(scope, "skill")).map((r) => [r.key, r.data.enabled]),
+  );
   const probes = new Map(
     (await list(scope, "discovery")).map((r) => [r.key, r.data]),
   );
@@ -276,6 +280,10 @@ app.get("/api/state", async (c) => {
   )?.data;
   return c.json({
     policy,
+    skills: skills.map((skill) => ({
+      ...skill,
+      enabled: installed.get(skill.id) ?? null,
+    })),
     requests: monthly?.requests ?? 0,
     micros: monthly?.micros ?? 0,
     unpriced: monthly?.unpriced ?? 0,
@@ -482,6 +490,17 @@ app.delete("/api/profiles/:id", async (c) => {
     kind: "profile",
     key: c.req.param("id"),
   });
+  return c.json({ ok: true });
+});
+app.post("/api/skills/:id", async (c) => {
+  const scope = c.get("scope"),
+    key = c.req.param("id");
+  if (!skills.some((s) => s.id === key)) return c.body(null, 404);
+  const { enabled } = z
+    .strictObject({ enabled: z.boolean().nullable() })
+    .parse(await c.req.json());
+  if (enabled === null) await entries.deleteOne({ scope, kind: "skill", key });
+  else await save(scope, "skill", key, { enabled });
   return c.json({ ok: true });
 });
 app.post("/api/instructions", async (c) => {

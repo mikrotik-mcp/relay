@@ -69,12 +69,23 @@ test("mentions keep equal aliases on separate MCP sessions, reject stale or unap
         mentions: [{ ...group, tools: ["set_system_identity"] }],
       }),
     ).toThrow();
-    const key = await start(scope, chat, turn.parse(config));
+    const withSkill = turn.parse({ ...config, skill: "vitals" });
+    await expect(start(scope, chat, withSkill)).rejects.toThrow(
+      "unavailable skill",
+    );
+    await entries.insertOne(entry(scope, "skill", "vitals", { enabled: true }));
+    await expect(
+      start(scope, chat, { ...withSkill, change: true }),
+    ).rejects.toThrow();
+    const key = await start(scope, chat, withSkill);
     for (let i = 0; i < 80; i++) {
       if ((await turns.findOne({ scope, key }))?.status !== "running") break;
       await Bun.sleep(100);
     }
     expect((await turns.findOne({ scope, key }))?.status).toBe("done");
+    expect((await turns.findOne({ scope, key }))?.config.skill.id).toBe(
+      "vitals",
+    );
     const observations = await events
       .find({ scope, run: key, "data.type": "evidence" })
       .sort({ seq: 1 })
