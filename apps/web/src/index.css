@@ -1,4 +1,3 @@
-@import "../styles/instrument/font.css";
 @import "./components/boardui/styles/globals.css";
 @import "../styles/agents.css";
 @import "../styles/animations.css";
@@ -21,7 +20,7 @@
   --color-popover-foreground: var(--popover-foreground);
 }
 html:root {
-  --font-inter: "Instrument Sans", "Estedad", sans-serif;
+  --font-inter: "Figtree", "Estedad", sans-serif;
   --ink: #192438;
   --sub: #5f6c7f;
   --surface: #fff;

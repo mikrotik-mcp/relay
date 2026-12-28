@@ -26,8 +26,7 @@ import {
   Paperclip,
   Activity,
   Archive,
-  ArrowUpRight,
-  Cpu,
+  LayoutDashboard,
   FolderPlus,
   Globe,
   Menu,
@@ -74,7 +73,10 @@ import {
   type Plan,
 } from "./ui";
 import { Settings } from "./settings";
+import { Dashboard, Welcome } from "./dashboard";
+import { EvidenceCharts } from "./metrics";
 import "./index.css";
+import "../styles/network.css";
 const root = createRootRoute({ component: App });
 const page = createRoute({
   getParentRoute: () => root,
@@ -237,13 +239,7 @@ function App() {
       M(server.key);
       if (server.key === "lab") V("lab-edge");
     }
-    if (path === "/")
-      go(
-        "chat",
-        s.chats
-          .filter((x) => !x.archived)
-          .sort((a, b) => b.updated - a.updated)[0]?.key,
-      );
+    if (path === "/") go("dashboard");
   }
   useEffect(() => {
     reload().catch(() => S(null));
@@ -518,6 +514,7 @@ function App() {
     .filter((x) => !!x.archived === arch)
     .sort((a, b) => b.updated - a.updated);
   const links = [
+    ["dashboard", LayoutDashboard, t("Overview", "نمای شبکه")],
     ["devices", Router, t("Devices", "روترها")],
     ["approvals", ShieldCheck, t("Approvals", "تأییدها")],
     [
@@ -1036,6 +1033,18 @@ function App() {
                   : t("Workspace", "فضای کاری")}
               </span>
             </div>
+            {section === "dashboard" && servers.length > 0 && (
+              <Pick
+                value={mcp}
+                options={servers.map((s) => [s.key, s.name])}
+                label="MCP"
+                set={(k) => {
+                  M(k);
+                  V("");
+                  C(false);
+                }}
+              />
+            )}
             {section === "chat" ? (
               <>
                 <Pick
@@ -1118,80 +1127,16 @@ function App() {
                     </B>
                   )}
                   {!rows.length && (
-                    <div className="welcome">
-                      <Chassis route={device} />
-                      <h1>
-                        {t(
-                          "What would you like to check?",
-                          "چه چیزی را بررسی کنیم؟",
-                        )}
-                      </h1>
-                      <p>
-                        {device ? (
-                          <bdi>{device}</bdi>
-                        ) : (
-                          t("Chat without a router", "گفت‌وگو بدون روتر")
-                        )}{" "}
-                        ·{" "}
-                        {activeModel ??
-                          t(
-                            "Configure a model in Settings",
-                            "مدل را در تنظیمات تعریف کنید",
-                          )}
-                      </p>
-                      {!device && devices.length > 0 && (
-                        <div className="suggest">
-                          {devices.slice(0, 3).map((d) => (
-                            <B
-                              key={d}
-                              variant="outline"
-                              onClick={() => selectDevice(d)}
-                            >
-                              <Router />
-                              <bdi>{d}</bdi>
-                              <ArrowUpRight />
-                            </B>
-                          ))}
-                        </div>
-                      )}
-                      {device && (
-                        <div className="suggest">
-                          {[
-                            [
-                              Cpu,
-                              t("CPU & uptime", "پردازنده و زمان کارکرد"),
-                              t("Check CPU and uptime on ", "مصرف CPU روتر "),
-                            ],
-                            [
-                              Activity,
-                              t("System health", "سلامت سیستم"),
-                              t(
-                                "Check system health on ",
-                                "سلامت سیستم (health) ",
-                              ),
-                            ],
-                            [
-                              Router,
-                              t("Interfaces", "رابط‌ها"),
-                              t("List interfaces on ", "رابط‌ها (interfaces) "),
-                            ],
-                          ].map(([Icon, name, q]) => (
-                            <B
-                              key={String(name)}
-                              variant="outline"
-                              onClick={() => {
-                                draftText(String(q) + device);
-                                focus();
-                              }}
-                            >
-                              <Icon />
-                              {String(name)}
-                              <ArrowUpRight />
-                            </B>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <Welcome
+                      key={mcp}
+                      {...{ mcp, devices, device }}
+                      select={selectDevice}
+                      open={() => go("dashboard")}
+                      prompt={(q) => {
+                        draftText(q);
+                        focus();
+                      }}
+                    />
                   )}
                   {visible.map((r) => (
                     <article key={r.key}>
@@ -1260,6 +1205,7 @@ function App() {
                             </small>
                           </div>
                           <Trace row={r} progress={progress} />
+                          <EvidenceCharts items={r.evidence} />
                           <StreamingResponse
                             status={
                               r.status === "running"
@@ -1398,7 +1344,16 @@ function App() {
                                 void send(v, undefined, true, k, s)
                               }
                               interrupt={() => {
-                                if (running?.config.voice)
+                                // Speech may interrupt playback while the final review event is in flight.
+                                if (
+                                  running?.config.voice &&
+                                  !running.timeline.some(
+                                    (e) => e.type === "approval",
+                                  ) &&
+                                  !state.approvals.some(
+                                    (a) => a.run === running.key,
+                                  )
+                                )
                                   void api(
                                     "runs/" + running.key + "/cancel",
                                     {},
@@ -1481,6 +1436,22 @@ function App() {
                     {context}
                   </dialog>
                 ))}
+            </div>
+          ) : section === "dashboard" ? (
+            <div className="page dashboard-page">
+              {mcp ? (
+                <Dashboard
+                  key={mcp}
+                  {...{ devices, device, mcp }}
+                  select={selectDevice}
+                  chat={() => go()}
+                  inspect={() => go("devices")}
+                />
+              ) : (
+                <B onClick={() => go("settings")}>
+                  {t("Connect MCP", "اتصال MCP")}
+                </B>
+              )}
             </div>
           ) : (
             <div className="page" key={section}>

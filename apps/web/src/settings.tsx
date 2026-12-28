@@ -1,3 +1,4 @@
+import { Chart } from "./metrics";
 import { Meter, CpuReading } from "./visuals";
 import {
   Router,
@@ -81,13 +82,7 @@ export function Settings({
   const edit = state.profiles.find((p) => p.key === editing);
   const [operation, Op] = useState<string>("get_system_resources");
   const [observations, Obs] = useState<
-    {
-      device: string;
-      at?: string;
-      value?: string;
-      ref?: string;
-      tool: string;
-    }[]
+    import("../../../packages/core/telemetry").Reading[]
   >([]);
   const [watch, Watch] = useState(false),
     [live, Live] = useState<{
@@ -265,6 +260,7 @@ export function Settings({
                   <CpuReading value={o.value} />
                   <strong>{o.device}</strong>
                   <p>{o.tool}</p>
+                  <Chart reading={o} />
                   <pre>
                     {o.value ??
                       t("Unavailable or denied", "در دسترس نیست یا مجاز نیست")}

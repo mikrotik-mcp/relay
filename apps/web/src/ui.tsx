@@ -198,6 +198,7 @@ export type Row = {
   input: string;
   output: string;
   evidence: {
+    metric?: import("../../../packages/core/telemetry").Metric;
     tool: string;
     ref: string;
     device: string;
