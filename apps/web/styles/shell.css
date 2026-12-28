@@ -304,9 +304,6 @@ html[data-blur=true] .veil{backdrop-filter:blur(4px)}
 .shell[data-section=chat] .thread-new{margin-inline-end:auto}
 .shell[data-section=chat] header .compact{min-width:0;flex-shrink:1}
 .shell[data-section=chat] header button:not(.compact,.model-trigger){flex-shrink:0}
-.model-tabs{display:flex;gap:4px;padding:10px;overflow:auto;white-space:nowrap}
-.model-tabs button{font-size:13px;color:var(--sub);padding:5px 9px;border-radius:7px;flex-shrink:0}
-.model-tabs button[aria-pressed=true],.model-tabs button:hover{background:var(--wash);color:var(--ink)}
 .prompt-add{min-width:222px;border:1px solid var(--edge);color:var(--ink);background:var(--raised);font-size:14px;border-radius:14px;box-shadow:0 8px 26px #0002;padding:5px;z-index:90}
 .prompt-add [role=menuitem]{display:flex;align-items:center;gap:11px;padding:8px;border-radius:9px;cursor:pointer;outline:none}
 .prompt-add [data-highlighted]{background:var(--wash)}

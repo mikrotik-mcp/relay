@@ -328,21 +328,63 @@ test("model search finds a late catalog entry and preserves the draft", async ({
         "google/gemini-4-neon",
       ],
     };
+    data.profiles.push({
+      ...demo,
+      key: "team",
+      name: "Team",
+      brand: "claude",
+      model: "sonnet",
+      discovery: undefined,
+    });
     await route.fulfill({ response, json: data });
   });
   await page.goto("/chat");
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
   await page.locator("input[type=password]").press("Enter");
   await page.locator("textarea").fill("draft");
-  await page.getByRole("button", { name: "Select model" }).click();
-  const search = page.getByRole("dialog").locator("input");
+  const trigger = page.getByRole("button", { name: "Select model" });
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "Select model" });
+  const search = panel.locator("input");
+  await expect(search).toBeFocused();
+  await panel.getByRole("button", { name: "Claude" }).click();
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await expect(search).toBeFocused();
+  await search.press("Enter");
+  await expect(trigger).toContainText("sonnet");
+  await trigger.click();
   await search.fill("gemini neon");
   await expect(page.getByRole("option")).toHaveCount(1);
   await search.fill("google/gemini-4-neon");
   await expect(page.getByRole("option")).toHaveCount(1);
   await search.press("Enter");
   await expect(page.locator(".model-trigger")).toContainText("gemini-4-neon");
+  await trigger.click();
+  await expect(panel.locator("[data-current=true]")).toBeInViewport();
+  await search.fill("missing-model");
+  await expect(panel).toContainText("No models match");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
   await expect(page.locator("textarea")).toHaveValue("draft");
+});
+
+test("mobile RTL model picker opens above the composer and links to provider settings", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 698 });
+  await page.goto("/chat");
+  await page.getByText("فارسی").click();
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const trigger = page.getByRole("button", { name: "انتخاب مدل" });
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "انتخاب مدل" });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(panel).toHaveAttribute("data-side", "top");
+  await expect(panel).toHaveAttribute("dir", "rtl");
+  await panel.getByLabel("افزودن ارائه‌دهنده").click();
+  await expect(page).toHaveURL(/settings\/providers$/);
+  await expect(panel).toHaveCount(0);
 });
 
 test("kit field dialogs, bidirectional composition and tool history work in Persian", async ({

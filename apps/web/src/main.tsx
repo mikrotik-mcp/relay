@@ -87,7 +87,8 @@ import {
 import { AISidebar } from "@/components/beui/components/agents/ai-sidebar";
 import { StreamingResponse } from "@/components/beui/components/agents/streaming-response";
 import { ToolApproval } from "@/components/beui/components/agents/tool-approval";
-import { Models, Trace } from "./trace";
+import { Models } from "./model-picker";
+import { Trace } from "./trace";
 import {
   api,
   Button as B,
@@ -900,6 +901,8 @@ function App() {
   const modelMenu = selected && (
     <Models
       providers={models}
+      manage={() => go("settings", "providers")}
+      account={plan.data?.email.split("@")[0]}
       selected={selected}
       model={activeModel ?? ""}
       disabled={!!running || busy}

@@ -1,12 +1,8 @@
-import { ids as providerModels } from "./provider-choice";
 import { Reading } from "./elapsed";
 import { ToolCallCard } from "@/components/affect/tool-call-card";
 import { ThinkingLoader } from "@/components/affect/thinking-loader";
 import { NumberTicker } from "@/components/affect/number-ticker";
-import { useState } from "react";
 import {
-  Check,
-  ChevronDown,
   Cpu,
   Database,
   Network,
@@ -21,149 +17,9 @@ import {
   ChainOfThoughtHeader,
   ChainOfThoughtStep,
 } from "@/components/ai-elements/chain-of-thought";
-import {
-  ModelSelector,
-  ModelSelectorTrigger,
-  ModelSelectorContent,
-  ModelSelectorInput,
-  ModelSelectorList,
-  ModelSelectorEmpty,
-  ModelSelectorGroup,
-  ModelSelectorItem,
-  ModelSelectorName,
-} from "@/components/ai-elements/model-selector";
 import { ToolResult } from "@/components/beui/components/agents/tool-result";
 
-import { Button as B, useLang, type Row, type State } from "./ui";
-
-type Provider = State["profiles"][number];
-export function Models({
-  providers,
-  selected,
-  defaultPicker,
-  model,
-  select,
-  disabled,
-}: {
-  providers: Provider[];
-  selected: Provider;
-  defaultPicker?: boolean;
-  model: string;
-  select: (key: string, model: string) => void;
-  disabled: boolean;
-}) {
-  const t = useLang();
-  const [open, setOpen] = useState(false);
-  const title = defaultPicker
-    ? t("Default model", "مدل پیش‌فرض")
-    : t("Select model", "انتخاب مدل");
-  const [filter, show] = useState("");
-  const spec = selected.models?.find((m) => m.id === model);
-  return (
-    <ModelSelector open={open} onOpenChange={setOpen}>
-      <ModelSelectorTrigger asChild>
-        <B
-          type="button"
-          className="model-trigger"
-          variant="ghost"
-          disabled={disabled}
-          aria-label={title}
-          title={selected.name + " · " + model}
-        >
-          <Sparkles />
-          <bdi>
-            {selected.name} /{" "}
-            {spec?.name || model.split("/").at(-1) || selected.name}
-          </bdi>
-          {spec?.effort && <small> · {spec.effort}</small>}
-          <ChevronDown />
-        </B>
-      </ModelSelectorTrigger>
-      {open && (
-        <ModelSelectorContent
-          filter={(_, query, keywords) => {
-            const label = keywords?.join(" ").toLowerCase() ?? "";
-            return query
-              .trim()
-              .toLowerCase()
-              .split(/\s+/)
-              .every((word) => label.includes(word))
-              ? 1
-              : 0;
-          }}
-          title={title}
-          className="model-dialog"
-        >
-          {providers.length > 1 && (
-            <div className="model-tabs">
-              {[
-                ["", t("All", "همه")],
-                ...providers.map((p) => [p.key, p.name]),
-              ].map(([key, name]) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={filter === key}
-                  onClick={() => show(key)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
-          <ModelSelectorInput
-            placeholder={t(
-              "Search providers and models…",
-              "جست‌وجوی سرویس و مدل…",
-            )}
-            aria-label={title}
-            dir={t("ltr", "rtl")}
-          />
-          <ModelSelectorList>
-            <ModelSelectorEmpty>
-              {t("No matching models", "مدلی پیدا نشد")}
-            </ModelSelectorEmpty>
-            {providers
-              .filter((p) => !filter || p.key === filter)
-              .map((p) => {
-                const ids = providerModels(p);
-                return (
-                  <ModelSelectorGroup
-                    heading={p.name + " · " + ids.length}
-                    key={p.key}
-                  >
-                    {ids.map((id) => (
-                      <ModelSelectorItem
-                        key={id}
-                        value={p.key + " " + id}
-                        keywords={[
-                          p.name,
-                          p.models?.find((m) => m.id === id)?.name || "",
-                          id,
-                          id.replace(/[-_/]/g, " "),
-                        ]}
-                        onSelect={() => {
-                          select(p.key, id);
-                          setOpen(false);
-                        }}
-                      >
-                        <ModelSelectorName dir="ltr">
-                          {p.models?.find((m) => m.id === id)?.name ||
-                            id ||
-                            p.name}
-                        </ModelSelectorName>
-                        {selected.key === p.key && model === id && <Check />}
-                      </ModelSelectorItem>
-                    ))}
-                  </ModelSelectorGroup>
-                );
-              })}
-          </ModelSelectorList>
-        </ModelSelectorContent>
-      )}
-    </ModelSelector>
-  );
-}
+import { useLang, type Row } from "./ui";
 
 export function Trace({
   row,

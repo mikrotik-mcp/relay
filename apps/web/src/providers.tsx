@@ -1,27 +1,17 @@
-import { useState, useEffect, type ReactNode } from "react";
-import { IconBrandOpenai, IconBrandGithubCopilot } from "@tabler/icons-react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { catalog, brand, type Entry } from "./provider-catalog";
 import {
   ChevronRight,
   ChevronLeft,
-  SlidersHorizontal,
   Search,
   Plus,
   RefreshCw,
   Pencil,
   Trash2,
-  Bot,
-  Box,
-  Square,
-  Orbit,
-  Cloud,
-  Boxes,
-  Sparkle,
-  Sun,
-  ArrowUpRight,
   HardDrive,
 } from "lucide-react";
 import { api, useLang, type State } from "./ui";
-import { Models } from "./trace";
+import { Models } from "./model-picker";
 import { Editor, type Draft } from "./provider-editor";
 import {
   preferred,
@@ -31,48 +21,6 @@ import {
   type Provider,
 } from "./provider-choice";
 import "../styles/providers.css";
-const catalog = [
-  [
-    "chatgpt",
-    "ChatGPT",
-    IconBrandOpenai,
-    "https://api.openai.com/v1",
-    "responses",
-  ],
-  ["claude", "Claude", Sun, "https://api.anthropic.com/v1", "anthropic"],
-  ["opencode", "OpenCode", Square],
-  ["custom", "Custom provider", SlidersHorizontal],
-  ["grok", "Grok", Orbit, "https://api.x.ai/v1"],
-  [
-    "gemini",
-    "Gemini",
-    Sparkle,
-    "https://generativelanguage.googleapis.com/v1beta",
-    "google",
-  ],
-  ["cursor", "Cursor", Box],
-  ["cline", "Cline", Bot],
-  ["pi", "Pi", Boxes],
-  ["muse", "Muse Code", Cloud],
-  ["inception", "Inception", Boxes, "https://api.inceptionlabs.ai/v1"],
-  ["deepseek", "DeepSeek", Cloud, "https://api.deepseek.com/v1"],
-  ["openrouter", "OpenRouter", ArrowUpRight, "https://openrouter.ai/api/v1"],
-  ["hermes", "Hermes", Bot],
-  ["kimi", "Kimi", Sparkle, "https://api.moonshot.ai/v1"],
-  ["devin", "Devin", Boxes],
-  ["copilot", "GitHub Copilot", IconBrandGithubCopilot],
-  ["mistral", "Mistral", Boxes, "https://api.mistral.ai/v1"],
-] as const;
-type Entry = (typeof catalog)[number];
-function brand(p: Provider) {
-  if (p.brand) return p.brand;
-  if (p.key === "local-codex") return "chatgpt";
-  return (
-    catalog.find(
-      (item) => item[3] && p.url.replace(/\/$/, "") === item[3],
-    )?.[0] ?? "custom"
-  );
-}
 type Agent = {
   name: string;
   id: string;
@@ -383,6 +331,7 @@ export function Providers({
 }) {
   const t = useLang(),
     admin = state.role === "admin";
+  const providerSearch = useRef<HTMLInputElement>(null);
   const [query, search] = useState(""),
     [draft, add] = useState<Draft>(),
     [status, say] = useState(""),
@@ -719,6 +668,11 @@ export function Providers({
                     model={current.model}
                     select={choose}
                     disabled={false}
+                    manage={() =>
+                      requestAnimationFrame(() =>
+                        providerSearch.current?.focus(),
+                      )
+                    }
                     defaultPicker
                   />
                 ) : (
@@ -736,6 +690,7 @@ export function Providers({
                   type="search"
                   value={query}
                   onChange={(e) => search(e.target.value)}
+                  ref={providerSearch}
                   aria-label={t("Search providers", "جست‌وجوی سرویس‌ها")}
                   placeholder={t("Search providers", "جست‌وجوی سرویس‌ها")}
                 />

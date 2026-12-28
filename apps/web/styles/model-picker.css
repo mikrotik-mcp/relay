@@ -1,0 +1,63 @@
+.model-trigger {font-weight:470}
+.model-trigger svg {flex:none}
+.model-trigger svg:last-child {width:13px;transition:transform .18s ease}
+.model-trigger[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.model-picker,.picker-tip {
+  --menu-line:color-mix(in srgb,var(--ink) 11%,transparent);
+  --item-hover:color-mix(in srgb,var(--ink) 8%,transparent);
+  background:color-mix(in srgb,light-dark(#fff,#141414) 91%,transparent);
+  color:var(--ink);
+  backdrop-filter:blur(32px);
+  border-radius:14px;
+  box-shadow:0 0 0 1px var(--menu-line),0 8px 26px #0002,0 2px 6px #0001;
+  font:400 14px/18px var(--font-inter);
+  z-index:200;
+}
+.picker-tip {font-size:13px;border-radius:8px;padding:5px 9px;z-index:210}
+.model-picker {
+  display:flex;
+  width:min(360px,calc(100vw - 24px));
+  --available:min(520px,calc(100dvh - 100px),var(--radix-popover-content-available-height));
+  min-height:min(226px,var(--available));
+  max-height:var(--available);
+  overflow:hidden;
+  transform-origin:var(--radix-popover-content-transform-origin);
+}
+.model-picker button {display:grid;place-items:center;flex:none;border:0;border-radius:10px;padding:0;cursor:pointer;color:var(--sub)}
+.model-picker button:hover,.model-picker button[aria-pressed=true] {background:var(--item-hover);color:var(--ink)}
+.picker-rail,.picker-rail>div {display:flex;flex-direction:column;align-items:center;gap:4px}
+.picker-rail {width:52px;flex:none;padding:9px 7px;border-inline-end:1px solid var(--menu-line);background:color-mix(in srgb,var(--frame) 32%,transparent)}
+.picker-rail>div {overflow:auto;scrollbar-width:none;min-height:0;margin:-4px;padding:4px}
+.picker-rail button {width:36px;height:36px}
+.picker-rail svg {width:19px;height:19px}
+.picker-rail button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--menu-line)}
+.picker-panel {flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;padding:6px}
+.picker-heading {padding-block:6px 8px;padding-inline:10px 0}
+.picker-heading :is(strong,span) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picker-heading strong {font-size:15px;line-height:20px;font-weight:620}
+.picker-heading span {margin-top:1px;color:var(--sub);font-size:13px;line-height:16px}
+.model-picker [cmdk-root] {background:transparent;color:inherit;height:auto;min-height:0;border-radius:0}
+.model-picker [data-slot=command-input-wrapper] {background:var(--item-hover);border:0;border-radius:10px;min-height:32px;height:32px;padding:0 10px;flex:none;margin-bottom:6px}
+.model-picker [data-slot=command-input-wrapper]:focus-within {box-shadow:inset 0 0 0 1px var(--menu-line)}
+.model-picker [data-slot=command-input-wrapper]::after {content:none}
+.model-picker input:focus-visible {outline:none}
+.model-picker input {height:100%;padding:0;border:none;color:var(--ink);font:inherit;text-align:start}
+.model-picker input::placeholder {color:var(--sub)}
+.model-picker .command-area {min-height:0;max-height:none;overflow:hidden}
+.model-picker [cmdk-group] {padding:0;color:inherit}
+.model-picker [cmdk-group-heading] {padding:8px 10px 4px;color:var(--sub);font:500 13px/18px var(--font-inter);overflow-wrap:anywhere}
+.model-picker [cmdk-item] {gap:8px;border-radius:10px;cursor:pointer;padding:6px 10px;min-height:30px;font:inherit;color:var(--ink)}
+.model-picker [cmdk-item][data-selected=true] {background:var(--item-hover);color:var(--ink)}
+.model-picker [cmdk-item] bdi {overflow-wrap:anywhere;min-width:0}
+.model-picker [cmdk-item] small {margin-inline-start:auto;font-size:13px;text-transform:capitalize}
+.model-picker [cmdk-item] i {width:16px;height:16px;flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.model-picker [data-current=true] i {background:var(--ink)}
+.model-picker [data-current=true] i svg {width:14px;height:14px;color:var(--paper);stroke-width:2.4}
+.model-picker [cmdk-empty] {color:var(--sub);padding:10px;background:var(--item-hover);border-radius:10px;font-size:13px;text-align:start}
+@media(max-width:720px){.model-trigger small{display:none}.model-picker input{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){
+ .model-picker[data-state=open]{animation:picker-open .15s ease-out}
+ .model-trigger svg:first-child {animation:picker-mark .42s cubic-bezier(.34,1.36,.64,1)}
+}
+@keyframes picker-open {from{opacity:0;transform:scale(.97)}}
+@keyframes picker-mark {from{opacity:0;transform:scale(.6) rotate(-12deg)}}

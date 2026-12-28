@@ -1281,7 +1281,6 @@ main .relay-field .bg-background-tertiary-default:focus-within,
 .model-trigger svg:last-child {
   width: 14px;
 }
-.model-dialog,
 .field-dialog {
   color: var(--ink);
   background: var(--surface);
@@ -1289,47 +1288,10 @@ main .relay-field .bg-background-tertiary-default:focus-within,
   border: 1px solid var(--edge);
   box-shadow: 0 22px 86px #071b373d;
 }
-.model-dialog {
-  overflow: hidden;
-}
-.model-dialog [data-slot="command-input-wrapper"] {
-  position: relative;
-  padding-inline: 18px 48px;
-  min-height: 58px;
-}
 .relay-rename {
   min-width: 0;
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--hot);
-}
-.model-dialog input {
-  outline: none;
-  font-size: 16px;
-  text-align: start;
-}
-.model-dialog .command-area {max-height: min(56dvh, 470px);}
-.model-dialog [cmdk-list] {
-  padding: 4px 8px;
-  overscroll-behavior: contain;
-}
-.model-dialog [cmdk-group-heading] {
-  font-weight: 600;
-  color: var(--sub);
-  padding-block: 12px;
-  font-size: 14px;
-}
-.model-dialog [cmdk-item] {
-  cursor: pointer;
-  padding: 9px 10px;
-  border-radius: 9px;
-  min-height: 40px;
-}
-.model-dialog [cmdk-item][data-selected="true"] {
-  background: var(--tint);
-  color: var(--accent);
-}
-.model-dialog [cmdk-item] svg {
-  color: var(--accent);
 }
 [data-slot="dialog-close"] {
   inset-inline: auto 15px;

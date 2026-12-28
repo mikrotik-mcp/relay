@@ -6,9 +6,9 @@
 .providers .pref-group>div>p{color:var(--sub);padding-block:14px}
 .providers .pref-row{min-height:64px;gap:12px}
 .providers .pref-row>div:first-child{margin-inline-end:auto;min-width:0;overflow-wrap:anywhere}
-.providers button:not(.pref-switch),.provider-dialog button,.model-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:4px 8px;background:transparent;border:0;color:var(--sub);border-radius:8px;font-size:13px;cursor:pointer;line-height:1.45}
+.providers button:not(.pref-switch),.provider-dialog button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:4px 8px;background:transparent;border:0;color:var(--sub);border-radius:8px;font-size:13px;cursor:pointer;line-height:1.45}
 .providers button:disabled,.provider-dialog button:disabled{opacity:.55;cursor:default}
-.providers button:not(.pref-switch):enabled:hover,.provider-dialog button:enabled:hover,.model-tabs button:hover,.model-tabs button[aria-pressed=true]{color:var(--ink);background:var(--wash)}
+.providers button:not(.pref-switch):enabled:hover,.provider-dialog button:enabled:hover{color:var(--ink);background:var(--wash)}
 .providers svg,.provider-dialog svg{width:15px;height:15px;flex-shrink:0}
 .providers button.provider-row{display:flex;justify-content:flex-start;gap:15px;width:calc(100% + 24px);margin-inline:-12px;padding:8px 12px;color:var(--ink);font-size:14px;font-weight:430;text-align:start;min-height:64px;position:relative}
 .provider-row span,.provider-row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
