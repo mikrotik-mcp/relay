@@ -1,3 +1,11 @@
+import { DropdownMenu } from "radix-ui";
+import {
+  choices,
+  ids,
+  preferred,
+  visibleProviders,
+  type Selection,
+} from "./provider-choice";
 import { Avatar } from "@/components/affect/avatar";
 import { Kbd } from "@/components/affect/kbd";
 import { MessageActions } from "@/components/affect/message-actions";
@@ -162,6 +170,14 @@ function App() {
   const preferences = usePreferences();
   const { fa, setFa: F, dark, setTheme, values: display } = preferences;
   const settings = section === "settings";
+  useEffect(() => {
+    if (settings && key === "connections")
+      void navigate({
+        to: "/$section/{-$id}/{-$branch}",
+        params: { section: "settings", id: "providers" },
+        replace: true,
+      });
+  }, [settings, key, navigate]);
   const [sidebarWidth, resizeSidebar] = useState(
     Number(localStorage.getItem("relay:sidebar-width")) || 0,
   );
@@ -319,7 +335,8 @@ function App() {
     if (!rows.length) return [];
     return (await api("chats/" + id + "?before=" + rows[0].cursor)) as Row[];
   }
-  const models = state?.profiles.filter((x) => x.adapter !== "mcp") ?? [],
+  const [prefs, setPrefs] = useState<Selection>(() => choices(""));
+  const models = state ? visibleProviders(state, prefs) : [],
     servers =
       state?.profiles
         .filter((x) => x.adapter === "mcp")
@@ -330,7 +347,7 @@ function App() {
         ) ?? [];
   const selected = models.find((x) => x.key === provider);
   const activeModel =
-    choice && selected?.discovery?.models.includes(choice)
+    choice && selected && ids(selected).includes(choice)
       ? choice
       : selected?.model;
   const devices = servers.find((x) => x.key === mcp)?.devices ?? [];
@@ -357,7 +374,14 @@ function App() {
   async function reload() {
     const s: State = await api("state");
     S(s);
-    P((p) => p || s.profiles.find((x) => x.adapter !== "mcp")?.key || "");
+    const saved = choices(s.login);
+    setPrefs(saved);
+    const available = visibleProviders(s, saved);
+    if (!provider || !available.some((x) => x.key === provider)) {
+      const item = preferred(available, saved);
+      P(item.key);
+      setChoice(item.model);
+    }
     const server = s.profiles.find((x) => x.adapter === "mcp");
     if ((!mcp || !s.profiles.some((x) => x.key === mcp)) && server) {
       M(server.key);
@@ -401,6 +425,11 @@ function App() {
       setMentions([]);
     }
     G("");
+    if (!chat && state && (prefs.key || settings || !selected)) {
+      const item = preferred(models, prefs);
+      P(item.key);
+      setChoice(item.model);
+    }
     if (chat && state)
       api("chats/" + chat)
         .then((x) => {
@@ -568,7 +597,13 @@ function App() {
       );
       return;
     }
-    if (files.some((f) => f.image) && !selected?.vision) {
+    if (
+      files.some((f) => f.image) &&
+      !(
+        selected.models?.find((m) => m.id === activeModel)?.images ??
+        selected.vision
+      )
+    ) {
       E(t("Select a vision model", "مدل دارای بینایی انتخاب کنید"));
       return;
     }
@@ -787,15 +822,19 @@ function App() {
       key={k}
       title={name}
       aria-label={name}
-      className={k === section ? "active" : ""}
-      aria-current={k === section ? "page" : undefined}
+      className={
+        k === section && !(settings && key === "providers") ? "active" : ""
+      }
+      aria-current={
+        k === section && !(settings && key === "providers") ? "page" : undefined
+      }
       onClick={() =>
         k === "chat"
           ? go("chat", allChats.find((c) => c.key === recent.current)?.key)
           : go(k)
       }
     >
-      {k === section && (
+      {k === section && !(settings && key === "providers") && (
         <motion.span
           aria-hidden
           layoutId="active-section"
@@ -816,7 +855,23 @@ function App() {
       role="navigation"
       aria-label={t("Workspace", "فضای کاری")}
     >
-      <div className="routes">{navigation.slice(0, -1)}</div>
+      <div className="routes">
+        {navigation.slice(0, -1)}
+        <B
+          variant="ghost"
+          title={t("Providers", "ارائه‌دهندگان")}
+          aria-label={t("Providers", "ارائه‌دهندگان")}
+          className={
+            settings && key === "providers"
+              ? "provider-shortcut active"
+              : "provider-shortcut"
+          }
+          aria-current={settings && key === "providers" ? "page" : undefined}
+          onClick={() => go("settings", "providers")}
+        >
+          <Sparkles />
+        </B>
+      </div>
       <div className="utilities">
         {modes}
         {navigation.at(-1)}
@@ -835,6 +890,19 @@ function App() {
         </div>
       </div>
     </div>
+  );
+  const modelMenu = selected && (
+    <Models
+      providers={models}
+      selected={selected}
+      model={activeModel ?? ""}
+      disabled={!!running || busy}
+      select={(k, v) => {
+        P(k);
+        setChoice(v);
+        C(false);
+      }}
+    />
   );
   const Page = settings ? "div" : ScrollArea;
   const historyVisible = side && (section === "chat" || mobile);
@@ -882,7 +950,7 @@ function App() {
           }}
         />
       ) : (
-        <B onClick={() => go("settings", "connections")}>
+        <B onClick={() => go("settings", "mcp")}>
           {t("Set up MCP", "تنظیم MCP")}
         </B>
       )}
@@ -1499,6 +1567,16 @@ function App() {
                   </span>
                 </div>
               )}
+              {section === "chat" && !mobile && (
+                <B
+                  variant="ghost"
+                  className="thread-new"
+                  aria-label={t("New thread", "گفت‌وگوی تازه")}
+                  onClick={() => go()}
+                >
+                  <Plus />
+                </B>
+              )}
               {section === "dashboard" && servers.length > 0 && (
                 <Pick
                   value={mcp}
@@ -1549,6 +1627,7 @@ function App() {
                     : t("Local demo", "دموی محلی")}
                 </small>
               )}
+              {section === "chat" && !mobile && modelMenu}
               {current && (
                 <B
                   variant="ghost"
@@ -1828,7 +1907,7 @@ function App() {
                           options={models.map((p) => [p.key, p.name])}
                         />
                       ) : (
-                        <B onClick={() => go("settings", "connections")}>
+                        <B onClick={() => go("settings", "providers")}>
                           {t("Set up a provider", "تنظیم سرویس مدل")}
                         </B>
                       )
@@ -1874,7 +1953,13 @@ function App() {
                             <>
                               <Voice
                                 call={{
-                                  state,
+                                  state: {
+                                    ...state,
+                                    profiles: state.profiles.filter(
+                                      (p) => !prefs.disabled.includes(p.key),
+                                    ),
+                                  },
+                                  avatar: "/peers/" + peerIndex(chat) + ".webp",
                                   servers,
                                   mcp,
                                   device,
@@ -1970,18 +2055,79 @@ function App() {
                                     );
                                 }}
                               />
-                              <B
-                                variant="ghost"
-                                size="icon"
-                                type="button"
-                                disabled={provider === "local-codex"}
-                                className="add-file"
-                                title={t("Attach", "پیوست")}
-                                aria-label={t("Attach", "پیوست")}
-                                onClick={() => picker.current?.click()}
-                              >
-                                <Plus />
-                              </B>
+                              <DropdownMenu.Root dir={fa ? "rtl" : "ltr"}>
+                                <DropdownMenu.Trigger asChild>
+                                  <B
+                                    type="button"
+                                    className="add-file"
+                                    size="icon"
+                                    variant="ghost"
+                                    title={t("Add to prompt", "افزودن به پیام")}
+                                    aria-label={t(
+                                      "Add to prompt",
+                                      "افزودن به پیام",
+                                    )}
+                                  >
+                                    <Plus />
+                                  </B>
+                                </DropdownMenu.Trigger>
+                                <DropdownMenu.Portal>
+                                  <DropdownMenu.Content
+                                    className="prompt-add"
+                                    side="top"
+                                    align="start"
+                                    sideOffset={10}
+                                    collisionPadding={10}
+                                  >
+                                    <DropdownMenu.Item
+                                      disabled={provider === "local-codex"}
+                                      onSelect={() => picker.current?.click()}
+                                    >
+                                      <Plus />
+                                      {t("Attach files", "پیوست فایل‌ها")}
+                                    </DropdownMenu.Item>
+                                    <DropdownMenu.Item
+                                      onSelect={() =>
+                                        document
+                                          .querySelector<HTMLButtonElement>(
+                                            ".mention-trigger",
+                                          )
+                                          ?.click()
+                                      }
+                                    >
+                                      <Router />
+                                      {t(
+                                        "Mention devices or tools",
+                                        "منشن روتر یا ابزار",
+                                      )}
+                                    </DropdownMenu.Item>
+                                    <DropdownMenu.Item
+                                      onSelect={() => {
+                                        const select =
+                                          document.querySelector<HTMLButtonElement>(
+                                            ".skill-choice button",
+                                          );
+                                        if (select) select.click();
+                                        else go("skills");
+                                      }}
+                                    >
+                                      <Blocks />
+                                      {t("Use a skill", "استفاده از مهارت")}
+                                    </DropdownMenu.Item>
+                                    <DropdownMenu.Item
+                                      onSelect={() => openCompose(true)}
+                                    >
+                                      <ComposeIcon />
+                                      {t("Compose options", "گزینه‌های پیام")}
+                                    </DropdownMenu.Item>
+                                    <DropdownMenu.Separator />
+                                    <DropdownMenu.Item onSelect={() => go()}>
+                                      <Plus />
+                                      {t("New chat", "گفت‌وگوی جدید")}
+                                    </DropdownMenu.Item>
+                                  </DropdownMenu.Content>
+                                </DropdownMenu.Portal>
+                              </DropdownMenu.Root>
                               <B
                                 type="button"
                                 className="kit-open"
@@ -2001,17 +2147,7 @@ function App() {
                                   draftText(text.trim() ? text + "\n" + v : v)
                                 }
                               />
-                              <Models
-                                providers={models}
-                                selected={selected}
-                                model={activeModel ?? ""}
-                                disabled={!!running || busy}
-                                select={(k, v) => {
-                                  P(k);
-                                  setChoice(v);
-                                  C(false);
-                                }}
-                              />
+                              {mobile && modelMenu}
                             </>
                           }
                           className="prompt"
@@ -2083,7 +2219,7 @@ function App() {
                     inspect={() => go("devices")}
                   />
                 ) : (
-                  <B onClick={() => go("settings", "connections")}>
+                  <B onClick={() => go("settings", "mcp")}>
                     {t("Connect MCP", "اتصال MCP")}
                   </B>
                 )}
@@ -2346,8 +2482,32 @@ function App() {
                           V,
                           preferences,
                         }}
-                        tab={key || "general"}
-                        setTab={(tab) => go("settings", tab)}
+                        tab={
+                          key === "connections" ? "providers" : key || "general"
+                        }
+                        detail={branch}
+                        prefs={prefs}
+                        updatePrefs={(v) => {
+                          localStorage.setItem(
+                            "relay:" + state.login + ":providers",
+                            JSON.stringify(v),
+                          );
+                          setPrefs(v);
+                          const all = visibleProviders(state, v);
+                          if (
+                            !recent.current ||
+                            !all.some(
+                              (p) =>
+                                p.key === provider &&
+                                ids(p).includes(activeModel ?? ""),
+                            )
+                          ) {
+                            const item = preferred(all, v);
+                            P(item.key);
+                            setChoice(item.model);
+                          }
+                        }}
+                        setTab={(tab, id) => go("settings", tab, id)}
                         changes={key === "changes" && state.role !== "viewer"}
                         setChanges={(active) =>
                           go("devices", active ? "changes" : undefined)

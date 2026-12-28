@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import { Dialog } from "radix-ui";
 import {
   AudioLines,
+  Maximize2,
+  Minimize2,
   Mic,
   MicOff,
   PhoneOff,
@@ -31,6 +33,7 @@ import "../../styles/live.css";
 
 export type LiveProps = {
   state: State;
+  avatar: string;
   servers: State["profiles"];
   mcp: string;
   device: string;
@@ -67,6 +70,7 @@ export type Trace = {
 };
 export default function Live({
   state,
+  avatar,
   servers,
   mcp,
   device,
@@ -127,6 +131,35 @@ export default function Live({
     [lines, caption] = useState<Line[]>([]),
     [traces, log] = useState<Trace[]>([]);
   const [history, show] = useState(false);
+  const [compact, shrink] = useState(false),
+    [rate, speed] = useState(1);
+  const docked = compact && status === "active";
+  const dock = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!docked) return;
+    const chat = document.querySelector(".conversation");
+    if (!chat) return;
+    const position = () => {
+      const r = chat.getBoundingClientRect();
+      dock.current?.style.setProperty("--center", r.x + r.width / 2 + "px");
+    };
+    const watch = new ResizeObserver(position);
+    watch.observe(chat);
+    position();
+    return () => watch.disconnect();
+  }, [docked]);
+  const wave = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!docked || !wave.current) return;
+    const bars = Array.from(wave.current.children) as HTMLElement[];
+    const timer = setInterval(() => {
+      const sample = muted && !speaking ? 0 : level.current;
+      for (let i = 0; i < bars.length - 1; i++)
+        bars[i].style.height = bars[i + 1].style.height;
+      bars[bars.length - 1].style.height = 2 + Math.min(18, sample * 20) + "px";
+    }, 60);
+    return () => clearInterval(timer);
+  }, [docked, muted, speaking]);
   const level = useRef(0),
     transcript = useRef<HTMLDivElement>(null);
   const call = useRef<Connection | null>(null);
@@ -137,6 +170,14 @@ export default function Live({
   }, [rows, busy]);
   const last = traces.at(-1),
     running = traces.some((x) => x.status === "running");
+  function microphone(enabled: boolean) {
+    const track = call.current?.stream?.getAudioTracks()[0];
+    if (!track) return;
+    track.enabled = enabled;
+    call.current?.neon?.mute(!enabled);
+    mute(!enabled);
+    if (!enabled) level.current = 0;
+  }
   function stop() {
     const s = call.current;
     call.current = null;
@@ -169,6 +210,8 @@ export default function Live({
   async function start() {
     if (!provider || !groups.length || call.current) return;
     warn("");
+    speed(1);
+    shrink(false);
     pin(groups);
     partialText("");
     think(false);
@@ -235,7 +278,10 @@ export default function Live({
             if (!current()) return;
             const pcm = e.data as Int16Array<ArrayBuffer>;
             if (s.neon) {
-              if (!stream.getAudioTracks()[0]?.enabled) return;
+              if (!stream.getAudioTracks()[0]?.enabled) {
+                level.current = 0;
+                return;
+              }
               let power = 0;
               for (const sample of pcm) power += sample * sample;
               level.current = Math.min(
@@ -510,6 +556,7 @@ export default function Live({
   );
   return (
     <Dialog.Root
+      modal={!docked}
       open
       onOpenChange={(v) => {
         if (!v) close();
@@ -517,7 +564,18 @@ export default function Live({
     >
       <Dialog.Portal>
         <Dialog.Content
+          ref={dock}
           className="live-room"
+          data-docked={docked}
+          onInteractOutside={(e) => {
+            if (docked) e.preventDefault();
+          }}
+          onEscapeKeyDown={(e) => {
+            if (docked) {
+              e.preventDefault();
+              shrink(false);
+            }
+          }}
           dir={t("ltr", "rtl")}
           aria-describedby="live-disclosure"
         >
@@ -526,13 +584,31 @@ export default function Live({
               <AudioLines />
               Voice Agent
             </Dialog.Title>
-            <span dir="ltr">{neon ? "Gemini Neon" : "GPT Live"}</span>
+            <span dir="ltr">
+              {!provider
+                ? t("No provider", "بدون سرویس")
+                : neon
+                  ? "Gemini Neon"
+                  : "GPT Live"}
+            </span>
             <div>
               {change ? <ShieldAlert /> : <ShieldCheck />}
               {change
                 ? t("Preview only", "پیش‌نمایش تغییر")
                 : t("Read only", "فقط خواندن")}
             </div>
+            {active && (
+              <button
+                aria-label={t("Minimize call", "کوچک کردن تماس")}
+                title={t("Minimize call", "کوچک کردن تماس")}
+                onClick={() => {
+                  show(false);
+                  shrink(true);
+                }}
+              >
+                <Minimize2 />
+              </button>
+            )}
             <Dialog.Close aria-label={t("Close", "بستن")}>
               <X />
             </Dialog.Close>
@@ -652,8 +728,8 @@ export default function Live({
               <p id="live-disclosure" hidden={active || !!error}>
                 {!provider
                   ? t(
-                      "Add an OpenAI connection with tools in Settings or configure OPENAI_API_KEY.",
-                      "در تنظیمات، اتصال OpenAI با ابزارها را اضافه کنید یا OPENAI_API_KEY را تنظیم کنید.",
+                      "Connect a tool-enabled Sotoon or OpenAI provider in Settings → Providers.",
+                      "در تنظیمات ارائه‌دهندگان، ستون یا OpenAI را با پشتیبانی ابزار متصل کنید.",
                     )
                   : neon
                     ? t(
@@ -685,26 +761,56 @@ export default function Live({
             </div>
           </section>
           <footer>
+            {docked && (
+              <>
+                <button
+                  className="call-expand"
+                  aria-label={t("Expand call", "تمام‌صفحه")}
+                  title={t("Expand call", "تمام‌صفحه")}
+                  onClick={() => shrink(false)}
+                >
+                  <img src={avatar} alt="" />
+                  <Maximize2 />
+                </button>
+                <span ref={wave} className="call-wave" aria-hidden>
+                  {Array.from({ length: 18 }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </span>
+              </>
+            )}
+            {active && neon && (
+              <button
+                className="call-speed"
+                aria-label={t("Playback speed", "سرعت پخش")}
+                onClick={() => {
+                  const next = rate === 2 ? 0.75 : rate + 0.25;
+                  speed(next);
+                  call.current?.neon?.speed(next);
+                }}
+              >
+                {rate}×
+              </button>
+            )}
             {active && (
               <button
                 aria-label={t("Mute microphone", "قطع میکروفون")}
                 aria-pressed={muted}
                 onClick={() => {
-                  const track = call.current?.stream?.getAudioTracks()[0];
-                  call.current?.neon?.mute(!muted);
-                  if (track) {
-                    track.enabled = muted;
-                    mute(!muted);
-                  }
+                  microphone(muted);
                 }}
               >
                 {muted ? <MicOff /> : <Mic />}
               </button>
             )}
             {open ? (
-              <button className="live-end" onClick={close}>
+              <button
+                className="live-end"
+                aria-label={t("End call", "پایان تماس")}
+                onClick={close}
+              >
                 <PhoneOff />
-                {t("End call", "پایان تماس")}
+                <span>{t("End call", "پایان تماس")}</span>
               </button>
             ) : (
               <button
@@ -734,13 +840,31 @@ export default function Live({
             {(active || traces.length > 0 || lines.length > 0) && (
               <button
                 aria-label={t("Call activity", "گزارش تماس")}
-                onClick={() => show(!history)}
+                onClick={() => {
+                  shrink(false);
+                  show(!history);
+                }}
                 aria-expanded={history}
               >
                 <Activity />
               </button>
             )}
           </footer>
+          {docked && (
+            <div className="call-line" aria-live="polite">
+              <bdi>
+                {title} · {clock}
+              </bdi>
+              {(partial || last || lines.length > 0) && (
+                <span dir="auto">
+                  {partial ||
+                    (running && last
+                      ? last.operation
+                      : lines.at(-1)?.text || last?.operation)}
+                </span>
+              )}
+            </div>
+          )}
           {history && (
             <section className="live-history">
               <header>

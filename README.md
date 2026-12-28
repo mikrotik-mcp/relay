@@ -46,7 +46,7 @@ Use `docker compose down` to remove containers while retaining volumes. Rebuild 
 
 ### Provider models
 
-Allow the exact provider URL in `PROVIDER_URLS` for the web and worker containers. For Sotoon use `https://api.intelligence.sotoon.ir/v1`, the OpenAI-compatible protocol and `google/gemini-4-neon` as the default. Store the API key through **Settings → Connections**. Use **Test** to refresh the model catalog. Search by model or provider in the composer. Catalog availability does not guarantee that each model accepts chat, tools or attachments. Check the selected provider before sending router evidence.
+Allow the exact provider URL in `PROVIDER_URLS` for the web and worker containers. For Sotoon use `https://api.intelligence.sotoon.ir/v1`, the OpenAI-compatible protocol and `google/gemini-4-neon` as the default. Store the API key through **Settings → Providers → Custom provider**. Use **Test** to refresh the model catalog. Search by model or provider in the chat header on desktop or the composer on mobile. Router endpoints have their own **Settings → MCP servers** page. Catalog availability does not guarantee that each model accepts chat, tools or attachments. Check the selected provider before sending router evidence.
 
 Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
 

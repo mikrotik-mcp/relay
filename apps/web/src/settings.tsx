@@ -7,8 +7,9 @@ import { DatePicker } from "@/components/affect/date-picker";
 import { Card } from "@/components/affect/card";
 import { Badge } from "@/components/affect/badge";
 import { TagInput } from "@/components/affect/tag-input";
-import { Switch } from "@/components/affect/switch";
-import { Checkbox } from "@/components/affect/checkbox";
+
+import { Providers } from "./providers";
+import type { Selection } from "./provider-choice";
 import { CodeBlock } from "@/components/affect/code-block";
 import { Separator } from "@/components/affect/separator";
 import { Button as AffectButton } from "@/components/affect/button";
@@ -24,6 +25,9 @@ export function Settings({
   section,
   tab,
   setTab,
+  detail,
+  prefs,
+  updatePrefs,
   preferences,
   changes,
   setChanges,
@@ -35,7 +39,10 @@ export function Settings({
 }: {
   section: string;
   tab: string;
-  setTab: (k: string) => void;
+  setTab: (k: string, id?: string) => void;
+  detail: string;
+  prefs: Selection;
+  updatePrefs: (v: Selection) => void;
   preferences: Preferences;
   changes: boolean;
   setChanges: (active: boolean) => void;
@@ -48,9 +55,6 @@ export function Settings({
   const t = useLang();
 
   const [instructions, I] = useState(state.instructions),
-    [adapter, A] = useState("openai"),
-    [tools, T] = useState(false),
-    [vision, Y] = useState(false),
     [result, R] = useState(""),
     [editing, H] = useState("");
   const [from, From] = useState(""),
@@ -446,103 +450,11 @@ export function Settings({
       {tab === "speech" && (
         <SpeechSettings login={state.login} demo={state.demo} />
       )}
-      <section hidden={tab !== "connections"}>
-        <div className="stack">
-          <section className="pref-group">
-            <h3>{t("Connected", "اتصال‌های موجود")}</h3>
-            <div className="connected">
-              {state.profiles
-                .filter((p) => p.key !== "local-codex")
-                .map((p) => (
-                  <div className="connection" key={p.key}>
-                    <bdi>
-                      <strong>{p.name}</strong> · {p.adapter}
-                      {p.adapter !== "mcp" && p.model && " · " + p.model}
-                    </bdi>
-                    <div className="row">
-                      {p.discovery && (
-                        <small>
-                          {p.discovery.listed
-                            ? t("Model listed", "مدل در فهرست است")
-                            : t("Model not listed", "مدل در فهرست نیست")}{" "}
-                          · {p.discovery.models.length} {t("models", "مدل")} ·{" "}
-                          {new Date(p.discovery.testedAt).toLocaleString()}
-                        </small>
-                      )}
-                      {p.adapter !== "mcp" && (
-                        <small>
-                          {t("Declared", "تعریف‌شده")} ·{" "}
-                          {p.tools ? t("tools", "ابزار") : t("text", "متن")}{" "}
-                          {p.vision ? t("and vision", "و تصویر") : ""}
-                        </small>
-                      )}
-                      {p.key !== "demo" && (
-                        <B
-                          variant="outline"
-                          onClick={async () => {
-                            const probe = await api(
-                              "profiles/" + p.key + "/test",
-                              {},
-                            );
-                            R(
-                              probe.models
-                                ? p.name +
-                                    " · " +
-                                    probe.models.length +
-                                    " " +
-                                    t("models", "مدل")
-                                : JSON.stringify(probe),
-                            );
-                            await reload();
-                          }}
-                        >
-                          {t("Test", "آزمون")}
-                        </B>
-                      )}
-                      {state.role === "admin" &&
-                        !["demo", "lab"].includes(p.key) && (
-                          <B
-                            variant="outline"
-                            onClick={() => {
-                              H(p.key);
-                              requestAnimationFrame(() =>
-                                document
-                                  .querySelector<HTMLElement>(
-                                    ".profile-form input",
-                                  )
-                                  ?.focus(),
-                              );
-                              T(p.tools);
-                              Y(p.vision);
-                              A(p.adapter);
-                            }}
-                          >
-                            {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
-                          </B>
-                        )}
-                      {state.role === "admin" &&
-                        !["demo", "lab"].includes(p.key) && (
-                          <B
-                            variant="ghost"
-                            onClick={async () => {
-                              if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
-                                await api(
-                                  "profiles/" + p.key,
-                                  undefined,
-                                  "DELETE",
-                                );
-                                await reload();
-                              }
-                            }}
-                          >
-                            {t("Remove", "حذف")}
-                          </B>
-                        )}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </section>
+      {tab === "providers" && (
+        <Providers
+          {...{ state, reload, detail, prefs, updatePrefs }}
+          open={(id) => setTab("providers", id)}
+        >
           {state.subscription && (
             <Card as="section" className="sheet stack plan-link">
               <h2>ChatGPT Plan</h2>
@@ -625,174 +537,187 @@ export function Settings({
               </details>
             </Card>
           )}
-          <pre>{result}</pre>
-          {state.role === "admin" && (
-            <form
-              key={editing}
-              className="stack sheet profile-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget,
-                  fields = Object.fromEntries(new FormData(form));
-                if (
-                  editing &&
-                  !confirm(
-                    t(
-                      "Replacing credentials revokes existing member grants. Continue?",
-                      "با تعویض کلید، دسترسی اعضا به این اتصال لغو می‌شود. ادامه می‌دهید؟",
-                    ),
+        </Providers>
+      )}
+      {tab === "mcp" && (
+        <section>
+          <div className="stack">
+            <section className="pref-group">
+              <h3>{t("Connected", "اتصال‌های موجود")}</h3>
+              <div className="connected">
+                {servers.map((p) => (
+                  <div className="connection" key={p.key}>
+                    <bdi>
+                      <strong>{p.name}</strong> · {p.adapter}·{" "}
+                      {p.devices.join(" · ")}
+                    </bdi>
+                    <div className="row">
+                      {" "}
+                      {p.key !== "demo" && (
+                        <B
+                          variant="outline"
+                          onClick={async () => {
+                            const probe = await api(
+                              "profiles/" + p.key + "/test",
+                              {},
+                            );
+                            R(
+                              probe.models
+                                ? p.name +
+                                    " · " +
+                                    probe.models.length +
+                                    " " +
+                                    t("models", "مدل")
+                                : JSON.stringify(probe),
+                            );
+                            await reload();
+                          }}
+                        >
+                          {t("Test", "آزمون")}
+                        </B>
+                      )}
+                      {state.role === "admin" &&
+                        !["demo", "lab"].includes(p.key) && (
+                          <B
+                            variant="outline"
+                            onClick={() => {
+                              H(p.key);
+                              requestAnimationFrame(() =>
+                                document
+                                  .querySelector<HTMLElement>(
+                                    ".profile-form input",
+                                  )
+                                  ?.focus(),
+                              );
+                            }}
+                          >
+                            {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
+                          </B>
+                        )}
+                      {state.role === "admin" &&
+                        !["demo", "lab"].includes(p.key) && (
+                          <B
+                            variant="ghost"
+                            onClick={async () => {
+                              if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
+                                await api(
+                                  "profiles/" + p.key,
+                                  undefined,
+                                  "DELETE",
+                                );
+                                await reload();
+                              }
+                            }}
+                          >
+                            {t("Remove", "حذف")}
+                          </B>
+                        )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <pre>{result}</pre>
+            {state.role === "admin" && (
+              <form
+                key={editing}
+                className="stack sheet profile-form"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget,
+                    fields = Object.fromEntries(new FormData(form));
+                  if (
+                    editing &&
+                    !confirm(
+                      t(
+                        "Replacing credentials revokes existing member grants. Continue?",
+                        "با تعویض کلید، دسترسی اعضا به این اتصال لغو می‌شود. ادامه می‌دهید؟",
+                      ),
+                    )
                   )
-                )
-                  return;
-                await api("profiles", {
-                  ...fields,
-                  key: editing || undefined,
-                  timeoutMs: Number(fields.timeoutMs || 30000),
-                  contextTokens: fields.contextTokens
-                    ? Number(fields.contextTokens)
-                    : null,
-                  inputPrice: fields.inputPrice
-                    ? Number(fields.inputPrice)
-                    : null,
-                  outputPrice: fields.outputPrice
-                    ? Number(fields.outputPrice)
-                    : null,
-                  adapter,
-                  tools,
-                  vision,
-                  model: fields.model ?? "",
-                  devices: new FormData(form).getAll("devices").map(String),
-                });
-                form.reset();
-                H("");
-                await reload();
-              }}
-            >
-              <h2>
-                {editing
-                  ? t("Edit connection", "ویرایش اتصال")
-                  : t("Add connection", "افزودن اتصال")}
-              </h2>
-              <Pick
-                value={adapter}
-                set={A}
-                label={t("Protocol", "پروتکل")}
-                options={[
-                  "openai",
-                  "responses",
-                  "anthropic",
-                  "google",
-                  "mcp",
-                ].map((v) => [v, v])}
-              />
-              <Input
-                label={t("Display name", "نام نمایشی")}
-                name="name"
-                defaultValue={edit?.name}
-                isRequired
-              />
-              <Input
-                label={t("Approved endpoint URL", "نشانی مجاز")}
-                name="url"
-                defaultValue={edit?.url}
-                isRequired
-              />
-              <Input
-                name="secret"
-                label={t(
-                  "API key, MCP bearer or OAuth client secret",
-                  "کلید مدل، توکن MCP یا رمز کلاینت OAuth",
-                )}
-                type="password"
-                autoComplete="new-password"
-              />
-              {adapter === "mcp" ? (
-                <>
-                  <Input
-                    label="OAuth issuer"
-                    name="issuer"
-                    defaultValue={edit?.issuer}
-                  />
-                  <Input
-                    label="OAuth client ID"
-                    name="clientId"
-                    defaultValue={edit?.clientId}
-                  />
-                  <Input
-                    label="OAuth scopes"
-                    name="oauthScope"
-                    defaultValue={edit?.oauthScope}
-                  />
-                  <TagInput
-                    name="devices"
-                    defaultValue={edit?.devices}
-                    max={64}
-                    splitOnSpace={false}
-                    label={t("Allowed aliases", "نام روترهای مجاز")}
-                    hint={t(
-                      "Press Enter or comma after each router",
-                      "پس از هر نام، Enter یا ویرگول انگلیسی بزنید",
-                    )}
-                  />
-                </>
-              ) : (
-                <>
-                  <Input
-                    name="model"
-                    defaultValue={edit?.model}
-                    label={t("Model ID", "شناسه مدل")}
-                    isRequired
-                  />
-                  <Switch
-                    checked={tools}
-                    onChange={(e) => T(e.currentTarget.checked)}
-                    label={t("Tool support", "پشتیبانی ابزار")}
-                  />
-                  <Checkbox
-                    checked={vision}
-                    onChange={(e) => Y(e.currentTarget.checked)}
-                    label={t("Vision", "تصویر")}
-                  />
-                </>
-              )}
-              {adapter !== "mcp" && (
+                    return;
+                  await api("profiles", {
+                    ...fields,
+                    key: editing || undefined,
+                    timeoutMs: Number(fields.timeoutMs || 30000),
+                    contextTokens: fields.contextTokens
+                      ? Number(fields.contextTokens)
+                      : null,
+                    inputPrice: fields.inputPrice
+                      ? Number(fields.inputPrice)
+                      : null,
+                    outputPrice: fields.outputPrice
+                      ? Number(fields.outputPrice)
+                      : null,
+                    adapter: "mcp",
+                    tools: edit?.tools ?? false,
+                    vision: false,
+                    model: fields.model ?? "",
+                    devices: new FormData(form).getAll("devices").map(String),
+                  });
+                  form.reset();
+                  H("");
+                  await reload();
+                }}
+              >
+                <h2>
+                  {editing
+                    ? t("Edit connection", "ویرایش اتصال")
+                    : t("Add connection", "افزودن اتصال")}
+                </h2>
                 <Input
-                  name="timeoutMs"
-                  defaultValue={String(edit?.timeoutMs ?? 30000)}
-                  label={t("Model timeout (ms)", "مهلت پاسخ مدل (میلی‌ثانیه)")}
+                  label={t("Display name", "نام نمایشی")}
+                  name="name"
+                  defaultValue={edit?.name}
+                  isRequired
                 />
-              )}
-              {adapter !== "mcp" && (
                 <Input
-                  name="contextTokens"
-                  defaultValue={edit?.contextTokens?.toString()}
+                  label={t("Approved endpoint URL", "نشانی مجاز")}
+                  name="url"
+                  defaultValue={edit?.url}
+                  isRequired
+                />
+                <Input
+                  name="secret"
                   label={t(
-                    "Provider context token ceiling for budgets",
-                    "سقف توکن مدل برای رزرو بودجه",
+                    "MCP bearer or OAuth client secret",
+                    "توکن MCP یا رمز کلاینت OAuth",
+                  )}
+                  type="password"
+                  autoComplete="new-password"
+                />
+                <Input
+                  label="OAuth issuer"
+                  name="issuer"
+                  defaultValue={edit?.issuer}
+                />
+                <Input
+                  label="OAuth client ID"
+                  name="clientId"
+                  defaultValue={edit?.clientId}
+                />
+                <Input
+                  label="OAuth scopes"
+                  name="oauthScope"
+                  defaultValue={edit?.oauthScope}
+                />
+                <TagInput
+                  name="devices"
+                  defaultValue={edit?.devices}
+                  max={64}
+                  splitOnSpace={false}
+                  label={t("Allowed aliases", "نام روترهای مجاز")}
+                  hint={t(
+                    "Press Enter or comma after each router",
+                    "پس از هر نام، Enter یا ویرگول انگلیسی بزنید",
                   )}
                 />
-              )}
-              <Input
-                name="inputPrice"
-                defaultValue={edit?.inputPrice?.toString()}
-                label={t(
-                  "Input USD per million tokens · whole dollars",
-                  "قیمت ورودی به دلار صحیح برای یک میلیون توکن",
-                )}
-              />
-              <Input
-                name="outputPrice"
-                defaultValue={edit?.outputPrice?.toString()}
-                label={t(
-                  "Output USD per million tokens · whole dollars",
-                  "قیمت خروجی به دلار صحیح برای یک میلیون توکن",
-                )}
-              />
-              <B type="submit">{t("Save connection", "ذخیره اتصال")}</B>
-            </form>
-          )}
-        </div>
-      </section>
+                <B type="submit">{t("Save connection", "ذخیره اتصال")}</B>
+              </form>
+            )}
+          </div>
+        </section>
+      )}
       <section hidden={tab !== "instructions"}>
         <div className="stack sheet">
           <p>{policy}</p>

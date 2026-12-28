@@ -498,9 +498,16 @@ test("Neon Voice Agent keeps its scope across turns, streams tools and stops pla
     page.evaluate((detail) => {
       window.dispatchEvent(new CustomEvent("utterance", { detail }));
     }, detail);
+  await room.getByLabel("Minimize call").click();
+  await expect(room).toHaveAttribute("data-docked", "true");
+  await room.getByLabel("Playback speed").click();
+  await expect(room.getByLabel("Playback speed")).toHaveText("1.25×");
+  await page.locator("textarea").fill("draft during the call");
   await say({ partial: "CPU" });
   await expect(room).toContainText("CPU");
   expect(commands).toHaveLength(0);
+  await room.getByLabel("Expand call").click();
+  await expect(room).toHaveAttribute("data-docked", "false");
   await say({ text: "CPU lab-edge" });
   await expect(room).toContainText("get_system_resources", { timeout: 12000 });
   await expect.poll(() => spoken.some((x) => x.includes("17%"))).toBe(true);

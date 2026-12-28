@@ -39,6 +39,7 @@ export function neonCall(
   const { signal } = lifetime;
   let playing = new AbortController();
   let player: AudioBufferSourceNode | undefined;
+  let speed = 1;
   let speech = Promise.resolve();
   let quiet = false,
     muted = false,
@@ -90,6 +91,7 @@ export function neonCall(
         if (!buffer) return events.warn("tts");
         const source = audio.createBufferSource();
         source.buffer = buffer;
+        source.playbackRate.value = speed;
         source.connect(output);
         player = source;
         events.speaking(true);
@@ -311,6 +313,10 @@ export function neonCall(
         pause = undefined;
         events.partial("");
       }
+    },
+    speed(rate: number) {
+      speed = rate;
+      if (player) player.playbackRate.value = rate;
     },
     quiet: (value: boolean) => {
       quiet = value;

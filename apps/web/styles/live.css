@@ -76,3 +76,39 @@
  .live-action{gap:5px;font-size:12px}
  .live-stage{gap:0}
 }
+
+.live-room[data-docked=true]{
+ inset:40px auto auto var(--center,50vw);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);
+ padding:0;display:flex;flex-direction:column;align-items:center;background:transparent;overflow:visible;pointer-events:none;color-scheme:inherit;color:var(--ink)
+}
+.live-room[data-docked=true]>header,.live-room[data-docked=true]>.live-stage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;visibility:hidden}
+.live-room[data-docked=true] footer{
+ display:flex;align-items:center;gap:4px;padding:5px 6px;border-radius:28px;max-width:100%;
+ background:var(--frame);box-shadow:0 6px 24px #0002,0 0 0 1px var(--edge);pointer-events:auto;
+}
+.live-room[data-docked=true] footer button{font:500 13px var(--font-inter);min-width:30px;min-height:30px;padding:6px;border:none}
+.live-room[data-docked=true] footer button:not(.live-end){background:none;color:var(--sub)}
+.live-room[data-docked=true] footer button:not(.live-end):is(:hover,[aria-pressed=true]){background:var(--wash);color:var(--ink)}
+.live-room[data-docked=true] footer svg{width:16px;height:16px}
+.live-room[data-docked=true] .live-end{order:6}
+.live-room[data-docked=true] .live-end span{display:none}
+.call-wave{width:69px;height:24px;display:flex;align-items:center;justify-content:center;gap:2px;color:var(--sub);padding-inline:3px}
+.call-wave i{display:block;width:2px;height:2px;border-radius:2px;background:currentColor;transition:height .08s}
+.call-line{max-width:min(420px,90vw);border-radius:16px;background:color-mix(in srgb,var(--frame) 93%,transparent);backdrop-filter:blur(16px);color:var(--sub);font:500 12px/1.6 var(--font-inter);margin-top:5px;text-align:center;padding:5px 14px;box-shadow:0 3px 16px #0001}
+.call-line span{display:block;color:var(--ink);font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:600px){
+.live-room footer:has(.call-speed){gap:5px}
+.live-room footer:has(.call-speed) button{padding-inline:9px;min-height:42px;font-size:13px}
+.live-room footer:has(.call-speed) .live-end span{display:none}
+.live-room header:has(button[aria-label]){gap:6px}
+.live-room header:has(button[aria-label]) button{padding:9px;min-height:36px}
+.live-room[data-docked=true] footer:has(.call-speed) button{padding:6px;min-height:30px}
+.live-room[data-docked=true]{top:52px}
+.call-wave{width:54px}
+}
+@media(prefers-reduced-motion:no-preference){.live-room[data-docked=true] footer{animation:relay-in .2s ease-out}}
+.live-room[data-docked=true] footer .call-expand{padding:1px}
+.call-expand img{width:28px;height:28px}
+.call-expand svg,.call-expand:hover img,.call-expand:focus-visible img{display:none}
+.call-expand:hover svg,.call-expand:focus-visible svg{display:block}
+@media(max-width:375px){.live-room[data-docked=true] footer{gap:2px}.call-wave{width:44px}}

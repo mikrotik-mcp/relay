@@ -271,7 +271,9 @@ export type State = {
   role: string;
   chats: Chat[];
   folders: { name: string; key: string }[];
+  providerUrls?: string[];
   profiles: (import("../../../packages/core/contracts").Profile & {
+    headerNames?: string[];
     discovery?: { testedAt: string; listed: boolean; models: string[] };
   })[];
   instructions: string;

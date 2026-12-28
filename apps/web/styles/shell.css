@@ -296,3 +296,51 @@ html[data-blur=true] .veil{backdrop-filter:blur(4px)}
 .sidebar-resize{z-index:2;position:relative;width:8px;cursor:col-resize;margin:var(--bar) -4px 0;touch-action:none;flex:none}
 .sidebar-resize:hover,.sidebar-resize:focus-visible{background:linear-gradient(to right,transparent 3px,var(--accent) 3px 5px,transparent 5px)}
 @media(min-width:761px){.shell>main>header:has(.location):not(:has(.read,.warn)){padding-inline:22px 10px}}
+
+.shell[data-section=chat] header .model-trigger{width:auto;max-width:min(22vw,245px);font-size:13px;border-radius:8px;gap:5px}
+.shell[data-section=chat] header .model-trigger bdi{direction:ltr}
+.shell[data-section=chat] header .model-trigger svg{color:inherit}
+.shell[data-section=chat] header .model-trigger small{white-space:nowrap;text-transform:capitalize}
+.shell[data-section=chat] .location{border:1px solid var(--edge);border-bottom:0;border-radius:9px 9px 0 0;background:var(--paper);height:32px;align-self:flex-end;margin-inline-end:0;flex:0 1 auto;padding-inline:8px;font-weight:450}
+.shell[data-section=chat] .thread-new{margin-inline-end:auto}
+.shell[data-section=chat] header .compact{min-width:0;flex-shrink:1}
+.shell[data-section=chat] header button:not(.compact,.model-trigger){flex-shrink:0}
+.model-tabs{display:flex;gap:4px;padding:10px;overflow:auto;white-space:nowrap}
+.model-tabs button{font-size:13px;color:var(--sub);padding:5px 9px;border-radius:7px;flex-shrink:0}
+.model-tabs button[aria-pressed=true],.model-tabs button:hover{background:var(--wash);color:var(--ink)}
+.prompt-add{min-width:222px;border:1px solid var(--edge);color:var(--ink);background:var(--raised);font-size:14px;border-radius:14px;box-shadow:0 8px 26px #0002;padding:5px;z-index:90}
+.prompt-add [role=menuitem]{display:flex;align-items:center;gap:11px;padding:8px;border-radius:9px;cursor:pointer;outline:none}
+.prompt-add [data-highlighted]{background:var(--wash)}
+.prompt-add [data-disabled]{opacity:.5}
+.prompt-add svg{width:16px;height:16px}
+.prompt-add [role=separator]{border-top:1px solid var(--edge);margin:4px}
+.shell .composer .prompt{background:var(--surface);border-color:var(--edge)}
+.shell .composer .prompt:focus-within{border-color:color-mix(in srgb,var(--sub) 28%,transparent)}
+.shell .prompt:after{display:none}
+.shell .thread>article{margin-bottom:20px}
+.shell .thread article[data-from=assistant]{padding-inline-start:0}
+.shell .thread .row:has(>.peer){padding-inline:0;color:var(--sub);min-height:21px}
+.shell .thread .row>.peer{position:static;width:20px;height:20px}
+.shell .thread .row:has(>.peer)>strong{font-size:12px;font-weight:500}
+.shell .thread .trace [data-slot=collapsible-content]{background:none;border:0;border-inline-start:1px solid var(--edge);border-radius:0;padding:4px 12px;box-shadow:none}
+.shell .thread .trace .result{border-color:var(--edge)}
+.shell .thread .answer,.shell .thread .question{padding:9px 13px;line-height:1.55;border-radius:20px}
+.shell[data-tint=""] .question{background:#565ee6;color:white}
+html.dark .shell[data-tint=""] .question{background:#5e65e8}
+html.dark .shell .answer{background:#174954;color:#fcfcfc}
+html.dark .shell .answer :not(pre)>code{background:#ffffff16;color:inherit}
+html.dark .shell .answer a{color:#96ceff}
+@media(min-width:761px){
+ .shell .thread{width:calc(100% - 24px);max-width:1480px;padding-top:20px}
+ .shell .composer{width:calc(100% - 14px);max-width:1490px}
+ .shell .thread .answer{max-width:min(100%,max(620px,70cqw))}
+ .shell .composer-actions>button,.shell .send-slot{width:28px;height:28px;min-height:28px}
+ .shell .composer-inset{padding:9px 10px;gap:6px}
+ .shell .composer-actions>button svg{width:16px;height:16px}
+}
+@media(min-width:761px) and (max-width:1050px){.shell[data-section=chat] header .location,.shell[data-section=chat] header .thread-new{display:none}.shell[data-section=chat] header .model-trigger{margin-inline-start:auto;max-width:22vw}}
+@media(max-width:760px){.shell[data-section=chat] header .location{display:none}.shell .composer-actions .model-trigger small{display:none}}
+.shell .rail .provider-shortcut.active{background:var(--wash);color:var(--ink)}
+.shell[data-section=chat] header .location span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.shell[data-section=chat] header .location{min-width:0}
+.shell .composer .send-slot button:disabled{background:var(--ink);color:var(--paper);opacity:1}

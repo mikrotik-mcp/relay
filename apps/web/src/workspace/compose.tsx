@@ -1,3 +1,4 @@
+import { ids } from "../provider-choice";
 import { Answer } from "../answer";
 import { useState, useRef } from "react";
 import { Dialog } from "radix-ui";
@@ -98,7 +99,7 @@ export default function Compose(p: Props) {
     },
   ]);
   const models = p.models.flatMap((s) =>
-    [...new Set([s.model, ...(s.discovery?.models ?? [])])].map((m) => ({
+    ids(s).map((m) => ({
       name: m || s.name,
       description: s.name,
       value: JSON.stringify([s.key, m]),

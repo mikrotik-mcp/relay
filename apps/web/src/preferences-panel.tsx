@@ -5,6 +5,7 @@ import {
   Files,
   Keyboard,
   Network,
+  Sparkles,
   Palette,
   Search,
   Settings,
@@ -362,10 +363,18 @@ export function PreferencesPanel({
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     body.current?.scrollTo(0, 0);
-    body.current?.parentElement
-      ?.querySelector(".pref-list [aria-current]")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
+  useLayoutEffect(() => {
+    const current = body.current?.parentElement?.querySelector(
+      ".pref-list [aria-current]",
+    );
+    if (!current || query) return;
+    const reveal = () =>
+      current.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [tab, query, preferences.fa]);
   const groups = [
     {
       name: "",
@@ -423,10 +432,16 @@ export function PreferencesPanel({
       name: t("This server", "این سرور"),
       items: [
         [
-          "connections",
+          "providers",
+          Sparkles,
+          t("Providers", "ارائه‌دهندگان"),
+          "provider token api chatgpt gemini openai claude sotoon سرویس مدل اتصال‌ها ستون",
+        ],
+        [
+          "mcp",
           Network,
-          t("Connections", "اتصال‌ها"),
-          "mcp provider token api chatgpt gemini openai claude router سرویس مدل روتر",
+          t("MCP servers", "سرورهای MCP"),
+          "mcp server router devices روتر سرور میکروتیک",
         ],
         [
           "workspace",
@@ -442,7 +457,7 @@ export function PreferencesPanel({
     .flatMap((g) => [...g.items])
     .filter(([id]) => allowed(id));
   const active = pages.find(([id]) => id === tab) ?? pages[0];
-  const server = ["connections", "workspace"].includes(active[0]);
+  const server = ["providers", "mcp", "workspace"].includes(active[0]);
   const term = query.trim().toLowerCase();
   const found = pages.filter(([id, , name, words]) =>
     (id + " " + name + " " + words).toLowerCase().includes(term),
@@ -511,7 +526,7 @@ export function PreferencesPanel({
         </div>
         <button
           className="pref-server"
-          onClick={() => choose(server ? "general" : "connections")}
+          onClick={() => choose(server ? "general" : "providers")}
         >
           {server ? <CircleUserRound /> : <Server />}
           {server

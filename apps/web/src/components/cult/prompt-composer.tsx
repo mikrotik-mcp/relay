@@ -56,7 +56,7 @@ function composerBorderGlowConfig(
   }
   const gradients = RIM_BLOB_GRADIENTS[rimVariant];
   return {
-    opacityIdle: idleOpacity,
+    opacityIdle: idleOpacity * 0.12,
     primaryBg: gradients.primaryBg,
     secondaryBg: gradients.secondaryBg,
     tertiaryBg: gradients.tertiaryBg,
