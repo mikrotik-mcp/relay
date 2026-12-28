@@ -44,6 +44,12 @@ Allow the exact provider URL in `PROVIDER_URLS` for the web and worker container
 
 Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
 
+### Mentioning MCP connections, routers and tools
+
+In a chat, type `@` or use the **@** button. Search a router name or an operation such as `get_system_resources`. Arrow keys and Enter select a match. The arrow beside an MCP browses its routers and tools. Selecting the MCP itself adds its accessible routers. Repeat to combine connections. Remove a chip to narrow the selection. Tags are saved per draft and restored when editing a previous message.
+
+Mentions replace the header selection for that message. Each tool applies only to the routers in its own MCP group. Choosing a tool first uses the active router on that connection if available. A group without a named operation lets the model choose appropriate reads. The composer shows the minimum check count. Relay allows at most eight checks per turn, including combinations of explicit routers and operations. Mentions are read-only and incompatible with attachments and change mode. The menu shows only reviewed reads, not arbitrary tools advertised by an MCP server.
+
 ### Local subscriptions and chat titles
 
 The owner can use [ChatGPT through Codex](https://developers.openai.com/codex/auth/) with Relay on a loopback HTTP origin. Run the following in the project directory on the host with the current Codex CLI, Bun and the local portal's `.env`. Select **Sign in with ChatGPT** during login.

@@ -29,6 +29,13 @@ export type Profile = z.infer<typeof profile> & {
   key: string;
   revision: string;
 };
+export const mention = z.strictObject({
+  mcp: id,
+  revision: id,
+  devices: z.array(alias).min(1).max(8),
+  tools: z.array(z.enum(reads)).max(8),
+});
+export type Mention = z.infer<typeof mention>;
 export const turn = z.strictObject({
   key: id,
   input: z.string().trim().min(1).max(8000),
@@ -37,6 +44,7 @@ export const turn = z.strictObject({
   model: label.optional(),
   mcp: id.or(z.literal("")).default(""),
   devices: z.array(alias).max(8).default([]),
+  mentions: z.array(mention).min(1).max(8).optional(),
   change: z.boolean().default(false),
   files: z.array(id).max(3).default([]),
   voiceSession: z.uuid().optional(),

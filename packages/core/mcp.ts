@@ -475,6 +475,19 @@ export async function openSession(
     }
     return {
       devices,
+      async availableReads() {
+        const available = [];
+        for (const name of reads) {
+          signal.throwIfAborted();
+          try {
+            await resolve(name);
+            available.push(name);
+          } catch {
+            signal.throwIfAborted();
+          }
+        }
+        return available;
+      },
       operation,
       fingerprint,
       watch,

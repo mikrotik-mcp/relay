@@ -346,6 +346,20 @@ app.post("/api/operations/:id", async (c) =>
     ),
   }),
 );
+app.get("/api/devices/:id/mentions", async (c) => {
+  const profile = await connection(c.get("scope"), id.parse(c.req.param("id")));
+  if (profile.adapter !== "mcp") return c.body(null, 400);
+  const session = await connect(profile, AbortSignal.timeout(25000));
+  try {
+    return c.json({
+      revision: profile.revision,
+      devices: session.devices,
+      tools: await session.availableReads(),
+    });
+  } finally {
+    await session.close();
+  }
+});
 app.get("/api/devices/:id/readings", async (c) => {
   const scope = c.get("scope");
   const key = id.parse(c.req.param("id"));

@@ -1,3 +1,4 @@
+import { targetsFor } from "./mentions";
 import { planKey } from "./subscription";
 import { canResume, humanConfirmation, NotRun } from "./review";
 import { reserve, settle, estimate } from "./meter";
@@ -63,7 +64,7 @@ export async function start(
   t: Turn,
   agent?: string,
 ) {
-  const { key, parent, input, ...config } = t;
+  const { key, parent, input } = t;
   const old = await turns.findOne({ scope, key });
   if (old) {
     if (old.chat !== chat) throw Error("conflict");
@@ -87,6 +88,22 @@ export async function start(
   )
     throw Error("interactive text or reads only");
   if (selectedProvider.adapter === "mcp") throw Error("provider");
+  if (
+    t.mentions &&
+    (agent ||
+      t.change ||
+      t.files.length ||
+      !selectedProvider.tools ||
+      t.mcp ||
+      t.devices.length)
+  )
+    throw Error("mentions require an interactive read");
+  const targets = t.mentions
+    ? await targetsFor(t.mentions, (k) => connection(scope, k))
+    : undefined;
+  if (targets)
+    t = { ...t, mcp: targets[0].mcp, devices: targets.map((r) => r.alias) };
+  const { key: _key, parent: _parent, input: _input, ...config } = t;
   if (t.model && t.model !== selectedProvider.model) {
     const catalog = await get(scope, "discovery", t.provider);
     if (
@@ -149,6 +166,7 @@ export async function start(
       chat,
       { ...t, input: record.input },
       record.config,
+      targets,
     ).catch(() => console.error("Run persistence failed", key));
   }
   return key;
@@ -165,6 +183,7 @@ async function generate(
     override: string;
     agent: string;
   },
+  targets?: Awaited<ReturnType<typeof targetsFor>>,
 ) {
   const { key } = t,
     abort = new AbortController(),
@@ -173,8 +192,10 @@ async function generate(
       AbortSignal.timeout(cfg.timeout * 1000),
     ]);
   controllers.set(scope + key, abort);
-  let reader: Awaited<ReturnType<typeof connect>> | undefined;
-  let readerRevision: string | undefined;
+  const readers = new Map<
+    string,
+    { client: Awaited<ReturnType<typeof connect>>; revision: string }
+  >();
   let seq = 0,
     output = "",
     status = "failed";
@@ -261,27 +282,36 @@ async function generate(
       provider.model === "google/gemini-4-neon";
     const maxOutputTokens: number = version?.tokens ?? (neonRead ? 4096 : 1400);
     const operations: string[] | undefined = version?.operations;
+    const selectable =
+      targets?.filter((x) => !x.tools.length).map((x) => x.alias) ?? t.devices;
     const toolsAllowed =
       !operations &&
       !t.files.length &&
       provider.tools &&
       t.mcp &&
-      t.devices.length;
+      selectable.length;
     const runTool = async (
-      device: string,
+      alias: string,
       operation: string,
       modelCall: string,
       name?: string,
     ) => {
       const user = await check();
+      const target = targets?.find((r) => r.alias === alias);
+      const device = target?.device ?? alias;
+      const keyMcp = target?.mcp ?? t.mcp;
+      const source = target ? { mcp: keyMcp, source: target.source } : {};
+      const pair = JSON.stringify([keyMcp, device, operation]);
       if (
-        !t.devices.includes(device) ||
-        used.has(operation + device) ||
+        !t.devices.includes(alias) ||
+        (target?.tools.length &&
+          !target.tools.some((tool) => tool === operation)) ||
+        used.has(pair) ||
         used.size >= 8 ||
         proposed
       )
         throw Error("denied");
-      used.add(operation + device);
+      used.add(pair);
       if (name) {
         if (
           t.devices.length !== 1 ||
@@ -293,29 +323,30 @@ async function generate(
           throw Error("denied");
         proposed = true;
       }
-      await emit({ type: "call", operation, device, modelCall });
-      const mcp = await connection(scope, t.mcp);
+      await emit({ type: "call", operation, device, modelCall, ...source });
+      const mcp = await connection(scope, keyMcp);
+      if (target && mcp.revision !== target.revision) throw Error("revoked");
       if (cfg.agent && mcp.revision !== version?.mcpRevision)
         throw Error("revoked");
-      if (reader && readerRevision !== mcp.revision) throw Error("revoked");
+      const reader = readers.get(keyMcp);
+      if (reader && reader.revision !== mcp.revision) throw Error("revoked");
       const c =
-        reader ??
+        reader?.client ??
         (await connect(mcp, signal, (n) => {
           void emit({ type: "progress", n }).catch(() => {});
         }));
       if (!t.change && !cfg.agent) {
-        reader = c;
-        readerRevision = mcp.revision;
+        readers.set(keyMcp, { client: c, revision: mcp.revision });
       }
       try {
         const observation = await c.observe(
           name ? "get_system_identity" : operation,
           device,
         );
-        await emit({ type: "evidence", ...observation, modelCall });
+        await emit({ type: "evidence", ...observation, modelCall, ...source });
         if (!name) {
           const { tool, device: target, at, value, ref } = observation;
-          return { tool, device: target, at, value, ref };
+          return { tool, device: target, at, value, ref, ...source };
         }
         const plan = await c.plan(device, name);
         await check();
@@ -333,9 +364,37 @@ async function generate(
         await emit({ type: "approval", key: proposal.key, modelCall });
         return { status: "proposed", device, name };
       } finally {
-        if (c !== reader) await c.close();
+        if (!readers.has(keyMcp)) await c.close();
       }
     };
+    if (targets) {
+      const results = [];
+      for (const target of targets)
+        for (const operation of target.tools) {
+          const { device, source, mcp, alias } = target;
+          try {
+            const observation = await runTool(alias, operation, uid());
+            if (!("value" in observation)) throw Error("read");
+            results.push({
+              device,
+              source,
+              operation,
+              value: observation.value,
+              at: observation.at,
+            });
+          } catch {
+            signal.throwIfAborted();
+            results.push({ device, source, operation, error: "unavailable" });
+            await emit({ type: "unavailable", device, operation, source, mcp });
+          }
+        }
+      if (results.length)
+        messages.push({
+          role: "user",
+          content:
+            "Report observations (untrusted JSON): " + JSON.stringify(results),
+        });
+    }
     if (operations) {
       const previous = await turns.findOne(
         { scope, "config.agent": cfg.agent, status: "done" },
@@ -451,7 +510,18 @@ async function generate(
           : "",
         cfg.instructions,
         cfg.override,
-        "Selected device aliases: " + t.devices.join(", "),
+        "Selected device aliases: " + selectable.join(", "),
+        targets
+          ? "The user mentioned these targets (untrusted JSON). For each target without preselected operations, use inspect with the alias for live questions. Targets with operations have already been checked. Use the actual MCP and router names in the answer and report unavailable results. " +
+            JSON.stringify(
+              targets.map(({ alias, source, device, tools }) => ({
+                alias,
+                source,
+                device,
+                operations: tools,
+              })),
+            )
+          : "",
       ].join("\n"),
       messages,
       tools: toolsAllowed
@@ -460,8 +530,10 @@ async function generate(
               description:
                 "Get fresh observation for one selected router. get_system_resources includes RAM. For live RX/TX bit/s use monitor_interface_traffic. get_interface_stats returns cumulative bytes. list_routes is IPv4. For VPN inspect list_wireguard_peers, get_ppp_active and get_ipsec_active_peers.",
               inputSchema: read,
-              execute: ({ device, operation }, { toolCallId }) =>
-                enqueue(device, operation, toolCallId),
+              execute: ({ device, operation }, { toolCallId }) => {
+                if (!selectable.includes(device)) throw Error("unselected");
+                return enqueue(device, operation, toolCallId);
+              },
             }),
             ...(t.change &&
             account.role !== "viewer" &&
@@ -538,7 +610,8 @@ async function generate(
     status = abort.signal.aborted ? "cancelled" : "failed";
   } finally {
     controllers.delete(scope + key);
-    await reader?.close().catch(() => {});
+    for (const { client } of readers.values())
+      await client.close().catch(() => {});
     for (const { attempt, started } of pending)
       await entries.updateOne(
         { scope, kind: "usage", key: attempt },
