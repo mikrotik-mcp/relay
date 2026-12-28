@@ -356,3 +356,9 @@ html.dark .shell .answer a{color:#96ceff}
 .shell[data-section=chat] header .location span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .shell[data-section=chat] header .location{min-width:0}
 .shell .composer .send-slot button:disabled{background:var(--ink);color:var(--paper);opacity:1}
+.matched-sources{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;font-size:12px;color:var(--sub)}
+.matched-sources:not(:has(details)){display:none}
+.matched-sources details{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.matched-sources summary{cursor:pointer;color:var(--accent);padding:4px 8px;background:var(--wash);border-radius:8px}
+.matched-sources details[open]{display:grid;gap:7px;flex-basis:100%}
+.matched-sources details .st-quote{background:none;color:var(--ink);font-size:13px;padding:0}

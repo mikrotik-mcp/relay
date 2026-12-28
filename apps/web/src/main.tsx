@@ -1,5 +1,13 @@
 import { DropdownMenu } from "radix-ui";
 import {
+  CommandDialog,
+  CommandInput,
+  CommandList,
+  CommandItem,
+  CommandEmpty,
+} from "@/components/ai-elements/_ui/command";
+import { Command as CommandIcon, PanelsRightBottom } from "lucide-react";
+import {
   choices,
   tuning,
   ids,
@@ -10,6 +18,7 @@ import {
 import { Avatar } from "@/components/affect/avatar";
 import { Kbd } from "@/components/affect/kbd";
 import { MessageActions } from "@/components/affect/message-actions";
+import { claims } from "./studio-model";
 import { EmptyState } from "@/components/affect/empty-state";
 import { GhostedChat } from "@/components/affect/ghosted-chat";
 import { TextReveal } from "@/components/affect/text-reveal";
@@ -158,6 +167,7 @@ const Reports = lazy(async () => ({
 }));
 const Compose = lazy(() => import("./workspace/compose"));
 const Network = lazy(() => import("./history"));
+const Studio = lazy(() => import("./studio"));
 const Workspace = lazy(() => import("./workspace"));
 const Skills = lazy(async () => ({
   default: (await import("./skills")).Skills,
@@ -302,6 +312,9 @@ function App() {
   const [memo, setMemo] = useState<Memo>();
   const allowNotes = state?.role === "admin" && state.policy.memory;
   const [inspect, inspectRun] = useState("");
+  const [studio, showStudio] = useState("");
+  const [palette, showPalette] = useState(false);
+  useHotkey("Mod+Shift+P", () => showPalette(true), { ignoreInputs: false });
   const [skill, setSkill] = useState("");
   function chooseSkill(id: string) {
     setSkill(id);
@@ -462,6 +475,7 @@ function App() {
     Files([]);
     R([]);
     inspectRun("");
+    showStudio("");
     Older(true);
     T(localStorage.getItem(draft) ?? "");
     setSkill(localStorage.getItem(draft + ":skill") ?? "");
@@ -865,6 +879,7 @@ function App() {
     ["chat", Bot, t("Chat", "گفت‌وگو")],
     ["dashboard", LayoutDashboard, t("Overview", "نمای شبکه")],
     ["network", History, t("Network history", "تاریخچهٔ شبکه")],
+    ["board", PanelsRightBottom, t("Canvas", "بوم")],
     ["devices", Router, t("Devices", "روترها")],
     ["approvals", ShieldCheck, t("Approvals", "تأییدها")],
     [
@@ -918,6 +933,14 @@ function App() {
       aria-label={t("Workspace", "فضای کاری")}
     >
       <div className="routes">
+        <B
+          variant="ghost"
+          title={t("Commands · ⌘⇧P", "فرمان‌ها · ⌘⇧P")}
+          aria-label={t("Commands", "فرمان‌ها")}
+          onClick={() => showPalette(true)}
+        >
+          <CommandIcon />
+        </B>
         {navigation.slice(0, -1)}
         <B
           variant="ghost"
@@ -994,6 +1017,38 @@ function App() {
       row.evidence.filter((e) => (e.mcp ?? row.config.mcp) === mcp),
     )
     .findLast((e) => e.device === device);
+  const studioPane = (studio || section === "board") && (
+    <Suspense fallback={null}>
+      <Studio
+        key={studio || "board"}
+        {...{ servers, models, mcp, device, rows }}
+        row={rows.find((r) => r.key === studio)}
+        standalone={section === "board"}
+        readonly={state.role === "viewer"}
+        close={() =>
+          section === "board"
+            ? go("chat", recent.current || undefined)
+            : showStudio("")
+        }
+        jump={(r) => {
+          showStudio("");
+          P(r.config.provider);
+          setChoice(r.config.model ?? "");
+          M(r.config.mentions?.[0]?.mcp ?? r.config.mcp);
+          V(r.config.mentions?.[0]?.devices[0] ?? r.config.devices[0] ?? "");
+          C(false);
+          go("chat", chat, r.key);
+          focus();
+        }}
+        draft={(v) => {
+          draftText(text.trim() ? text + "\n" + v : v);
+          showStudio("");
+          C(false);
+          focus();
+        }}
+      />
+    </Suspense>
+  );
 
   function selectDevice(d: string) {
     V(d);
@@ -1333,6 +1388,65 @@ function App() {
   return (
     <Lang.Provider value={t}>
       <Interface fa={fa} reduce={display.reduce}>
+        {palette && (
+          <CommandDialog
+            open
+            onOpenChange={showPalette}
+            title={t("Commands", "فرمان‌ها")}
+          >
+            <CommandInput
+              placeholder={t(
+                "Find pages, routers or chats",
+                "جست‌وجوی صفحه، روتر یا گفت‌وگو",
+              )}
+            />
+            <CommandList>
+              <CommandEmpty>{t("No matches", "نتیجه‌ای نیست")}</CommandEmpty>
+              {links.map(([k, Icon, name]) => (
+                <CommandItem
+                  key={k}
+                  value={k + " " + name}
+                  onSelect={() => {
+                    showPalette(false);
+                    go(k);
+                  }}
+                >
+                  <Icon />
+                  {name}
+                </CommandItem>
+              ))}
+              {servers.flatMap((s) =>
+                s.devices.map((d) => (
+                  <CommandItem
+                    key={s.key + d}
+                    value={s.key + " " + d + " " + s.name}
+                    onSelect={() => {
+                      showPalette(false);
+                      M(s.key);
+                      V(d);
+                      go("network");
+                    }}
+                  >
+                    <Router />
+                    {s.name} · {d}
+                  </CommandItem>
+                )),
+              )}
+              {allChats.map((c) => (
+                <CommandItem
+                  key={c.key}
+                  value={c.key + " " + c.title}
+                  onSelect={() => {
+                    showPalette(false);
+                    go("chat", c.key);
+                  }}
+                >
+                  <bdi>{c.title}</bdi>
+                </CommandItem>
+              ))}
+            </CommandList>
+          </CommandDialog>
+        )}
         {allowNotes && memo && (
           <MemoryDialog
             memo={memo}
@@ -1802,6 +1916,18 @@ function App() {
                 </small>
               )}
               {section === "chat" && !mobile && modelMenu}
+              {section === "chat" && (
+                <B
+                  variant="ghost"
+                  aria-label={t("Open studio", "استودیو")}
+                  onClick={() => {
+                    setPanel(false);
+                    showStudio(studio ? "" : (visible.at(-1)?.key ?? "new"));
+                  }}
+                >
+                  <PanelsRightBottom />
+                </B>
+              )}
               {current && (
                 <B
                   variant="ghost"
@@ -1817,7 +1943,10 @@ function App() {
                   aria-label={t("Network context", "شبکهٔ گفت‌وگو")}
                   ref={toggle}
                   aria-expanded={!!panel}
-                  onClick={() => setPanel(panel ? false : "open")}
+                  onClick={() => {
+                    showStudio("");
+                    setPanel(panel ? false : "open");
+                  }}
                 >
                   <PanelRight />
                 </B>
@@ -1948,6 +2077,17 @@ function App() {
                                   <PanelsTopLeft />
                                   {t("Inspect run", "بررسی اجرا")}
                                 </B>
+                                <B
+                                  variant="ghost"
+                                  className="inspect-run"
+                                  onClick={() => {
+                                    setPanel(false);
+                                    showStudio(r.key);
+                                  }}
+                                >
+                                  <PanelsRightBottom />
+                                  {t("Studio", "استودیو")}
+                                </B>
                                 <small role="status">
                                   {!["done", "running"].includes(r.status) &&
                                     statusName(r.status)}
@@ -1991,6 +2131,43 @@ function App() {
                                   </div>
                                 </StreamingResponse>
                               )}
+                              {hasAnswer &&
+                                r.status === "done" &&
+                                r.evidence.length > 0 && (
+                                  <div className="matched-sources">
+                                    {claims(r).map((line, i) => {
+                                      const e = r.evidence[i];
+                                      return (
+                                        line && (
+                                          <details key={e.ref}>
+                                            <summary>
+                                              <bdi>
+                                                [{i + 1}] {e.device} · {e.tool}
+                                              </bdi>
+                                            </summary>
+                                            <small>
+                                              {t(
+                                                "Matching value in the answer",
+                                                "مقدار مشترک در پاسخ",
+                                              )}
+                                            </small>
+                                            <div
+                                              dir="auto"
+                                              className="st-quote"
+                                            >
+                                              <Answer>{line}</Answer>
+                                            </div>
+                                            <p dir="auto">{e.value}</p>
+                                            <small>
+                                              {new Date(e.at).toLocaleString()}{" "}
+                                              · {e.call ?? e.ref}
+                                            </small>
+                                          </details>
+                                        )
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               {canUseMemory && (
                                 <MemoryActions row={r} open={setMemo} />
                               )}
@@ -2395,6 +2572,7 @@ function App() {
                     )}
                   </div>
                 </div>
+                {studioPane}
                 {panel &&
                   (wide ? (
                     <section
@@ -2426,6 +2604,8 @@ function App() {
                     </dialog>
                   ))}
               </div>
+            ) : section === "board" ? (
+              studioPane
             ) : section === "apps" ? (
               <Apps {...{ state, reload, go, branch }} id={key} />
             ) : ["dashboard", "network"].includes(section) ? (

@@ -22,7 +22,7 @@ type Config = {
   selected: string[];
   stopped: boolean;
 };
-type Series = {
+export type Series = {
   start: number;
   end: number;
   points: Point[];
@@ -48,7 +48,7 @@ const names: Record<Measure, [string, string]> = {
   routes4: ["Active IPv4 routes", "مسیرهای فعال IPv4"],
   routes6: ["Active IPv6 routes", "مسیرهای فعال IPv6"],
 };
-function Trace({ series, field }: { series: Series; field: Measure }) {
+export function Trace({ series, field }: { series: Series; field: Measure }) {
   const t = useLang(),
     fa = t("en", "fa") === "fa";
   const { points, count, failed, latest } = series;

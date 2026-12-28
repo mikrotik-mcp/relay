@@ -98,6 +98,26 @@ export type Point = {
   max: number;
   mean: number;
 };
+export function hourlyTrend(
+  samples: Sample[],
+  field: Measure,
+  start: number,
+  end: number,
+  port = "",
+) {
+  const hours = new Map<number, Point>();
+  for (const p of trend(samples, field, start, end, samples.length + 1, port)) {
+    const at = Math.floor(p.at / hour) * hour;
+    const prev = hours.get(at);
+    if (!prev) hours.set(at, { ...p, at });
+    else {
+      prev.min = Math.min(prev.min, p.min);
+      prev.max = Math.max(prev.max, p.max);
+      prev.mean += (p.mean - prev.mean) / ++prev.count;
+    }
+  }
+  return [...hours.values()];
+}
 // Keep extrema as well as the mean, so short spikes survive aggregation.
 export function trend(
   samples: Sample[],

@@ -12,6 +12,7 @@ export async function analyze(
   purpose: string,
   system: string,
   prompt: string,
+  modelId?: string,
 ) {
   const user = await active(scope),
     p = await connection(scope, provider);
@@ -22,12 +23,21 @@ export async function analyze(
     user.role === "viewer"
   )
     throw Error("unavailable");
-  const selected = selectModel(p);
+  if (
+    modelId &&
+    p.model !== modelId &&
+    !p.models?.some((m) => m.id === modelId)
+  ) {
+    const catalog = (await get(scope, "discovery", provider))?.data;
+    if (catalog?.revision !== revision || !catalog.models?.includes(modelId))
+      throw Error("model");
+  }
+  const selected = selectModel(p, modelId);
   const limits = (await get(user.workspace, "policy", "active"))?.data;
   const settings = generationSettings(
     selected,
     1600,
-    p.model === "google/gemini-4-neon",
+    selected.model === "google/gemini-4-neon",
   );
   const attempt = uid(),
     started = Date.now();
@@ -36,12 +46,12 @@ export async function analyze(
       run: attempt,
       purpose,
       provider,
-      model: p.model,
+      model: selected.model,
       state: "started",
       currency: "USD",
       priceRevision: revision,
-      inputPrice: p.inputPrice,
-      outputPrice: p.outputPrice,
+      inputPrice: selected.inputPrice,
+      outputPrice: selected.outputPrice,
     }),
   );
   try {
@@ -79,7 +89,11 @@ export async function analyze(
       (await connection(scope, provider)).revision !== revision
     )
       throw Error("empty or revoked");
-    return { text: clean(text).slice(0, 12000), model: p.model, attempt };
+    return {
+      text: clean(text).slice(0, 12000),
+      model: selected.model,
+      attempt,
+    };
   } catch (e) {
     await entries.updateOne(
       { scope, kind: "usage", key: attempt, "data.state": "started" },

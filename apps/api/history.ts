@@ -14,6 +14,7 @@ import {
   retention,
   units,
   trend,
+  hourlyTrend,
   type Measure,
 } from "../../packages/core/history";
 
@@ -68,6 +69,7 @@ metrics.get("/:mcp/series", async (c) => {
       hours: z.coerce.number().int().min(1).max(720),
       field: z.enum(Object.keys(units) as [Measure, ...Measure[]]),
       port: z.string().max(63).optional(),
+      hourly: z.literal("1").optional(),
       until: z.coerce
         .number()
         .int()
@@ -106,7 +108,10 @@ metrics.get("/:mcp/series", async (c) => {
           ),
         ]
       : [];
-  const points = trend(samples, field, start, end, 240, port);
+  const points =
+    c.req.query("hourly") === "1"
+      ? hourlyTrend(samples, field, start, end, port)
+      : trend(samples, field, start, end, 240, port);
   return c.json({
     start,
     end,

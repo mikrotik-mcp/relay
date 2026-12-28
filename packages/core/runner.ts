@@ -312,6 +312,7 @@ async function generate(
     const provider = selectModel(profile, t.model);
     if (provider.revision !== cfg.revision) throw Error("revoked");
     const messages: ModelMessage[] = [];
+    const included: string[] = [];
     let parent = t.parent;
     while (parent && messages.length < 16) {
       const prev = await turns.findOne({ scope, chat, key: parent });
@@ -321,11 +322,13 @@ async function generate(
         prev.config.revision !== provider.revision
       )
         break;
-      if (prev.status === "done")
+      if (prev.status === "done") {
+        included.unshift(prev.key);
         messages.unshift(
           { role: "user", content: prev.input },
           { role: "assistant", content: prev.output.slice(0, 4000) },
         );
+      }
       parent = prev.parent;
     }
     // Personal instructions have the same authority as this message, never system authority.
@@ -568,6 +571,16 @@ async function generate(
                 provider: t.provider,
                 model: provider.model,
                 agent: cfg.agent,
+                context: {
+                  included,
+                  files: t.files,
+                  skill: cfg.skill?.id,
+                  aliases: selectable,
+                  bytes:
+                    typeof init?.body === "string"
+                      ? Buffer.byteLength(init.body)
+                      : null,
+                },
                 state: "started",
                 currency: "USD",
                 priceRevision: provider.revision,

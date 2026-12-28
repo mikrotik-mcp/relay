@@ -32,6 +32,7 @@ import { websocket } from "@hono/bun";
 import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
 import { reports } from "./reports";
 import { metrics } from "./history";
+import { studio } from "./studio";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { serveStatic } from "@hono/bun";
@@ -1276,6 +1277,7 @@ app.post("/api/notifications/:id", async (c) => {
   return c.json({ ok: true });
 });
 app.route("/api/metrics", metrics);
+app.route("/api/studio", studio);
 app.route("/api/reports", reports);
 app.route("/api/admin", admin);
 app.all("/api/*", (c) => c.body(null, 404));
