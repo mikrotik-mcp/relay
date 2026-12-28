@@ -15,6 +15,7 @@ type VoiceChat = {
 };
 
 type Events = {
+  wake?: (armed: boolean) => void;
   chat: () => VoiceChat;
   ready: () => void;
   fail: (kind: "model" | "unclear") => void;
@@ -52,10 +53,23 @@ export function neonCall(
     announced = false,
     interrupted = false;
   let pause: ReturnType<typeof setTimeout> | undefined;
+  let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+  let armed = false;
+  let queued = 0;
+  function reset() {
+    clearTimeout(wakeTimer);
+    clearTimeout(pause);
+    armed = transcribing = false;
+    pause = undefined;
+    pending = "";
+    events.partial("");
+    events.wake?.(false);
+  }
   const seen = new Set<string>();
   const timeout = setTimeout(() => events.fail("model"), 45000);
 
   function silence() {
+    queued = 0;
     playing.abort();
     player?.stop();
     player = undefined;
@@ -72,6 +86,7 @@ export function neonCall(
     if (!text || quiet || interrupted || signal.aborted) return;
     const run = active,
       cancel = playing.signal;
+    queued++;
     // Prefetch the next sentence while the previous one is playing.
     const sound = fetch("/api/speech", {
       method: "POST",
@@ -107,6 +122,9 @@ export function neonCall(
       })
       .catch(() => {
         if (!cancel.aborted) events.warn("tts");
+      })
+      .finally(() => {
+        if (!cancel.aborted) queued--;
       });
   }
 
@@ -115,8 +133,7 @@ export function neonCall(
     if (!pending || transcribing || pause || chat.busy || signal.aborted)
       return;
     const text = pending;
-    pending = "";
-    events.partial("");
+    reset();
     events.line("user", text, false);
     const key = crypto.randomUUID();
     active = key;
@@ -135,24 +152,41 @@ export function neonCall(
 
   function receive(text: string, final: boolean) {
     if (muted || signal.aborted || !text.trim()) return;
+    if (events.wake) {
+      const prefix =
+        /^(?:hey[\s,]+relay|ه[یي][\s،]+ر(?:[یي]ل[یي]|له|ل[یي]))(?=$|[\s،,.!؟?])/iu;
+      text = text.trim();
+      if (!armed && !prefix.test(text)) return;
+      armed = true;
+      events.wake(true);
+      clearTimeout(wakeTimer);
+      wakeTimer = setTimeout(reset, 8000);
+      text = text.replace(prefix, "").replace(/^[\s،,.!؟?]+/, "");
+    }
     if (!interrupted) {
       interrupted = true;
       silence();
     }
     clearTimeout(pause);
+    pause = undefined;
     transcribing = !final;
     events.partial((pending + " " + text).trim());
-    if (!final) {
-      pause = undefined;
-      return;
-    }
+    if (!final || (!text && !pending)) return;
+    clearTimeout(wakeTimer);
     if (active) events.chat().interrupt(active);
     pending = (pending + " " + text).trim();
     // Join adjacent ASR segments before submitting a single tool-capable turn.
-    pause = setTimeout(() => {
-      pause = undefined;
-      dispatch();
-    }, 450);
+    pause = setTimeout(
+      () => {
+        pause = undefined;
+        dispatch();
+      },
+      /[.?!؟]$/.test(pending)
+        ? 250
+        : /(?:^|\s)(?:and|or|then|و|یا|بعد|که)[،,]?$/i.test(pending)
+          ? 1000
+          : 450,
+    );
   }
 
   function update() {
@@ -301,18 +335,31 @@ export function neonCall(
   });
   return {
     update,
+    report(text: string) {
+      const chat = events.chat();
+      if (
+        muted ||
+        quiet ||
+        queued ||
+        armed ||
+        interrupted ||
+        pending ||
+        transcribing ||
+        signal.aborted ||
+        chat.busy ||
+        !active ||
+        !chat.rows.some((r) => r.key === active && r.status === "done")
+      )
+        return false;
+      say(text);
+      return true;
+    },
     push: (pcm: Int16Array) => {
       if (!muted && !signal.aborted) worker.postMessage(pcm);
     },
     mute: (value: boolean) => {
       muted = value;
-      if (value) {
-        clearTimeout(pause);
-        pending = "";
-        transcribing = false;
-        pause = undefined;
-        events.partial("");
-      }
+      if (value) reset();
     },
     speed(rate: number) {
       speed = rate;
@@ -324,6 +371,7 @@ export function neonCall(
     },
     close() {
       lifetime.abort();
+      clearTimeout(wakeTimer);
       clearTimeout(timeout);
       clearTimeout(pause);
       worker.terminate();

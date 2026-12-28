@@ -415,7 +415,7 @@ test("Sotoon Live reports a rejected upgrade before microphone access and never 
 test("Neon Voice Agent keeps its scope across turns, streams tools and stops playback when interrupted", async ({
   page,
 }) => {
-  test.setTimeout(45000);
+  test.setTimeout(95000);
   const model = "google/gemini-4-neon";
   await page.route("**/api/state", async (route) => {
     const response = await route.fetch();
@@ -434,6 +434,7 @@ test("Neon Voice Agent keeps its scope across turns, streams tools and stops pla
     await route.fulfill({ response, json: state });
   });
   const commands: {
+    input: string;
     provider: string;
     voiceSession: string;
     model: string;
@@ -536,6 +537,65 @@ test("Neon Voice Agent keeps its scope across turns, streams tools and stops pla
   await expect(status).not.toContainText("speaking");
   await room.getByLabel("Call activity").click();
   await expect(room.locator(".live-history")).toContainText("17%");
+  await expect(room.locator(".live-history .evidence-charts")).toBeVisible();
   await room.getByText("End call").click();
   await expect(room).toHaveCount(0);
+
+  await page.route("**/api/metrics/*/series?*", (route) => {
+    const at = Date.now();
+    return route.fulfill({
+      json: {
+        start: at - 86400000,
+        end: at,
+        points: [{ at, mean: 31 }],
+        latest: { id: "sample", at, values: { cpu: 31, memory: 52 } },
+      },
+    });
+  });
+  await page.locator(".live-start").click();
+  await room.getByText("Voice memory").click();
+  await room.getByLabel("Voice preference").fill("Use Mbps");
+  await room.getByText("Save on this device").click();
+  await room.getByLabel("Close", { exact: true }).click();
+  await page.locator(".live-start").click();
+  await room.getByText("Voice memory").click();
+  await expect(room.getByLabel("Voice preference")).toHaveValue("Use Mbps");
+  await expect(room.getByLabel("Include in each")).not.toBeChecked();
+  await room.getByLabel("Include in each").check();
+  await room.getByLabel("Require").check();
+  await room.getByLabel("Read new samples").check();
+  await room.getByText("Start call").click();
+  await expect(status).toContainText("Hey Relay", { timeout: 12000 });
+  await expect(room.locator(".call-monitor")).toContainText("CPU 31%");
+  await say({ text: "background speech" });
+  await page.waitForTimeout(650);
+  expect(commands).toHaveLength(2);
+  await say({ text: "هی ریلی" });
+  await expect(status).toContainText("Listening");
+  await say({ text: "CPU and" });
+  await page.waitForTimeout(500);
+  await say({ text: "memory?" });
+  await expect.poll(() => commands.length).toBe(3);
+  expect(commands[2].input).toMatch(/^CPU and memory\?[\s\S]+Use Mbps$/);
+  await room.getByLabel("Minimize call").click();
+  const y = (await room.boundingBox())!.y;
+  await room.getByLabel("Move call").press("ArrowDown");
+  await expect
+    .poll(async () => (await room.boundingBox())!.y)
+    .toBeGreaterThan(y);
+  await expect
+    .poll(
+      () =>
+        spoken.filter(
+          (text) => text.includes("31 percent") || text.includes("31 درصد"),
+        ).length,
+      { timeout: 38000 },
+    )
+    .toBe(1);
+  expect(commands).toHaveLength(3);
+  await room.getByLabel("End call").click();
+  await page.locator(".live-start").click();
+  await room.getByText("Voice memory").click();
+  await room.getByText("Forget").click();
+  await expect(room.getByLabel("Voice preference")).toHaveValue("");
 });

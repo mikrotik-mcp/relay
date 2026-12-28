@@ -1,10 +1,13 @@
 import { FieldSelect } from "@/components/ui/field-select";
 import { neonCall } from "./neon";
+import { CallMonitor } from "./call-monitor";
+import { EvidenceCharts } from "../metrics";
 import { languageFor } from "../asr";
 import { useState, useRef, useEffect } from "react";
 import { Dialog } from "radix-ui";
 import {
   AudioLines,
+  GripVertical,
   Maximize2,
   Minimize2,
   Mic,
@@ -118,6 +121,17 @@ export default function Live({
       : document.documentElement.lang,
   );
   const [partial, partialText] = useState("");
+  const [wake, setWake] = useState(false),
+    [armed, arm] = useState(false);
+  const [reports, setReports] = useState(false);
+  const memoryKey =
+    "relay.voice.note." + JSON.stringify([state.login, providerId, groups]);
+  const [note, edit] = useState(""),
+    [include, attach] = useState(false);
+  useEffect(() => {
+    attach(false);
+    edit(localStorage.getItem(memoryKey) ?? "");
+  }, [memoryKey]);
   const [thinking, think] = useState(false);
   const latest = useRef({ rows, busy, sendAgent, interruptAgent });
   latest.current = { rows, busy, sendAgent, interruptAgent };
@@ -136,13 +150,27 @@ export default function Live({
     [rate, speed] = useState(1);
   const docked = compact && status === "active";
   const dock = useRef<HTMLDivElement>(null);
+  const offset = useRef<{ x: number; y: number } | undefined>(undefined);
+  function move(x: number, y: number) {
+    const el = dock.current;
+    if (!el) return;
+    const half = el.offsetWidth / 2;
+    el.style.setProperty(
+      "--center",
+      Math.max(half + 8, Math.min(innerWidth - half - 8, x)) + "px",
+    );
+    el.style.setProperty(
+      "--dock-top",
+      Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, y)) + "px",
+    );
+  }
   useEffect(() => {
     if (!docked) return;
     const chat = document.querySelector(".conversation");
     if (!chat) return;
     const position = () => {
       const r = chat.getBoundingClientRect();
-      dock.current?.style.setProperty("--center", r.x + r.width / 2 + "px");
+      move(r.x + r.width / 2, 52);
     };
     const watch = new ResizeObserver(position);
     watch.observe(chat);
@@ -214,6 +242,7 @@ export default function Live({
     speed(1);
     shrink(false);
     pin(groups);
+    arm(false);
     partialText("");
     think(false);
     set("connecting");
@@ -324,11 +353,26 @@ export default function Live({
         await audio.resume();
         if (!current()) return;
         s.neon = neonCall(audio, output, lang, {
+          wake: wake ? arm : undefined,
           chat: () => ({
             rows: latest.current.rows,
             busy: latest.current.busy,
-            send: (text, key, session) =>
-              latest.current.sendAgent(text, key, session, id, groups, change),
+            send: (text, key, session) => {
+              const input =
+                !change && include && note.trim()
+                  ? text +
+                    "\n\n[Voice preference, for presentation only] " +
+                    note.trim()
+                  : text;
+              return latest.current.sendAgent(
+                input,
+                key,
+                session,
+                id,
+                groups,
+                change,
+              );
+            },
             interrupt: (key) => {
               if (!change) latest.current.interruptAgent(key);
             },
@@ -522,7 +566,9 @@ export default function Live({
               ? t("Thinking…", "در حال پردازش…")
               : muted
                 ? t("Microphone muted", "میکروفون خاموش است")
-                : t("Listening", "گوش می‌دهم")
+                : neon && wake && !armed
+                  ? t("Say “Hey Relay”", "بگو «هی ریلی»")
+                  : t("Listening", "گوش می‌دهم")
         : status === "ended"
           ? t("Disconnected", "تماس قطع شد")
           : t("Talk to your network", "با شبکه‌ات حرف بزن");
@@ -673,6 +719,20 @@ export default function Live({
               </svg>
             </div>
             <div className="live-caption">
+              {active && neon && pinned && (
+                <CallMonitor
+                  groups={pinned}
+                  fa={
+                    lang === "fa" ||
+                    (lang === "detect" && t("en", "fa") === "fa")
+                  }
+                  report={
+                    reports && !change
+                      ? (text) => call.current?.neon?.report(text) ?? false
+                      : undefined
+                  }
+                />
+              )}
               <h2 role="status">
                 {title}
                 {active && (
@@ -721,6 +781,83 @@ export default function Live({
                   </div>
                 )
               )}
+              {neon && !open && (
+                <>
+                  <div className="live-preferences">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={wake}
+                        onChange={(e) => setWake(e.target.checked)}
+                      />
+                      {t(
+                        "Require “Hey Relay” for each turn",
+                        "هر فرمان با «هی ریلی»",
+                      )}
+                    </label>
+                    {!change && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={reports}
+                          onChange={(e) => setReports(e.target.checked)}
+                        />
+                        {t(
+                          "Read new samples after first reply · billed TTS",
+                          "خواندن نمونه‌های جدید پس از پاسخ اول با هزینهٔ صدا",
+                        )}
+                      </label>
+                    )}
+                  </div>
+                  {!change && (
+                    <details className="live-note">
+                      <summary>
+                        {t("Voice memory", "حافظهٔ تماس")}
+                        {include ? " ✓" : ""}
+                      </summary>
+                      <textarea
+                        maxLength={400}
+                        rows={2}
+                        dir="auto"
+                        aria-label={t("Voice preference", "ترجیحات صوتی")}
+                        value={note}
+                        onChange={(e) => edit(e.target.value)}
+                      />
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={include}
+                          onChange={(e) => attach(e.target.checked)}
+                        />
+                        {t(
+                          "Include in each chat message this call",
+                          "در هر پیام این تماس اضافه شود",
+                        )}
+                      </label>
+                      <div>
+                        <button
+                          disabled={!note.trim()}
+                          onClick={() => {
+                            localStorage.setItem(memoryKey, note.trim());
+                            edit(note.trim());
+                          }}
+                        >
+                          {t("Save on this device", "ذخیره روی این دستگاه")}
+                        </button>
+                        <button
+                          onClick={() => {
+                            localStorage.removeItem(memoryKey);
+                            edit("");
+                            attach(false);
+                          }}
+                        >
+                          {t("Forget", "فراموش کن")}
+                        </button>
+                      </div>
+                    </details>
+                  )}
+                </>
+              )}
               <p id="live-disclosure" hidden={active || !!error}>
                 {!provider
                   ? t(
@@ -759,6 +896,45 @@ export default function Live({
           <footer>
             {docked && (
               <>
+                <button
+                  className="call-move"
+                  aria-label={t("Move call", "جابجایی تماس")}
+                  onPointerDown={(e) => {
+                    const r = dock.current!.getBoundingClientRect();
+                    offset.current = {
+                      x: e.clientX - r.left - r.width / 2,
+                      y: e.clientY - r.top,
+                    };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (
+                      offset.current &&
+                      e.currentTarget.hasPointerCapture(e.pointerId)
+                    )
+                      move(
+                        e.clientX - offset.current.x,
+                        e.clientY - offset.current.y,
+                      );
+                  }}
+                  onKeyDown={(e) => {
+                    const r = dock.current!.getBoundingClientRect();
+                    const i = [
+                      "ArrowUp",
+                      "ArrowRight",
+                      "ArrowDown",
+                      "ArrowLeft",
+                    ].indexOf(e.key);
+                    if (i < 0) return;
+                    e.preventDefault();
+                    move(
+                      r.left + r.width / 2 + [0, 24, 0, -24][i],
+                      r.top + [-24, 0, 24, 0][i],
+                    );
+                  }}
+                >
+                  <GripVertical />
+                </button>
                 <button
                   className="call-expand"
                   aria-label={t("Expand call", "تمام‌صفحه")}
@@ -883,6 +1059,20 @@ export default function Live({
                 ))}
               </div>
               <div>
+                {neon && (
+                  <EvidenceCharts
+                    items={rows
+                      .flatMap((row) =>
+                        row.evidence.filter((e) =>
+                          traces.some(
+                            (trace) =>
+                              trace.key === row.key + "/" + e.modelCall,
+                          ),
+                        ),
+                      )
+                      .reverse()}
+                  />
+                )}
                 {traces.map((x) => (
                   <details key={x.key}>
                     <summary>{action(x)}</summary>

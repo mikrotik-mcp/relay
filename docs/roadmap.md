@@ -90,3 +90,15 @@ In Settings → AI & knowledge, opt into routing simple and complex prompts to a
 Import reviewed RouterOS and organization documents as text or Markdown or save a reviewed chat report. Retrieval uses local vocabulary matching by default. For local embeddings allow the [Ollama](https://docs.ollama.com/openai) or LM Studio OpenAI-compatible endpoint in PROVIDER_URLS, register the provider, choose an embedding model and reindex. The address must be reachable from the API container. Retrieved passages can be sent to the selected chat model.
 
 Benchmarks compare four fields from the same observation. All three live router inputs matched the saved samples. The deterministic lab provider scored 0/4 on each because it returned canned prose. This checks scoring and rejected answers only. Neither external inference nor a running local embedding server was tested on the live stack.
+
+## 10. Voice and desktop
+
+In a Gemini Neon call, enable “Hey Relay” to require a local wake phrase for each command. Persian variants include «هی ریلی» and «هی رله». Start call still requires microphone permission. The wake window lasts eight seconds without further speech. A recognized interruption stops playback. A short silence joins fragments and the delay increases after conjunctions. This is transcript matching, not speaker authentication.
+
+Voice memory is an editable local preference scoped to the login, provider and selection. Check Include for each call to append it to the sent messages. Forget clears the local copy. Previously sent messages remain in chat history. Changes cannot use this preference. Never save credentials here.
+
+The monitor refreshes stored history every 30 seconds. Bars show up to 24 consecutive data points in the last day. Call activity shows the tool charts for this call. Optional spoken reports use billed TTS after the first successful response, only for new CPU samples up to five minutes old, with memory when available. They wait for idle playback. Scheduling samples remains a separate opt-in. Move a minimized call by its handle or arrow keys.
+
+The [Tauri 2](https://v2.tauri.app/reference/config/) client requires the local Relay stack running at http://localhost:4391. From apps/desktop run `cargo test --locked` and `bunx @tauri-apps/cli@2 build --bundles app` on macOS with Rust and Xcode command line tools. The webview restricts navigation to that origin. There are no native commands exposed to the page. The macOS arm64 release bundle is signed ad hoc for local use and has not been notarized.
+
+Chromium with a simulated microphone showed the same CPU values as the three live samples (60%, 0%, 51%). Non-GET requests from the page were blocked. The separate lab test used synthetic utterances and intercepted TTS to exercise gating, interruption, a spoken report, memory and charts. The extracted app passed signature verification and launch. Physical microphone recognition, paid synthesis and a desktop login were not tested.
