@@ -23,6 +23,7 @@ import {
   History,
   Check,
 } from "lucide-react";
+import { usePreferences } from "./preferences";
 import { Voice } from "./voice";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -134,14 +135,48 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
+function Interface({
+  fa,
+  reduce,
+  children,
+}: {
+  fa: boolean;
+  reduce: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <MotionConfig reducedMotion={reduce ? "always" : "user"}>
+      <Direction.Provider dir={fa ? "rtl" : "ltr"}>
+        {children}
+      </Direction.Provider>
+    </MotionConfig>
+  );
+}
+
 function App() {
   const ask = useFieldPrompt();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [, section = "chat", key = "", branch = ""] = path.split("/");
   const chat = section === "chat" ? key : "";
-  const [fa, F] = useState(localStorage.lang === "fa"),
-    [dark, D] = useState(localStorage.theme === "dark");
+  const preferences = usePreferences();
+  const { fa, setFa: F, dark, setTheme, values: display } = preferences;
+  const settings = section === "settings";
+  const [sidebarWidth, resizeSidebar] = useState(
+    Number(localStorage.getItem("relay:sidebar-width")) || 0,
+  );
+  function setWidth(value: number) {
+    const next = Math.round(
+      Math.max(235, Math.min(value, innerWidth * 0.4, 500)),
+    );
+    resizeSidebar(next);
+    localStorage.setItem("relay:sidebar-width", String(next));
+  }
+  const previousPage = useRef("/chat");
+  useEffect(() => {
+    if (!settings) previousPage.current = path;
+  }, [path, settings]);
+  const closeSettings = () => void navigate({ to: previousPage.current });
   const t = (en: string, ir: string) => (fa ? ir : en);
   const date = (s: string) =>
     new Date(s).toLocaleString(fa ? "fa-IR" : "en-GB", {
@@ -339,15 +374,6 @@ function App() {
     window.addEventListener("unhandledrejection", handler);
     return () => window.removeEventListener("unhandledrejection", handler);
   }, []);
-  useEffect(() => {
-    localStorage.lang = t("en", "fa");
-    localStorage.theme = dark ? "dark" : "light";
-    Object.assign(document.documentElement, {
-      lang: localStorage.lang,
-      dir: t("ltr", "rtl"),
-      className: localStorage.theme,
-    });
-  }, [fa, dark]);
   useEffect(() => {
     let live = true;
     Files([]);
@@ -658,7 +684,11 @@ function App() {
         <Globe />
         {t("فارسی", "EN")}
       </B>
-      <B variant="ghost" aria-label={t("Theme", "تم")} onClick={() => D(!dark)}>
+      <B
+        variant="ghost"
+        aria-label={t("Theme", "تم")}
+        onClick={() => setTheme(dark ? "light" : "dark")}
+      >
         {dark ? <Sun /> : <Moon />}
       </B>
     </>
@@ -733,7 +763,9 @@ function App() {
     );
   const history = (query ? results : allChats)
     .filter((x) => !!x.archived === arch)
-    .sort((a, b) => b.updated - a.updated);
+    .sort((a, b) =>
+      display.sort === "oldest" ? a.updated - b.updated : b.updated - a.updated,
+    );
   const links = [
     ["chat", Bot, t("Chat", "گفت‌وگو")],
     ["dashboard", LayoutDashboard, t("Overview", "نمای شبکه")],
@@ -804,6 +836,7 @@ function App() {
       </div>
     </div>
   );
+  const Page = settings ? "div" : ScrollArea;
   const historyVisible = side && (section === "chat" || mobile);
   const head = branch || rows.at(-1)?.key || current?.head;
   const visible: Row[] = [];
@@ -849,7 +882,9 @@ function App() {
           }}
         />
       ) : (
-        <B onClick={() => go("settings")}>{t("Set up MCP", "تنظیم MCP")}</B>
+        <B onClick={() => go("settings", "connections")}>
+          {t("Set up MCP", "تنظیم MCP")}
+        </B>
       )}
       <div className="subhead">
         {t("Routers", "روترها")}{" "}
@@ -1110,8 +1145,24 @@ function App() {
   );
   return (
     <Lang.Provider value={t}>
-      <Direction.Provider dir={fa ? "rtl" : "ltr"}>
-        <div className="shell">
+      <Interface fa={fa} reduce={display.reduce}>
+        <div
+          className="shell"
+          style={
+            sidebarWidth
+              ? ({
+                  "--sidebar-width": sidebarWidth + "px",
+                } as React.CSSProperties)
+              : undefined
+          }
+          data-section={section}
+          data-preview={display.previews}
+          data-compact={display.compact}
+          data-tint={display.accent && display.bubbles}
+          data-backdrop={display.backdrop}
+          data-size={display.size}
+          data-spacing={display.spacing}
+        >
           {!mobile && rail}
           {historyVisible && (
             <>
@@ -1286,7 +1337,10 @@ function App() {
                                         item.updated,
                                       ).toLocaleTimeString(
                                         t("en-GB", "fa-IR"),
-                                        { hour: "2-digit", minute: "2-digit" },
+                                        {
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        },
                                       )}
                                     </time>
                                     <span dir="auto" className="preview">
@@ -1350,6 +1404,47 @@ function App() {
               </aside>
             </>
           )}
+          {historyVisible && !mobile && (
+            <div
+              role="separator"
+              aria-label={t("Resize sidebar", "تغییر عرض نوار کناری")}
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-valuemin={235}
+              aria-valuemax={500}
+              aria-valuenow={
+                sidebarWidth ||
+                Math.round(Math.max(260, Math.min(381, innerWidth * 0.223)))
+              }
+              className="sidebar-resize"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  setWidth(
+                    (e.currentTarget.previousElementSibling?.clientWidth ??
+                      260) +
+                      (e.key === "ArrowRight" ? 1 : -1) * (fa ? -16 : 16),
+                  );
+                }
+              }}
+              onDoubleClick={() => {
+                resizeSidebar(0);
+                localStorage.removeItem("relay:sidebar-width");
+              }}
+              onPointerDown={(e) =>
+                e.currentTarget.setPointerCapture(e.pointerId)
+              }
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  const bounds =
+                    e.currentTarget.previousElementSibling!.getBoundingClientRect();
+                  setWidth(
+                    fa ? bounds.right - e.clientX : e.clientX - bounds.left,
+                  );
+                }
+              }}
+            />
+          )}
           <main ref={main} inert={mobile && side}>
             <header>
               {!historyVisible && (mobile || section === "chat") && (
@@ -1361,17 +1456,49 @@ function App() {
                   <Menu />
                 </B>
               )}
-              <div className="location">
-                {section === "chat" && <Peer id={chat} />}
-                <span>
-                  {section === "chat"
-                    ? current
-                      ? titleFor(current)
-                      : t("New chat", "گفت‌وگوی جدید")
-                    : (links.find(([k]) => k === section)?.[2] ??
-                      t("Manage chat", "مدیریت چت"))}
-                </span>
-              </div>
+              {!historyVisible && !mobile && section !== "chat" && (
+                <>
+                  <B
+                    variant="ghost"
+                    aria-label={t("Go back", "صفحهٔ قبل")}
+                    onClick={() => router.history.back()}
+                  >
+                    <ArrowLeft />
+                  </B>
+                  <B
+                    variant="ghost"
+                    aria-label={t("Forward", "بعدی")}
+                    onClick={() => router.history.forward()}
+                  >
+                    <ArrowRight />
+                  </B>
+                </>
+              )}
+              {settings && (
+                <>
+                  <B
+                    className="close-settings"
+                    variant="ghost"
+                    aria-label={t("Close settings", "بستن تنظیمات")}
+                    onClick={closeSettings}
+                  >
+                    <X />
+                  </B>
+                </>
+              )}
+              {!settings && (
+                <div className="location">
+                  {section === "chat" && <Peer id={chat} />}
+                  <span>
+                    {section === "chat"
+                      ? current
+                        ? titleFor(current)
+                        : t("New chat", "گفت‌وگوی جدید")
+                      : (links.find(([k]) => k === section)?.[2] ??
+                        t("Manage chat", "مدیریت چت"))}
+                  </span>
+                </div>
+              )}
               {section === "dashboard" && servers.length > 0 && (
                 <Pick
                   value={mcp}
@@ -1413,7 +1540,7 @@ function App() {
                   </B>
                 </>
               ) : null}
-              {state.demo && (
+              {!settings && state.demo && (
                 <small className="tag">
                   {mcp && mcp !== "lab"
                     ? provider === "demo"
@@ -1575,7 +1702,11 @@ function App() {
                                 </span>
                               </div>
                             )}
-                            <Trace row={r} progress={progress} />
+                            <Trace
+                              row={r}
+                              progress={progress}
+                              expanded={display.steps}
+                            />
                             <EvidenceCharts items={r.evidence} />
                             <StreamingResponse
                               status={
@@ -1697,7 +1828,7 @@ function App() {
                           options={models.map((p) => [p.key, p.name])}
                         />
                       ) : (
-                        <B onClick={() => go("settings")}>
+                        <B onClick={() => go("settings", "connections")}>
                           {t("Set up a provider", "تنظیم سرویس مدل")}
                         </B>
                       )
@@ -1731,6 +1862,7 @@ function App() {
                           </div>
                         )}
                         <PromptComposer
+                          modifierToSend={display.send === "modifier"}
                           mentions={{
                             servers,
                             groups: mentions,
@@ -1951,18 +2083,20 @@ function App() {
                     inspect={() => go("devices")}
                   />
                 ) : (
-                  <B onClick={() => go("settings")}>
+                  <B onClick={() => go("settings", "connections")}>
                     {t("Connect MCP", "اتصال MCP")}
                   </B>
                 )}
               </ScrollArea>
             ) : (
-              <ScrollArea className="page" key={section}>
+              <Page className="page" key={section}>
                 <div className="workspace" data-page={section}>
-                  <h1>
-                    {links.find((x) => x[0] === section)?.[2] ??
-                      t("Conversation", "گفت‌وگو")}
-                  </h1>
+                  {!settings && section !== "usage" && (
+                    <h1>
+                      {links.find((x) => x[0] === section)?.[2] ??
+                        t("Conversation", "گفت‌وگو")}
+                    </h1>
+                  )}
                   {section === "approvals" &&
                     (state.approvals.length + state.reviews.length ? (
                       [...state.reviews, ...state.approvals].map(review)
@@ -2203,7 +2337,17 @@ function App() {
                     {["devices", "settings", "usage"].includes(section) && (
                       <Settings
                         key={section === "devices" ? mcp : section}
-                        {...{ section, state, reload, mcp, M, V }}
+                        {...{
+                          section,
+                          state,
+                          reload,
+                          mcp,
+                          M,
+                          V,
+                          preferences,
+                        }}
+                        tab={key || "general"}
+                        setTab={(tab) => go("settings", tab)}
                         changes={key === "changes" && state.role !== "viewer"}
                         setChanges={(active) =>
                           go("devices", active ? "changes" : undefined)
@@ -2212,11 +2356,11 @@ function App() {
                     )}
                   </Suspense>
                 </div>
-              </ScrollArea>
+              </Page>
             )}
           </main>
         </div>
-      </Direction.Provider>
+      </Interface>
       {compose && section === "chat" && selected && (
         <Suspense fallback={null}>
           <Compose

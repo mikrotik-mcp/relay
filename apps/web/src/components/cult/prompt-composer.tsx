@@ -344,7 +344,7 @@ export function PromptComposer({
   leadingAction,
   dir,
   className,
-  minRows,
+  minRows, modifierToSend=false,
   "aria-label": label,
 }: {
   mentions: MentionProps;
@@ -357,7 +357,7 @@ export function PromptComposer({
   leadingAction: ReactNode;
   dir: string;
   className: string;
-  minRows: number;
+  minRows: number; modifierToSend?:boolean;
   "aria-label": string;
 }) {
   const t = useLang(),
@@ -477,7 +477,7 @@ export function PromptComposer({
               if (picker.keyDown(e)) return;
               if (
                 e.key === "Enter" &&
-                !e.shiftKey &&
+                (!modifierToSend || e.ctrlKey || e.metaKey) && !e.shiftKey &&
                 !e.nativeEvent.isComposing
               ) {
                 e.preventDefault();

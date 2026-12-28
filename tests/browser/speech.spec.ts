@@ -65,10 +65,16 @@ test("voice settings keep local audio on loopback and require encrypted cloud st
   await url.fill("ws://untrusted.invalid/asr");
   await expect(save).toBeDisabled();
   await url.fill("ws://127.0.0.1:2700");
+  const autoplay = page.getByRole("switch", { name: "Read replies aloud" });
+  const speed = page.getByRole("button", { name: "1.5×", exact: true });
+  await autoplay.click();
+  await speed.click();
   await save.click();
   await page.reload();
   await tab.click();
   await expect(url).toHaveValue("ws://127.0.0.1:2700");
+  await expect(autoplay).not.toBeChecked();
+  await expect(speed).toHaveAttribute("aria-pressed", "true");
   await picker.click();
   await page.getByText("Custom cloud model", { exact: true }).click();
   await page.getByLabel("Speech model ID").fill("vosk-cloud");

@@ -71,7 +71,7 @@ test("AffectUI dates and MCP alias chips work in dark mode without saving change
     .first()
     .click();
   await page.getByText("پاک کردن تاریخ‌ها").click();
-  await page.goto("/settings");
+  await page.goto("/settings/connections");
   await page.locator(".profile-form .compact").click();
   await page
     .locator(".profile-form [role=option]")

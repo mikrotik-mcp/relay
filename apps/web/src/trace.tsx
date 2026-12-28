@@ -130,7 +130,15 @@ export function Models({
   );
 }
 
-export function Trace({ row, progress }: { row: Row; progress: string }) {
+export function Trace({
+  row,
+  progress,
+  expanded,
+}: {
+  row: Row;
+  progress: string;
+  expanded?: boolean;
+}) {
   const t = useLang();
   const running = row.status === "running";
   const steps = row.timeline;
@@ -158,7 +166,7 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
   return (
     <ChainOfThought
       key={row.status === "done" ? "summary" : "progress"}
-      defaultOpen={row.status !== "done"}
+      defaultOpen={expanded || row.status !== "done"}
       className="trace"
     >
       <ChainOfThoughtHeader>

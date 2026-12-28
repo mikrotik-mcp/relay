@@ -741,26 +741,11 @@ article .lucide-waypoints {
 .stack > pre:empty {
   display: none;
 }
-.settings,
 .split {
   display: grid;
   grid-template-columns: 196px minmax(0, 1fr);
   align-items: start;
   gap: clamp(16px, 3cqw, 36px);
-}
-.settings .tabs {
-  display: grid;
-  position: sticky;
-  top: 24px;
-}
-.settings .tabs button::before {
-  inset: 20% auto 20% 0;
-  width: 3px;
-  height: auto;
-  transform-origin: top;
-}
-.settings .tabs button[aria-pressed="false"]::before {
-  transform: scaleY(0);
 }
 .split {
   grid-template-columns: minmax(260px, 0.78fr) minmax(0, 1.22fr);
@@ -869,14 +854,7 @@ nav .truncate {
   }
 }
 @container (max-width:740px) {
-  .settings,
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .settings .tabs {
-    position: static;
-    display: flex;
-  }
+  .split { grid-template-columns: minmax(0,1fr); }
   .tabs button {
     padding-inline: 10px;
   }

@@ -95,4 +95,14 @@ test("mobile composer attaches a file once and retains the draft on close", asyn
   await expect(page.locator(".preview")).toContainText("observation.txt");
   await expect(page.locator("textarea")).toHaveValue("Inspect this note");
   expect(uploads).toHaveLength(1);
+  await page.goto("/settings/files");
+  await page.getByLabel("Search library").fill("observation");
+  const files = page.locator(".file-items");
+  await expect(files).toContainText("observation.txt");
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await expect(files).toHaveAttribute("data-grid", "false");
+  await page.locator(".file-filters").getByText("Images").click();
+  await expect(files).not.toContainText("observation.txt");
+  await page.locator(".file-filters").getByText("Documents").click();
+  await expect(files).toContainText("observation.txt");
 });

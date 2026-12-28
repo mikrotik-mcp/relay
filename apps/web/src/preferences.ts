@@ -1,0 +1,72 @@
+import { useEffect, useState } from "react";
+
+const defaults = {
+  send: "enter",
+  sort: "recent",
+  previews: true,
+  steps: false,
+  compact: false,
+  accent: "",
+  bubbles: "solid",
+  backdrop: "default",
+  font: "default",
+  code: "system",
+  size: "normal",
+  spacing: "normal",
+  reduce: false,
+  blur: true,
+};
+type Options = typeof defaults;
+export function usePreferences() {
+  const [values, set] = useState<Options>(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem("relay:display") || "{}");
+      return Object.fromEntries(
+        Object.entries(defaults).map(([k, v]) => [
+          k,
+          typeof data[k] === typeof v ? data[k] : v,
+        ]),
+      ) as Options;
+    } catch {
+      return defaults;
+    }
+  });
+  const [theme, setTheme] = useState(localStorage.theme || "light");
+  const [fa, setFa] = useState(localStorage.lang === "fa");
+  const [system, setSystem] = useState(
+    () => matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const dark = theme === "system" ? system : theme === "dark";
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const change = () => setSystem(mq.matches);
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    localStorage.theme = theme;
+    localStorage.lang = fa ? "fa" : "en";
+    localStorage.setItem("relay:display", JSON.stringify(values));
+    const root = document.documentElement;
+    Object.assign(root, {
+      lang: localStorage.lang,
+      dir: fa ? "rtl" : "ltr",
+      className: dark ? "dark" : "light",
+    });
+    Object.assign(root.dataset, {
+      font: values.font,
+      code: values.code,
+      reduce: values.reduce,
+      blur: values.blur,
+    });
+    root.style.setProperty(
+      "--chat-color",
+      /^#[a-f0-9]{6}$/i.test(values.accent) ? values.accent : "var(--bubble)",
+    );
+  }, [values, theme, dark, fa]);
+  function update(patch: Partial<Options>) {
+    set((current) => ({ ...current, ...patch }));
+  }
+  return { values, update, theme, setTheme, fa, setFa, dark };
+}
+export type Preferences = ReturnType<typeof usePreferences>;

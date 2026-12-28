@@ -36,7 +36,7 @@ export function Voice({
   const t = useLang();
   const [live, setLive] = useState(false);
   const [expanded, expand] = useState(false),
-    [speaker, setSpeaker] = useState(true),
+    [speaker, setSpeaker] = useState(() => preferences(login, demo).autoplay),
     [segments, setSegments] = useState<Segment[]>([]);
   const prefs = useRef<ReturnType<typeof preferences> | null>(null);
   const [on, O] = useState(false),
@@ -83,7 +83,7 @@ export function Voice({
   function end() {
     expand(false);
     setSegments([]);
-    setSpeaker(true);
+    setSpeaker(preferences(login, demo).autoplay);
     prefs.current = null;
     setDetected("");
     const s = session.current;
@@ -141,6 +141,7 @@ export function Voice({
     }
     const msg = new SpeechSynthesisUtterance(sentence);
     msg.voice = voice;
+    msg.rate = p.rate;
     msg.lang = voice.lang;
     synth.speak(msg);
   }, [on, speaker, last?.key, last?.status, last?.output]);

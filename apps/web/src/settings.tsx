@@ -1,3 +1,6 @@
+import { FileLibrary, UsageSummary } from "./library";
+import { PreferencesPanel } from "./preferences-panel";
+import type { Preferences } from "./preferences";
 import { Reading } from "./elapsed";
 import { SpeechSettings } from "./speech";
 import { DatePicker } from "@/components/affect/date-picker";
@@ -11,16 +14,7 @@ import { Separator } from "@/components/affect/separator";
 import { Button as AffectButton } from "@/components/affect/button";
 import { Chart } from "./metrics";
 import { Meter, CpuReading } from "./visuals";
-import {
-  Router,
-  Activity,
-  SlidersHorizontal,
-  Network,
-  AudioLines,
-  Files,
-  Text,
-  Users,
-} from "lucide-react";
+import { Router, Activity, SlidersHorizontal } from "lucide-react";
 import { Operations } from "./operations";
 import { Admin } from "./admin";
 import { useEffect, useState } from "react";
@@ -28,6 +22,9 @@ import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
 import { policy, reads } from "../../../packages/core/catalog";
 export function Settings({
   section,
+  tab,
+  setTab,
+  preferences,
   changes,
   setChanges,
   state,
@@ -37,6 +34,9 @@ export function Settings({
   V,
 }: {
   section: string;
+  tab: string;
+  setTab: (k: string) => void;
+  preferences: Preferences;
   changes: boolean;
   setChanges: (active: boolean) => void;
   state: State;
@@ -46,7 +46,6 @@ export function Settings({
   V: (d: string) => void;
 }) {
   const t = useLang();
-  const [tab, setTab] = useState("connections");
 
   const [instructions, I] = useState(state.instructions),
     [adapter, A] = useState("openai"),
@@ -379,6 +378,10 @@ export function Settings({
             CSV
           </B>
         </div>
+        {totals.length > 0 && (
+          <UsageSummary totals={totals} group={group} format={format} />
+        )}
+        <h2>{t("Breakdown", "جزئیات مصرف")}</h2>
         <div className="breakdown">
           {totals.map((row) => (
             <div key={row._id}>
@@ -439,430 +442,382 @@ export function Settings({
     );
   if (section !== "settings") return null;
   return (
-    <div className="settings">
-      <div className="tabs">
-        {(
-          [
-            ["connections", Network, t("Connections", "اتصال‌ها")],
-            ["speech", AudioLines, t("Voice", "گفتار")],
-            ["instructions", Text, t("Instructions", "دستورها")],
-            ["files", Files, t("Files", "فایل‌ها")],
-            ["workspace", Users, t("Workspace", "فضای کاری")],
-          ] as const
-        ).map(([id, Icon, label]) =>
-          id === "workspace" && state.role !== "admin" ? null : (
-            <B
-              variant="ghost"
-              aria-pressed={tab === id}
-              key={id}
-              onClick={() => setTab(id)}
-            >
-              <Icon />
-              {label}
-            </B>
-          ),
-        )}
-      </div>
-      <div className="stack">
-        {tab === "speech" && (
-          <SpeechSettings login={state.login} demo={state.demo} />
-        )}
-        <section hidden={tab !== "connections"}>
-          <div className="stack">
-            {state.subscription && (
-              <Card as="section" className="sheet stack plan-link">
-                <h2>ChatGPT Plan</h2>
-                <p>
-                  {t(
-                    "Uses the ChatGPT account signed into Codex on this computer. Only the portal owner can use it for text and read-only router checks.",
-                    "از حساب ChatGPT واردشده در Codex همین رایانه استفاده می‌کند. فقط مالک پورتال می‌تواند چت متنی و بررسی فقط‌خواندنی روترها را با این حساب انجام دهد.",
-                  )}
-                </p>
-                <small>
-                  {t(
-                    "The reply appears when Codex finishes. Each new chat also uses a separate title request.",
-                    "پاسخ پس از پایان کار Codex نمایش داده می‌شود. برای عنوان هر چت جدید یک درخواست جداگانه ارسال می‌شود.",
-                  )}
-                </small>
-                <strong role="status">
-                  <Badge
-                    dot
-                    live={state.subscription.online}
-                    tone={state.subscription.online ? "success" : "neutral"}
-                  >
-                    {state.subscription.online
-                      ? state.subscription.enabled
-                        ? t("Connected", "متصل")
-                        : t("Codex is ready", "Codex آماده است")
-                      : t("Local connector is offline", "رابط محلی آفلاین است")}
-                  </Badge>
-                </strong>
-                {!state.subscription.online && (
-                  <>
-                    <small>
-                      {t(
-                        "Run these commands in the project on your computer, then check again.",
-                        "این دستورها را در پوشهٔ پروژه روی رایانه اجرا کنید و دوباره بررسی کنید.",
+    <PreferencesPanel {...{ state, tab, setTab, preferences }}>
+      {tab === "speech" && (
+        <SpeechSettings login={state.login} demo={state.demo} />
+      )}
+      <section hidden={tab !== "connections"}>
+        <div className="stack">
+          <section className="pref-group">
+            <h3>{t("Connected", "اتصال‌های موجود")}</h3>
+            <div className="connected">
+              {state.profiles
+                .filter((p) => p.key !== "local-codex")
+                .map((p) => (
+                  <div className="connection" key={p.key}>
+                    <bdi>
+                      <strong>{p.name}</strong> · {p.adapter}
+                      {p.adapter !== "mcp" && p.model && " · " + p.model}
+                    </bdi>
+                    <div className="row">
+                      {p.discovery && (
+                        <small>
+                          {p.discovery.listed
+                            ? t("Model listed", "مدل در فهرست است")
+                            : t("Model not listed", "مدل در فهرست نیست")}{" "}
+                          · {p.discovery.models.length} {t("models", "مدل")} ·{" "}
+                          {new Date(p.discovery.testedAt).toLocaleString()}
+                        </small>
                       )}
-                    </small>
-                    <CodeBlock
-                      language="bash"
-                      code={"codex login\nbun run subscription"}
-                      wrap
-                    />
-                  </>
-                )}
-                <div className="row">
-                  {(state.subscription.online ||
-                    state.subscription.enabled) && (
-                    <B
-                      className="toggle-plan"
-                      onClick={async () => {
-                        await api("subscription", {
-                          enabled: !state.subscription?.enabled,
-                        });
-                        await reload();
-                      }}
-                    >
-                      {state.subscription.enabled
-                        ? t("Disconnect ChatGPT", "قطع اتصال ChatGPT")
-                        : t("Connect ChatGPT", "اتصال ChatGPT")}
-                    </B>
-                  )}
-                  <AffectButton
-                    variant="secondary"
-                    onClick={() => void reload()}
-                  >
-                    {t("Check connection", "بررسی اتصال")}
-                  </AffectButton>
-                </div>
-                <Separator />
-                <details>
-                  <summary>Claude Code</summary>
-                  <p>
-                    {t(
-                      "Open Claude Code in this project and use relay_resources to read saved CPU and memory samples. To add the tool, run this once in the project directory.",
-                      "در Claude Code همین پروژه از relay_resources برای خواندن نمونه‌های ذخیره‌شدهٔ پردازنده و حافظه استفاده کنید. برای افزودن ابزار، این دستور را یک بار در پوشهٔ پروژه اجرا کنید.",
-                    )}
-                  </p>
-                  <CodeBlock
-                    wrap
-                    language="bash"
-                    code={
-                      'claude mcp add --scope local --transport stdio relay-portal -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts'
-                    }
-                  />
-                </details>
-              </Card>
-            )}
-            {state.profiles
-              .filter((p) => p.key !== "local-codex")
-              .map((p) => (
-                <div className="line" key={p.key}>
-                  <bdi>
-                    {p.name} · {p.adapter} · {p.model}
-                  </bdi>
-                  <div className="row">
-                    {p.discovery && (
-                      <small>
-                        {p.discovery.listed
-                          ? t("Model listed", "مدل در فهرست است")
-                          : t("Model not listed", "مدل در فهرست نیست")}{" "}
-                        · {p.discovery.models.length} {t("models", "مدل")} ·{" "}
-                        {new Date(p.discovery.testedAt).toLocaleString()}
-                      </small>
-                    )}
-                    {p.adapter !== "mcp" && (
-                      <small>
-                        {t("Declared", "تعریف‌شده")} ·{" "}
-                        {p.tools ? t("tools", "ابزار") : t("text", "متن")}{" "}
-                        {p.vision ? t("and vision", "و تصویر") : ""}
-                      </small>
-                    )}
-                    {p.key !== "demo" && (
-                      <B
-                        variant="outline"
-                        onClick={async () => {
-                          const probe = await api(
-                            "profiles/" + p.key + "/test",
-                            {},
-                          );
-                          R(
-                            probe.models
-                              ? p.name +
-                                  " · " +
-                                  probe.models.length +
-                                  " " +
-                                  t("models", "مدل")
-                              : JSON.stringify(probe),
-                          );
-                          await reload();
-                        }}
-                      >
-                        {t("Test", "آزمون")}
-                      </B>
-                    )}
-                    {state.role === "admin" &&
-                      !["demo", "lab"].includes(p.key) && (
+                      {p.adapter !== "mcp" && (
+                        <small>
+                          {t("Declared", "تعریف‌شده")} ·{" "}
+                          {p.tools ? t("tools", "ابزار") : t("text", "متن")}{" "}
+                          {p.vision ? t("and vision", "و تصویر") : ""}
+                        </small>
+                      )}
+                      {p.key !== "demo" && (
                         <B
                           variant="outline"
-                          onClick={() => {
-                            H(p.key);
-                            T(p.tools);
-                            Y(p.vision);
-                            A(p.adapter);
-                          }}
-                        >
-                          {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
-                        </B>
-                      )}
-                    {state.role === "admin" &&
-                      !["demo", "lab"].includes(p.key) && (
-                        <B
-                          variant="ghost"
                           onClick={async () => {
-                            if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
-                              await api(
-                                "profiles/" + p.key,
-                                undefined,
-                                "DELETE",
-                              );
-                              await reload();
-                            }
+                            const probe = await api(
+                              "profiles/" + p.key + "/test",
+                              {},
+                            );
+                            R(
+                              probe.models
+                                ? p.name +
+                                    " · " +
+                                    probe.models.length +
+                                    " " +
+                                    t("models", "مدل")
+                                : JSON.stringify(probe),
+                            );
+                            await reload();
                           }}
                         >
-                          {t("Remove", "حذف")}
+                          {t("Test", "آزمون")}
                         </B>
                       )}
+                      {state.role === "admin" &&
+                        !["demo", "lab"].includes(p.key) && (
+                          <B
+                            variant="outline"
+                            onClick={() => {
+                              H(p.key);
+                              requestAnimationFrame(() =>
+                                document
+                                  .querySelector<HTMLElement>(
+                                    ".profile-form input",
+                                  )
+                                  ?.focus(),
+                              );
+                              T(p.tools);
+                              Y(p.vision);
+                              A(p.adapter);
+                            }}
+                          >
+                            {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
+                          </B>
+                        )}
+                      {state.role === "admin" &&
+                        !["demo", "lab"].includes(p.key) && (
+                          <B
+                            variant="ghost"
+                            onClick={async () => {
+                              if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
+                                await api(
+                                  "profiles/" + p.key,
+                                  undefined,
+                                  "DELETE",
+                                );
+                                await reload();
+                              }
+                            }}
+                          >
+                            {t("Remove", "حذف")}
+                          </B>
+                        )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            <pre>{result}</pre>
-            {state.role === "admin" && (
-              <form
-                key={editing}
-                className="stack sheet profile-form"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget,
-                    fields = Object.fromEntries(new FormData(form));
-                  if (
-                    editing &&
-                    !confirm(
-                      t(
-                        "Replacing credentials revokes existing member grants. Continue?",
-                        "با تعویض کلید، دسترسی اعضا به این اتصال لغو می‌شود. ادامه می‌دهید؟",
-                      ),
-                    )
+                ))}
+            </div>
+          </section>
+          {state.subscription && (
+            <Card as="section" className="sheet stack plan-link">
+              <h2>ChatGPT Plan</h2>
+              <p>
+                {t(
+                  "Uses the ChatGPT account signed into Codex on this computer. Only the portal owner can use it for text and read-only router checks.",
+                  "از حساب ChatGPT واردشده در Codex همین رایانه استفاده می‌کند. فقط مالک پورتال می‌تواند چت متنی و بررسی فقط‌خواندنی روترها را با این حساب انجام دهد.",
+                )}
+              </p>
+              <small>
+                {t(
+                  "The reply appears when Codex finishes. Each new chat also uses a separate title request.",
+                  "پاسخ پس از پایان کار Codex نمایش داده می‌شود. برای عنوان هر چت جدید یک درخواست جداگانه ارسال می‌شود.",
+                )}
+              </small>
+              <strong role="status">
+                <Badge
+                  dot
+                  live={state.subscription.online}
+                  tone={state.subscription.online ? "success" : "neutral"}
+                >
+                  {state.subscription.online
+                    ? state.subscription.enabled
+                      ? t("Connected", "متصل")
+                      : t("Codex is ready", "Codex آماده است")
+                    : t("Local connector is offline", "رابط محلی آفلاین است")}
+                </Badge>
+              </strong>
+              {!state.subscription.online && (
+                <>
+                  <small>
+                    {t(
+                      "Run these commands in the project on your computer, then check again.",
+                      "این دستورها را در پوشهٔ پروژه روی رایانه اجرا کنید و دوباره بررسی کنید.",
+                    )}
+                  </small>
+                  <CodeBlock
+                    language="bash"
+                    code={"codex login\nbun run subscription"}
+                    wrap
+                  />
+                </>
+              )}
+              <div className="row">
+                {(state.subscription.online || state.subscription.enabled) && (
+                  <B
+                    className="toggle-plan"
+                    onClick={async () => {
+                      await api("subscription", {
+                        enabled: !state.subscription?.enabled,
+                      });
+                      await reload();
+                    }}
+                  >
+                    {state.subscription.enabled
+                      ? t("Disconnect ChatGPT", "قطع اتصال ChatGPT")
+                      : t("Connect ChatGPT", "اتصال ChatGPT")}
+                  </B>
+                )}
+                <AffectButton variant="secondary" onClick={() => void reload()}>
+                  {t("Check connection", "بررسی اتصال")}
+                </AffectButton>
+              </div>
+              <Separator />
+              <details>
+                <summary>Claude Code</summary>
+                <p>
+                  {t(
+                    "Open Claude Code in this project and use relay_resources to read saved CPU and memory samples. To add the tool, run this once in the project directory.",
+                    "در Claude Code همین پروژه از relay_resources برای خواندن نمونه‌های ذخیره‌شدهٔ پردازنده و حافظه استفاده کنید. برای افزودن ابزار، این دستور را یک بار در پوشهٔ پروژه اجرا کنید.",
+                  )}
+                </p>
+                <CodeBlock
+                  wrap
+                  language="bash"
+                  code={
+                    'claude mcp add --scope local --transport stdio relay-portal -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts'
+                  }
+                />
+              </details>
+            </Card>
+          )}
+          <pre>{result}</pre>
+          {state.role === "admin" && (
+            <form
+              key={editing}
+              className="stack sheet profile-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget,
+                  fields = Object.fromEntries(new FormData(form));
+                if (
+                  editing &&
+                  !confirm(
+                    t(
+                      "Replacing credentials revokes existing member grants. Continue?",
+                      "با تعویض کلید، دسترسی اعضا به این اتصال لغو می‌شود. ادامه می‌دهید؟",
+                    ),
                   )
-                    return;
-                  await api("profiles", {
-                    ...fields,
-                    key: editing || undefined,
-                    timeoutMs: Number(fields.timeoutMs || 30000),
-                    contextTokens: fields.contextTokens
-                      ? Number(fields.contextTokens)
-                      : null,
-                    inputPrice: fields.inputPrice
-                      ? Number(fields.inputPrice)
-                      : null,
-                    outputPrice: fields.outputPrice
-                      ? Number(fields.outputPrice)
-                      : null,
-                    adapter,
-                    tools,
-                    vision,
-                    model: fields.model ?? "",
-                    devices: new FormData(form).getAll("devices").map(String),
-                  });
-                  form.reset();
-                  H("");
-                  await reload();
-                }}
-              >
-                <h2>
-                  {editing
-                    ? t("Edit connection", "ویرایش اتصال")
-                    : t("Add connection", "افزودن اتصال")}
-                </h2>
-                <Pick
-                  value={adapter}
-                  set={A}
-                  label={t("Protocol", "پروتکل")}
-                  options={[
-                    "openai",
-                    "responses",
-                    "anthropic",
-                    "google",
-                    "mcp",
-                  ].map((v) => [v, v])}
-                />
-                <Input
-                  label={t("Display name", "نام نمایشی")}
-                  name="name"
-                  defaultValue={edit?.name}
-                  isRequired
-                />
-                <Input
-                  label={t("Approved endpoint URL", "نشانی مجاز")}
-                  name="url"
-                  defaultValue={edit?.url}
-                  isRequired
-                />
-                <Input
-                  name="secret"
-                  label={t(
-                    "API key, MCP bearer or OAuth client secret",
-                    "کلید مدل، توکن MCP یا رمز کلاینت OAuth",
-                  )}
-                  type="password"
-                  autoComplete="new-password"
-                />
-                {adapter === "mcp" ? (
-                  <>
-                    <Input
-                      label="OAuth issuer"
-                      name="issuer"
-                      defaultValue={edit?.issuer}
-                    />
-                    <Input
-                      label="OAuth client ID"
-                      name="clientId"
-                      defaultValue={edit?.clientId}
-                    />
-                    <Input
-                      label="OAuth scopes"
-                      name="oauthScope"
-                      defaultValue={edit?.oauthScope}
-                    />
-                    <TagInput
-                      name="devices"
-                      defaultValue={edit?.devices}
-                      max={64}
-                      splitOnSpace={false}
-                      label={t("Allowed aliases", "نام روترهای مجاز")}
-                      hint={t(
-                        "Press Enter or comma after each router",
-                        "پس از هر نام، Enter یا ویرگول انگلیسی بزنید",
-                      )}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Input
-                      name="model"
-                      defaultValue={edit?.model}
-                      label={t("Model ID", "شناسه مدل")}
-                      isRequired
-                    />
-                    <Switch
-                      checked={tools}
-                      onChange={(e) => T(e.currentTarget.checked)}
-                      label={t("Tool support", "پشتیبانی ابزار")}
-                    />
-                    <Checkbox
-                      checked={vision}
-                      onChange={(e) => Y(e.currentTarget.checked)}
-                      label={t("Vision", "تصویر")}
-                    />
-                  </>
-                )}
-                {adapter !== "mcp" && (
-                  <Input
-                    name="timeoutMs"
-                    defaultValue={String(edit?.timeoutMs ?? 30000)}
-                    label={t(
-                      "Model timeout (ms)",
-                      "مهلت پاسخ مدل (میلی‌ثانیه)",
-                    )}
-                  />
-                )}
-                {adapter !== "mcp" && (
-                  <Input
-                    name="contextTokens"
-                    defaultValue={edit?.contextTokens?.toString()}
-                    label={t(
-                      "Provider context token ceiling for budgets",
-                      "سقف توکن مدل برای رزرو بودجه",
-                    )}
-                  />
-                )}
-                <Input
-                  name="inputPrice"
-                  defaultValue={edit?.inputPrice?.toString()}
-                  label={t(
-                    "Input USD per million tokens · whole dollars",
-                    "قیمت ورودی به دلار صحیح برای یک میلیون توکن",
-                  )}
-                />
-                <Input
-                  name="outputPrice"
-                  defaultValue={edit?.outputPrice?.toString()}
-                  label={t(
-                    "Output USD per million tokens · whole dollars",
-                    "قیمت خروجی به دلار صحیح برای یک میلیون توکن",
-                  )}
-                />
-                <B type="submit">{t("Save connection", "ذخیره اتصال")}</B>
-              </form>
-            )}
-          </div>
-        </section>
-        <section hidden={tab !== "instructions"}>
-          <div className="stack sheet">
-            <h2>{t("Instructions", "دستورها")}</h2>
-            <p>{policy}</p>
-            <p>{state.policy.instructions}</p>
-            <Input
-              label={t("Personal defaults", "دستورهای شخصی")}
-              value={instructions}
-              onChange={I}
-            />
-            <B
-              onClick={async () => {
-                await api("instructions", { text: instructions });
+                )
+                  return;
+                await api("profiles", {
+                  ...fields,
+                  key: editing || undefined,
+                  timeoutMs: Number(fields.timeoutMs || 30000),
+                  contextTokens: fields.contextTokens
+                    ? Number(fields.contextTokens)
+                    : null,
+                  inputPrice: fields.inputPrice
+                    ? Number(fields.inputPrice)
+                    : null,
+                  outputPrice: fields.outputPrice
+                    ? Number(fields.outputPrice)
+                    : null,
+                  adapter,
+                  tools,
+                  vision,
+                  model: fields.model ?? "",
+                  devices: new FormData(form).getAll("devices").map(String),
+                });
+                form.reset();
+                H("");
                 await reload();
               }}
             >
-              {t("Save", "ذخیره")}
-            </B>
-          </div>
+              <h2>
+                {editing
+                  ? t("Edit connection", "ویرایش اتصال")
+                  : t("Add connection", "افزودن اتصال")}
+              </h2>
+              <Pick
+                value={adapter}
+                set={A}
+                label={t("Protocol", "پروتکل")}
+                options={[
+                  "openai",
+                  "responses",
+                  "anthropic",
+                  "google",
+                  "mcp",
+                ].map((v) => [v, v])}
+              />
+              <Input
+                label={t("Display name", "نام نمایشی")}
+                name="name"
+                defaultValue={edit?.name}
+                isRequired
+              />
+              <Input
+                label={t("Approved endpoint URL", "نشانی مجاز")}
+                name="url"
+                defaultValue={edit?.url}
+                isRequired
+              />
+              <Input
+                name="secret"
+                label={t(
+                  "API key, MCP bearer or OAuth client secret",
+                  "کلید مدل، توکن MCP یا رمز کلاینت OAuth",
+                )}
+                type="password"
+                autoComplete="new-password"
+              />
+              {adapter === "mcp" ? (
+                <>
+                  <Input
+                    label="OAuth issuer"
+                    name="issuer"
+                    defaultValue={edit?.issuer}
+                  />
+                  <Input
+                    label="OAuth client ID"
+                    name="clientId"
+                    defaultValue={edit?.clientId}
+                  />
+                  <Input
+                    label="OAuth scopes"
+                    name="oauthScope"
+                    defaultValue={edit?.oauthScope}
+                  />
+                  <TagInput
+                    name="devices"
+                    defaultValue={edit?.devices}
+                    max={64}
+                    splitOnSpace={false}
+                    label={t("Allowed aliases", "نام روترهای مجاز")}
+                    hint={t(
+                      "Press Enter or comma after each router",
+                      "پس از هر نام، Enter یا ویرگول انگلیسی بزنید",
+                    )}
+                  />
+                </>
+              ) : (
+                <>
+                  <Input
+                    name="model"
+                    defaultValue={edit?.model}
+                    label={t("Model ID", "شناسه مدل")}
+                    isRequired
+                  />
+                  <Switch
+                    checked={tools}
+                    onChange={(e) => T(e.currentTarget.checked)}
+                    label={t("Tool support", "پشتیبانی ابزار")}
+                  />
+                  <Checkbox
+                    checked={vision}
+                    onChange={(e) => Y(e.currentTarget.checked)}
+                    label={t("Vision", "تصویر")}
+                  />
+                </>
+              )}
+              {adapter !== "mcp" && (
+                <Input
+                  name="timeoutMs"
+                  defaultValue={String(edit?.timeoutMs ?? 30000)}
+                  label={t("Model timeout (ms)", "مهلت پاسخ مدل (میلی‌ثانیه)")}
+                />
+              )}
+              {adapter !== "mcp" && (
+                <Input
+                  name="contextTokens"
+                  defaultValue={edit?.contextTokens?.toString()}
+                  label={t(
+                    "Provider context token ceiling for budgets",
+                    "سقف توکن مدل برای رزرو بودجه",
+                  )}
+                />
+              )}
+              <Input
+                name="inputPrice"
+                defaultValue={edit?.inputPrice?.toString()}
+                label={t(
+                  "Input USD per million tokens · whole dollars",
+                  "قیمت ورودی به دلار صحیح برای یک میلیون توکن",
+                )}
+              />
+              <Input
+                name="outputPrice"
+                defaultValue={edit?.outputPrice?.toString()}
+                label={t(
+                  "Output USD per million tokens · whole dollars",
+                  "قیمت خروجی به دلار صحیح برای یک میلیون توکن",
+                )}
+              />
+              <B type="submit">{t("Save connection", "ذخیره اتصال")}</B>
+            </form>
+          )}
+        </div>
+      </section>
+      <section hidden={tab !== "instructions"}>
+        <div className="stack sheet">
+          <p>{policy}</p>
+          <p>{state.policy.instructions}</p>
+          <Input
+            label={t("Personal defaults", "دستورهای شخصی")}
+            value={instructions}
+            onChange={I}
+          />
+          <B
+            onClick={async () => {
+              await api("instructions", { text: instructions });
+              await reload();
+            }}
+          >
+            {t("Save", "ذخیره")}
+          </B>
+        </div>
+      </section>
+      {tab === "files" && <FileLibrary state={state} reload={reload} />}
+      {state.role === "admin" && (
+        <section hidden={tab !== "workspace"} className="sheet">
+          <Admin {...{ state, reload }} />
         </section>
-        <section hidden={tab !== "files"}>
-          <div className="stack sheet">
-            <h2>{t("Files", "فایل‌ها")}</h2>
-            {!state.files.length && (
-              <p>{t("No files uploaded", "فایلی بارگذاری نشده است")}</p>
-            )}
-            {state.files.map((file) => (
-              <div className="row" key={file.key}>
-                <a href={"/api/files/" + file.key} download>
-                  {file.name}
-                </a>
-                <B
-                  variant="outline"
-                  onClick={async () => {
-                    await api("files/" + file.key, undefined, "DELETE");
-                    await reload();
-                  }}
-                >
-                  {t("Delete file", "حذف فایل")}
-                </B>
-              </div>
-            ))}
-          </div>
-        </section>
-        {state.role === "admin" && (
-          <section hidden={tab !== "workspace"} className="sheet">
-            <Admin {...{ state, reload }} />
-          </section>
-        )}
-        <p>
-          {t("Shortcuts · New chat", "میان‌برها · چت جدید")} ⌘/Ctrl ⇧ O ·{" "}
-          {t("Search", "جست‌وجو")} ⌘/Ctrl K · {t("Sidebar", "منو")} ⌘/Ctrl B ·{" "}
-          {t("Focus", "تمرکز")} /
-        </p>
-      </div>
-    </div>
+      )}
+    </PreferencesPanel>
   );
 }
