@@ -1,3 +1,6 @@
+import { ToolCallCard } from "@/components/affect/tool-call-card";
+import { ThinkingLoader } from "@/components/affect/thinking-loader";
+import { NumberTicker } from "@/components/affect/number-ticker";
 import { useState } from "react";
 import {
   Check,
@@ -28,7 +31,7 @@ import {
   ModelSelectorName,
 } from "@/components/ai-elements/model-selector";
 import { ToolResult } from "@/components/beui/components/agents/tool-result";
-import { ReasoningText } from "@/components/beui/components/agents/loading-states/reasoning-text";
+
 import { Button as B, useLang, type Row, type State } from "./ui";
 
 type Provider = State["profiles"][number];
@@ -155,7 +158,12 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
     <ChainOfThought defaultOpen={running || calls.length > 0} className="trace">
       <ChainOfThoughtHeader>
         {running ? (
-          <ReasoningText variant="swap" phrases={[prompt]} />
+          <ThinkingLoader
+            variant="plain"
+            size="sm"
+            phase={0}
+            phases={[prompt]}
+          />
         ) : (
           <span>
             {summary}
@@ -168,7 +176,13 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
             {tokens != null && (
               <small>
                 {" "}
-                · {number(tokens)} {t("tokens", "توکن")}
+                ·{" "}
+                <NumberTicker
+                  value={tokens}
+                  locale={document.documentElement.lang}
+                  duration={350}
+                />{" "}
+                {t("tokens", "توکن")}
               </small>
             )}
           </span>
@@ -197,9 +211,49 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
                 (x) =>
                   (x.modelCall === event.modelCall || !x.modelCall) &&
                   x.device === event.device &&
+                  x.mcp === event.mcp &&
                   (x.tool === event.operation ||
                     event.operation === "set_system_identity"),
               );
+              if (event.source) {
+                const unavailable = steps.some(
+                  (e) =>
+                    e.type === "unavailable" &&
+                    e.mcp === event.mcp &&
+                    e.operation === event.operation &&
+                    e.device === event.device,
+                );
+                return (
+                  <ToolCallCard
+                    key={event.modelCall}
+                    name={event.operation}
+                    summary={event.source + " / " + event.device}
+                    icon={<Wrench />}
+                    status={
+                      evidence
+                        ? "success"
+                        : running && !unavailable
+                          ? "running"
+                          : "error"
+                    }
+                    args={{ device: event.device }}
+                    result={
+                      evidence
+                        ? {
+                            value: evidence.value,
+                            at: evidence.at,
+                            ref: evidence.ref,
+                          }
+                        : undefined
+                    }
+                    error={
+                      evidence || (running && !unavailable)
+                        ? undefined
+                        : t("No result received", "نتیجه‌ای دریافت نشد")
+                    }
+                  />
+                );
+              }
               const title =
                 event.operation === "set_system_identity"
                   ? t(
@@ -213,7 +267,11 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
                   icon={Wrench}
                   label={
                     <span>
-                      {title} · <bdi>{event.device}</bdi>
+                      {title} ·{" "}
+                      <bdi>
+                        {event.source && event.source + " / "}
+                        {event.device}
+                      </bdi>
                     </span>
                   }
                   status={running && !evidence ? "active" : "complete"}
@@ -272,6 +330,7 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
                   icon={CircleAlert}
                   label={
                     <bdi>
+                      {event.source && event.source + " / "}
                       {event.device} · {event.operation}
                     </bdi>
                   }

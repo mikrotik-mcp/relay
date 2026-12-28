@@ -28,3 +28,18 @@ bunx --bun shadcn add @agents-kit/beui-message-scroller @agents-kit/beui-message
 ```
 
 Operator review, incident search, budget and OAuth fields reuse the installed BoardUI Input, beUI Button and Select exports from ui.tsx. The shared Input wraps the registry BoardUI field. Sidebar renaming reuses InputBase. Chat composition and model search use their corresponding kit components. Voice permission denial uses the existing live status region and text composer. No additional component library is involved.
+
+## AffectUI
+
+Relay uses 29 MIT items from [AffectUI](https://github.com/flohoeller/affectui/tree/6c9f337169745e9b6cdc04b13d60ac1ca86f7076). The local copy in `components/affect` keeps the upstream license. Component files use the Clean variants. The filename omits the upstream `-clean` suffix. The motion and illustration files retain their original names.
+
+| Surface | Components |
+| --- | --- |
+| Mention picker | SegmentedControl, IconButton, Tooltip, Kbd, Spinner, Skeleton |
+| Tool trace and response | ToolCallCard, ThinkingLoader, MessageActions, NumberTicker |
+| Login, navigation and empty views | TextReveal, ShimmerText, Avatar, GhostedChat, EmptyState |
+| Connection settings | Card, Badge, Button, Checkbox, Switch, TagInput, CodeBlock, Separator |
+| Report builder and notices | TextField, TextArea, NumberInput, ToggleGroup, NotificationStack |
+| Usage range | DatePicker |
+
+Shadcn ScrollArea owns scrolling inside long content. The local adaptations preserve RTL, the portal theme and translated actions. Existing review controls remain responsible for confirmation and router changes. Settings and report forms load on demand. No Pro components or registry runtime are needed.

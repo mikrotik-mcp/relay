@@ -1,3 +1,12 @@
+import { Avatar } from "@/components/affect/avatar";
+import { Kbd } from "@/components/affect/kbd";
+import { MessageActions } from "@/components/affect/message-actions";
+import { EmptyState } from "@/components/affect/empty-state";
+import { GhostedChat } from "@/components/affect/ghosted-chat";
+import { TextReveal } from "@/components/affect/text-reveal";
+import { ShimmerText } from "@/components/affect/shimmer-loader";
+import { MentionTags, readCount } from "./mentions";
+import type { Mention } from "../../../packages/core/contracts";
 import { Direction } from "radix-ui";
 import { motion, MotionConfig } from "motion/react";
 import { Chassis, CpuReading } from "./visuals";
@@ -11,7 +20,7 @@ import {
   Check,
 } from "lucide-react";
 import { Voice } from "./voice";
-import { Reports } from "./reports";
+import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -75,7 +84,7 @@ import {
   type Row,
   type Plan,
 } from "./ui";
-import { Settings } from "./settings";
+
 import { Dashboard, Welcome } from "./dashboard";
 import { EvidenceCharts } from "./metrics";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -83,6 +92,13 @@ import "./index.css";
 import "../styles/network.css";
 import "../styles/scroll.css";
 import "../styles/cult.css";
+import "../styles/mentions.css";
+const Reports = lazy(async () => ({
+  default: (await import("./reports")).Reports,
+}));
+const Settings = lazy(async () => ({
+  default: (await import("./settings")).Settings,
+}));
 const root = createRootRoute({ component: App });
 const page = createRoute({
   getParentRoute: () => root,
@@ -158,6 +174,14 @@ function App() {
   const [login, L] = useState("owner"),
     [password, W] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
+  const [mentions, setMentions] = useState<Mention[]>([]);
+  function updateMentions(next: Mention[]) {
+    setMentions(next);
+    if (next.length) {
+      C(false);
+      localStorage.setItem(draft + ":mentions", JSON.stringify(next));
+    } else localStorage.removeItem(draft + ":mentions");
+  }
   const [agentInput, AgentInput] = useState("");
   const [files, Files] = useState<
     { key: string; name: string; image: boolean; preview: string }[]
@@ -223,7 +247,14 @@ function App() {
     return (await api("chats/" + id + "?before=" + rows[0].cursor)) as Row[];
   }
   const models = state?.profiles.filter((x) => x.adapter !== "mcp") ?? [],
-    servers = state?.profiles.filter((x) => x.adapter === "mcp") ?? [];
+    servers =
+      state?.profiles
+        .filter((x) => x.adapter === "mcp")
+        .map((p, _, list) =>
+          list.some((x) => x.key !== p.key && x.name === p.name)
+            ? { ...p, name: p.name + " · " + p.key.slice(0, 8) }
+            : p,
+        ) ?? [];
   const selected = models.find((x) => x.key === provider);
   const activeModel =
     choice && selected?.discovery?.models.includes(choice)
@@ -285,6 +316,24 @@ function App() {
     R([]);
     Older(true);
     T(localStorage.getItem(draft) ?? "");
+    try {
+      const cached = JSON.parse(
+        localStorage.getItem(draft + ":mentions") ?? "[]",
+      );
+      setMentions(
+        Array.isArray(cached)
+          ? cached.filter(
+              (g) =>
+                typeof g?.mcp === "string" &&
+                Array.isArray(g.devices) &&
+                Array.isArray(g.tools) &&
+                [...g.devices, ...g.tools].every((x) => typeof x === "string"),
+            )
+          : [],
+      );
+    } catch {
+      setMentions([]);
+    }
     G("");
     if (chat && state)
       api("chats/" + chat)
@@ -295,8 +344,8 @@ function App() {
             if (config) {
               P(config.provider);
               setChoice(config.model ?? "");
-              M(config.mcp);
-              V(config.devices[0] ?? "");
+              M(config.mentions?.[0]?.mcp ?? config.mcp);
+              V(config.mentions?.[0]?.devices[0] ?? config.devices[0] ?? "");
             }
           }
         })
@@ -366,6 +415,7 @@ function App() {
     voice = false,
     utterance?: string,
     voiceSession?: string,
+    groups = mentions,
   ) {
     if (busy || running || !input.trim() || !provider) return;
     if (!selected) {
@@ -376,6 +426,38 @@ function App() {
         ),
       );
       return;
+    }
+    if (groups.length) {
+      if (!selected.tools || files.length || change) {
+        E(
+          t(
+            "Mentions require a tool-enabled model, read-only mode and no attachments.",
+            "برای منشن، یک مدل دارای ابزار و حالت فقط خواندنی را بدون پیوست انتخاب کنید.",
+          ),
+        );
+        return;
+      }
+      if (
+        readCount(groups) > 8 ||
+        groups.some(
+          (g) =>
+            !g.devices.length ||
+            !servers.some(
+              (p) =>
+                p.key === g.mcp &&
+                p.revision === g.revision &&
+                g.devices.every((d) => p.devices.includes(d)),
+            ),
+        )
+      ) {
+        E(
+          t(
+            "Review the mentioned routers and tools before sending.",
+            "روترها و ابزارهای منشن‌شده را پیش از ارسال بررسی کنید.",
+          ),
+        );
+        return;
+      }
     }
     if (provider === "local-codex" && files.length) {
       E(
@@ -410,13 +492,15 @@ function App() {
         input,
         provider,
         model: activeModel || undefined,
-        mcp,
-        devices: device ? [device] : [],
+        ...(groups.length
+          ? { mentions: groups }
+          : { mcp, devices: device ? [device] : [] }),
         files: files.map((f) => f.key),
         voice,
         change,
       });
       draftText("");
+      updateMentions([]);
       Files([]);
       C(false);
       if (!chat || branch) go("chat", target);
@@ -515,7 +599,12 @@ function App() {
       {error}
     </div>
   );
-  if (state === undefined) return <div className="login">{brand}</div>;
+  if (state === undefined)
+    return (
+      <div className="login">
+        <ShimmerText>Relay</ShimmerText>
+      </div>
+    );
   if (!state)
     return (
       <ScrollArea
@@ -526,9 +615,13 @@ function App() {
           <section className="cover">
             {brand}
             <Chassis />
-            <p>
-              {t("MikroTik network workspace", "فضای مدیریت شبکهٔ میکروتیک")}
-            </p>
+            <TextReveal
+              text={t(
+                "MikroTik network workspace",
+                "فضای مدیریت شبکهٔ میکروتیک",
+              )}
+              as="p"
+            />
           </section>
           <form
             onSubmit={async (e) => {
@@ -609,7 +702,9 @@ function App() {
     node = rows.find((x) => x.key === parent);
   }
   const latest = visible
-    .flatMap((row) => (row.config.mcp === mcp ? row.evidence : []))
+    .flatMap((row) =>
+      row.evidence.filter((e) => (e.mcp ?? row.config.mcp) === mcp),
+    )
     .findLast((e) => e.device === device);
 
   function selectDevice(d: string) {
@@ -938,13 +1033,7 @@ function App() {
                         value={query}
                         onChange={Q}
                       />
-                      <kbd>
-                        <bdi dir="ltr">
-                          {navigator.platform.startsWith("Mac")
-                            ? "⌘ K"
-                            : "Ctrl K"}
-                        </bdi>
-                      </kbd>
+                      <Kbd keys={["mod", "K"]} />
                     </div>
                     <div className="row">
                       <small>
@@ -974,6 +1063,12 @@ function App() {
                       <nav>
                         {!history.length && (
                           <small className="empty-list">
+                            {!query && (
+                              <GhostedChat
+                                className="empty-chat"
+                                label={t("No conversations", "بدون گفت‌وگو")}
+                              />
+                            )}
                             {query
                               ? t("No matches", "نتیجه‌ای نیست")
                               : t(
@@ -1066,9 +1161,7 @@ function App() {
                     </ScrollArea>
                     <footer>{navigation.at(-1)}</footer>
                     <div className="row">
-                      <span className="avatar">
-                        {state.login.slice(0, 1).toUpperCase()}
-                      </span>
+                      <Avatar size={32} name={state.login} color="#145e5c" />
                       <bdi>{state.login}</bdi>
                       {modes}
                       <B
@@ -1135,7 +1228,9 @@ function App() {
                     variant="ghost"
                     className={change ? "warn" : "read"}
                     disabled={
-                      state.role === "viewer" || provider === "local-codex"
+                      state.role === "viewer" ||
+                      provider === "local-codex" ||
+                      !!mentions.length
                     }
                     onClick={() => C(!change)}
                   >
@@ -1222,6 +1317,12 @@ function App() {
                         <Message from="user">
                           <MessageContent>
                             <div className="question" dir="auto">
+                              {r.config.mentions && (
+                                <MentionTags
+                                  groups={r.config.mentions}
+                                  servers={servers}
+                                />
+                              )}
                               {r.input}
                             </div>
                           </MessageContent>
@@ -1270,6 +1371,7 @@ function App() {
                             aria-label={t("Edit and branch", "ویرایش و انشعاب")}
                             onClick={() => {
                               draftText(r.input);
+                              updateMentions(r.config.mentions ?? []);
                               go("chat", chat, r.parent || "root");
                               focus();
                             }}
@@ -1297,18 +1399,7 @@ function App() {
                                     ? "error"
                                     : "complete"
                               }
-                              copyText={r.output}
-                              showActions={r.status !== "review" || !!r.output}
-                              onRetry={
-                                running || r.status === "review"
-                                  ? undefined
-                                  : () => void send(r.input, r.parent)
-                              }
-                              labels={{
-                                copy: t("Copy", "کپی"),
-                                copied: t("Copied", "کپی شد"),
-                                retry: t("Regenerate", "تولید دوباره"),
-                              }}
+                              showActions={false}
                             >
                               <div className="answer" dir="auto">
                                 <Markdown
@@ -1344,6 +1435,28 @@ function App() {
                                 </Markdown>
                               </div>
                             </StreamingResponse>
+                            {r.status !== "running" && (
+                              <MessageActions
+                                text={r.output}
+                                label={t("Response actions", "عملیات پاسخ")}
+                                actions={[
+                                  ...(r.output ? ["copy" as const] : []),
+                                  ...(!running && r.status !== "review"
+                                    ? ["regenerate" as const]
+                                    : []),
+                                ]}
+                                onRegenerate={() =>
+                                  void send(
+                                    r.input,
+                                    r.parent,
+                                    false,
+                                    undefined,
+                                    undefined,
+                                    r.config.mentions ?? [],
+                                  )
+                                }
+                              />
+                            )}
                             {state.approvals
                               .filter((a) => a.run === r.key)
                               .map(review)}
@@ -1429,6 +1542,13 @@ function App() {
                           </small>
                         )}
                         <PromptComposer
+                          mentions={{
+                            servers,
+                            groups: mentions,
+                            update: updateMentions,
+                            current: mcp,
+                            device,
+                          }}
                           leadingAction={
                             <>
                               <Voice
@@ -1486,8 +1606,8 @@ function App() {
                           className="prompt"
                           minRows={2}
                           placeholder={t(
-                            "Ask about your network…",
-                            "دربارهٔ شبکه‌ات بپرس…",
+                            "Ask about your network or type @ to mention…",
+                            "دربارهٔ شبکه بپرس یا با @ منشن کن…",
                           )}
                           aria-label={t("Message", "پیام")}
                           value={text}
@@ -1569,16 +1689,15 @@ function App() {
                     (state.approvals.length + state.reviews.length ? (
                       [...state.reviews, ...state.approvals].map(review)
                     ) : (
-                      <div className="blank">
-                        <ShieldCheck />
-                        <h2>{t("No requests", "درخواستی نیست")}</h2>
-                        <p>
-                          {t(
-                            "Proposed changes will appear here for review.",
-                            "تغییرات پیشنهادی برای بررسی اینجا نمایش داده می‌شوند.",
-                          )}
-                        </p>
-                      </div>
+                      <EmptyState
+                        bare
+                        icon={<ShieldCheck />}
+                        title={t("No requests", "درخواستی نیست")}
+                        text={t(
+                          "Proposed changes will appear here for review.",
+                          "تغییرات پیشنهادی برای بررسی اینجا نمایش داده می‌شوند.",
+                        )}
+                      />
                     ))}
                   {section === "manage" && (
                     <>
@@ -1752,25 +1871,35 @@ function App() {
                         ))}
                     </>
                   )}
-                  {section === "agents" && (
-                    <Reports
-                      initial={agentInput}
-                      reload={reload}
-                      {...{ provider, state, mcp, device }}
-                      open={(id) => {
-                        go("chat", id);
-                        void reload();
-                      }}
-                    />
-                  )}
-                  <Settings
-                    key={section === "devices" ? mcp : section}
-                    {...{ section, state, reload, mcp, M, V }}
-                    changes={key === "changes" && state.role !== "viewer"}
-                    setChanges={(active) =>
-                      go("devices", active ? "changes" : undefined)
+                  <Suspense
+                    fallback={
+                      <ShimmerText>
+                        {t("Loading…", "در حال بارگذاری…")}
+                      </ShimmerText>
                     }
-                  />
+                  >
+                    {section === "agents" && (
+                      <Reports
+                        initial={agentInput}
+                        reload={reload}
+                        {...{ provider, state, mcp, device }}
+                        open={(id) => {
+                          go("chat", id);
+                          void reload();
+                        }}
+                      />
+                    )}
+                    {["devices", "settings", "usage"].includes(section) && (
+                      <Settings
+                        key={section === "devices" ? mcp : section}
+                        {...{ section, state, reload, mcp, M, V }}
+                        changes={key === "changes" && state.role !== "viewer"}
+                        setChanges={(active) =>
+                          go("devices", active ? "changes" : undefined)
+                        }
+                      />
+                    )}
+                  </Suspense>
                 </div>
               </ScrollArea>
             )}

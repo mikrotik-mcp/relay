@@ -1,0 +1,345 @@
+.mention-picker {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: calc(100% + 9px);
+  width: min(100%, 460px);
+  z-index: 12;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 17px;
+  box-shadow:
+    0 12px 40px #04242025,
+    0 2px 6px #041e2010;
+  padding: 7px;
+  text-align: start;
+  font-size: 14px;
+}
+.mention-tabs,
+.mention-row,
+.mention-wrap,
+.mention-group,
+.mention-chip,
+.mention-source,
+.mention-row button,
+.mention-tags button,
+.mention-scope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mention-tabs {
+  padding: 1px 2px 7px;
+  border-bottom: 1px solid var(--edge);
+}
+.mention-picker button,
+.mention-tags button {
+  cursor: pointer;
+  color: inherit;
+}
+.mention-scope {
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-weight: 550;
+}
+.mention-row[data-current="true"],
+.mention-picker .mention-scope {
+  background: var(--tint);
+  color: var(--accent);
+}
+.mention-picker .mention-scope {
+  font-size: 13px;
+  margin: 6px;
+}
+.mention-tabs .mention-close {
+  margin-inline-start: auto;
+}
+.mention-picker svg,
+.mention-tags svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.mention-list {
+  max-height: min(33dvh, 295px);
+}
+.mention-row {
+  border-radius: 10px;
+  margin: 3px 4px;
+  gap: 0;
+}
+.mention-row:hover {
+  background: var(--wash);
+}
+.mention-row [role="option"] {
+  flex: 1;
+  gap: 10px;
+  padding: 10px;
+  text-align: start;
+  min-height: 42px;
+}
+.mention-row [role="option"][aria-selected="true"] {
+  color: var(--accent);
+}
+.mention-row bdi {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.mention-row small {
+  margin-inline-start: auto;
+  color: var(--sub);
+  max-width: 38%;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+.mention-row .browse {
+  padding: 11px;
+  border-inline-start: 1px solid var(--edge);
+}
+.mention-row .browse:dir(rtl) svg {
+  transform: rotate(180deg);
+}
+.mention-list p {
+  font-size: 13px;
+  text-align: center;
+  padding: 15px;
+}
+.mention-hint,
+.mention-count,
+.mention-reading {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mention-hint {
+  border-top: 1px solid var(--edge);
+  padding: 8px 8px 2px;
+}
+.mention-count,
+.mention-reading {
+  margin: 4px 3px 10px;
+  text-align: start;
+}
+.mention-tags {
+  max-height: min(17dvh, 136px);
+  white-space: normal;
+}
+.mention-wrap,
+.mention-group {
+  flex-wrap: wrap;
+}
+.mention-group {
+  border-radius: 12px;
+  background: var(--wash);
+  padding: 5px 7px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.mention-chip,
+.mention-source {
+  gap: 5px;
+  padding: 3px 6px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.mention-chip {
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 7px;
+}
+.mention-chip.tools {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--ink);
+}
+.mention-tags button {
+  padding: 3px;
+  flex: none;
+}
+.mention-tags button:hover {
+  background: var(--edge);
+  border-radius: 6px;
+}
+.mention-tags svg {
+  width: 14px;
+  height: 14px;
+}
+.mention-tags [data-invalid="true"],
+.mention-count[data-invalid="true"] {
+  color: var(--danger, #d97732);
+}
+.question .mention-tags {
+  margin-bottom: 8px;
+  max-height: 150px;
+}
+.mention-trigger[aria-expanded="true"] {
+  background: var(--tint);
+}
+@media (max-width: 550px) {
+  .mention-tabs {
+    gap: 2px;
+  }
+  .mention-tabs .ui-segc {
+    --ui-segc-min: 40px;
+  }
+  .composer-actions .model-trigger {
+    max-width: 31%;
+    min-width: 0;
+  }
+  .composer-actions .library-trigger {
+    width: 30px;
+  }
+  .mention-row small {
+    max-width: 30%;
+  }
+}
+@media (max-height: 700px) {
+  .mention-list {
+    max-height: 24dvh;
+  }
+  .mention-hint {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mention-picker,
+  .mention-chip {
+    animation: mention-in 0.16s ease-out;
+  }
+  @keyframes mention-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+}
+
+.shell {
+  --aui-text: var(--ink);
+  --aui-foreground: var(--ink);
+  --aui-muted: var(--sub);
+  --aui-surface: var(--surface);
+  --aui-focus: var(--rx);
+  --aui-accent: var(--accent);
+  --aui-success: var(--accent);
+  --aui-success-soft: var(--tint);
+  --aui-subtle: var(--wash);
+  --aui-border: var(--edge);
+  --aui-radius: 10px;
+}
+.shell aside {
+  --aui-text: #fff;
+  --aui-foreground: #fff;
+  --aui-muted: #b8d5d4;
+  --aui-subtle: #ffffff16;
+}
+.empty-chat {
+  max-width: 180px;
+  margin: 5px auto;
+  display: block;
+}
+.mention-tabs .ui-segc {
+  min-width: 0;
+  flex: 1;
+}
+.mention-trigger {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.mention-trigger:hover {
+  background: var(--tint);
+}
+.mention-hint,
+.mention-load p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mention-hint kbd:not(:first-child) {
+  margin-inline-start: 8px;
+}
+.mention-load {
+  padding: 10px 6px;
+}
+.mention-tabs .mention-close {
+  flex: none;
+}
+.mention-picker .ui-segc__opt {
+  padding-inline: 6px;
+}
+.mention-row [role="option"] bdi {
+  direction: ltr;
+}
+.question .mention-tags,
+.question .mention-group {
+  max-width: 100%;
+}
+.mention-group bdi {
+  word-break: break-word;
+}
+.mention-reading {
+  margin-inline: 0;
+  color: var(--accent);
+  font-weight: 550;
+}
+.trace .ui-tclc {
+  width: 100%;
+  margin-block: 5px;
+  max-width: 100%;
+}
+.trace .ui-tclc__code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.plan-link {
+  min-width: 0;
+}
+.plan-link details {
+  min-width: 0;
+}
+.plan-link .ui-codec {
+  margin-top: 10px;
+  direction: ltr;
+}
+.reports .ui-tac__input {
+  transition: none;
+}
+.page .ui-segc button,
+.page .ui-tgc button {
+  width: auto;
+}
+.page .ui-tagc button,
+.page .ui-nmic button,
+.page .ui-codec button {
+  width: auto;
+  min-width: 0;
+}
+
+.shell {
+  --aui-font: var(--font-inter);
+}
+.search .ui-kbdc__keys {
+  direction: ltr;
+}
+.search input {
+  padding-inline-end: 62px;
+}
+.shell .ui-dpkc__week button {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+}
+.shell .ui-dpkc__nav button {
+  width: auto;
+  min-width: 0;
+  padding: 4px;
+}

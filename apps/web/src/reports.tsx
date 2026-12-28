@@ -1,3 +1,8 @@
+import { NotificationStack } from "@/components/affect/notification-stack";
+import { ToggleGroup } from "@/components/affect/toggle-group";
+import { TextField } from "@/components/affect/text-field";
+import { TextArea } from "@/components/affect/text-area";
+import { NumberInput } from "@/components/affect/number-input";
 import { reads } from "../../../packages/core/catalog";
 import { useEffect, useState } from "react";
 import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
@@ -83,55 +88,62 @@ export function Reports({
   const spec = { version, kind, when, tz };
   return (
     <div className="stack">
-      {state.notifications
-        .filter((n) => !n.seen)
-        .map((n) => (
-          <B
-            variant="outline"
-            key={n.key}
-            onClick={async () => {
-              await api("notifications/" + n.key, {});
-              await reload();
-              open(n.chat);
-            }}
-          >
-            {t("Report", "گزارش")} ·{" "}
-            {state.chats.find((x) => x.key === n.chat)?.title} · {n.status}
-          </B>
-        ))}
+      {state.notifications.some((n) => !n.seen) && (
+        <NotificationStack
+          notices={state.notifications
+            .filter((n) => !n.seen)
+            .map((n) => ({
+              id: n.key,
+              title:
+                state.chats.find((x) => x.key === n.chat)?.title ||
+                t("Report", "گزارش"),
+              text: n.status,
+              action: {
+                label: t("Open report", "مشاهدهٔ گزارش"),
+                onClick: async () => {
+                  await api("notifications/" + n.key, {});
+                  await reload();
+                  open(n.chat);
+                },
+              },
+            }))}
+          onDismiss={async (n) => {
+            await api("notifications/" + n.id, {});
+            await reload();
+          }}
+        />
+      )}
       <div className="split reports">
         <div className="stack sheet">
           <h2>{t("Report builder", "ساخت گزارش")}</h2>
-          <Input
+          <TextField
             label={t("Agent name", "نام عامل")}
             value={name}
-            onChange={N}
+            onChange={(e) => N(e.currentTarget.value)}
+            maxLength={100}
           />
-          <Input
+          <TextArea
             label={t("Report instructions", "دستور گزارش")}
             value={input}
-            onChange={I}
+            onChange={(e) => I(e.currentTarget.value)}
+            minRows={3}
+            maxRows={7}
+            maxLength={4000}
+            counter
           />
-          <div className="row flex-wrap">
-            {state.profiles
-              .find((p) => p.key === mcp)
-              ?.devices.map((d) => (
-                <B
-                  key={d}
-                  variant={targets.includes(d) ? "primary" : "outline"}
-                  aria-pressed={targets.includes(d)}
-                  onClick={() =>
-                    Targets(
-                      targets.includes(d)
-                        ? targets.filter((x) => x !== d)
-                        : [...targets, d],
-                    )
-                  }
-                >
-                  {d}
-                </B>
-              ))}
-          </div>
+          <ToggleGroup
+            type="multiple"
+            value={targets}
+            onChange={Targets}
+            aria-label={t("Routers", "روترها")}
+            items={(
+              state.profiles.find((p) => p.key === mcp)?.devices ?? []
+            ).map((d) => ({
+              value: d,
+              label: d,
+              disabled: targets.length >= 8 && !targets.includes(d),
+            }))}
+          />
           <Pick
             value={ops.join(",")}
             set={(v) => Ops(v ? v.split(",") : [])}
@@ -160,15 +172,19 @@ export function Reports({
                 ["changes", t("Changes only", "فقط تغییرات")],
               ]}
             />
-            <Input
+            <NumberInput
               label={t("Time limit (seconds)", "مهلت (ثانیه)")}
-              value={timeout}
-              onChange={Timeout}
+              min={5}
+              max={60}
+              value={Number(timeout)}
+              onValueChange={(v) => Timeout(String(v ?? 5))}
             />
-            <Input
+            <NumberInput
               label={t("Output tokens", "توکن خروجی")}
-              value={tokens}
-              onChange={Tokens}
+              min={32}
+              max={1400}
+              value={Number(tokens)}
+              onValueChange={(v) => Tokens(String(v ?? 32))}
             />
           </div>
           <p>

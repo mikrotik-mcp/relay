@@ -11,6 +11,12 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Send, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  useMentionPicker,
+  MentionTags,
+  readCount,
+  type MentionProps,
+} from "../../mentions";
 import { useLang } from "../../ui";
 type RimVariant = "default" | "success" | "destructive";
 
@@ -328,6 +334,7 @@ function TrailingSendSlot({
 }
 
 export function PromptComposer({
+  mentions,
   value,
   placeholder,
   loading,
@@ -340,6 +347,7 @@ export function PromptComposer({
   minRows,
   "aria-label": label,
 }: {
+  mentions: MentionProps;
   value: string;
   placeholder: string;
   loading: boolean;
@@ -385,7 +393,11 @@ export function PromptComposer({
     o.observe(view.current);
     return () => o.disconnect();
   }, [adjustHeight]);
-  const canSend = !!value.trim() && !loading;
+  const picker = useMentionPicker(mentions, textareaRef, value, onValueChange);
+  const count = readCount(mentions.groups);
+  const missing = mentions.groups.some((g) => !g.devices.length);
+  const canSend =
+    !!value.trim() && !loading && !picker.open && !missing && count <= 8;
   const fireSend = () => {
     if (canSend) onSubmit(value.trim());
   };
@@ -404,7 +416,29 @@ export function PromptComposer({
           reduceMotion={reduceMotion}
         />
       )}
+      {picker.popup}
       <div className="composer-inset">
+        <MentionTags {...mentions} />
+        {mentions.groups.length > 0 && (
+          <div
+            className="mention-count"
+            role="status"
+            data-invalid={missing || count > 8}
+          >
+            {missing
+              ? t(
+                  "Select a router for each MCP",
+                  "برای هر MCP یک روتر انتخاب کنید",
+                )
+              : count > 8
+                ? t(
+                    "Limit of 8 checks exceeded",
+                    "حداکثر ۸ بررسی در هر پیام مجاز است",
+                  )
+                : t("Mentioned routers only", "فقط روترهای منشن‌شده")}{" "}
+            · {count}/8
+          </div>
+        )}
         <ScrollArea className="draft-area" viewport={{ ref: view }}>
           <textarea
             ref={textareaRef}
@@ -413,10 +447,34 @@ export function PromptComposer({
             rows={minRows}
             dir={dir}
             placeholder={placeholder}
-            onChange={(e) => onValueChange(e.target.value)}
+            aria-controls={picker.open ? "mention-list" : undefined}
+            aria-activedescendant={
+              picker.open && picker.active >= 0
+                ? "mention-" + picker.active
+                : undefined
+            }
+            aria-autocomplete="list"
+            onChange={(e) => {
+              onValueChange(e.target.value);
+              picker.detect(e.target.value, e.target.selectionStart);
+            }}
+            onClick={(e) =>
+              picker.detect(
+                e.currentTarget.value,
+                e.currentTarget.selectionStart,
+              )
+            }
+            onKeyUp={(e) => {
+              if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
+                picker.detect(
+                  e.currentTarget.value,
+                  e.currentTarget.selectionStart,
+                );
+            }}
             onFocus={() => focus(true)}
             onBlur={() => focus(false)}
             onKeyDown={(e) => {
+              if (picker.keyDown(e)) return;
               if (
                 e.key === "Enter" &&
                 !e.shiftKey &&
@@ -439,6 +497,7 @@ export function PromptComposer({
           )}
         </ScrollArea>
         <div className="composer-actions">
+          {picker.button}
           {leadingAction}
           <div className="send-slot">
             <AnimatePresence initial={false}>

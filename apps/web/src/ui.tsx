@@ -1,3 +1,4 @@
+import type { Mention } from "../../../packages/core/contracts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/beui/components/motion/button/base";
 import {
@@ -176,7 +177,14 @@ export type Chat = {
 };
 export type RunEvent =
   | { type: "phase"; phase: string; model?: string }
-  | { type: "call"; operation: string; device: string; modelCall: string }
+  | {
+      type: "call";
+      source?: string;
+      mcp?: string;
+      operation: string;
+      device: string;
+      modelCall: string;
+    }
   | { type: "approval"; key: string; modelCall: string }
   | {
       type: "usage";
@@ -184,7 +192,13 @@ export type RunEvent =
       output: number | null;
       micros: number | null;
     }
-  | { type: "unavailable"; device: string; operation: string }
+  | {
+      type: "unavailable";
+      source?: string;
+      mcp?: string;
+      device: string;
+      operation: string;
+    }
   | { type: "comparison"; observations: unknown[] };
 export type Row = {
   cursor: string;
@@ -192,6 +206,7 @@ export type Row = {
   config: {
     model?: string;
     provider: string;
+    mentions?: Mention[];
     mcp: string;
     files: string[];
     voice: boolean;
@@ -203,6 +218,8 @@ export type Row = {
   input: string;
   output: string;
   evidence: {
+    mcp?: string;
+    source?: string;
     metric?: import("../../../packages/core/telemetry").Metric;
     tool: string;
     ref: string;

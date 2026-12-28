@@ -1,3 +1,12 @@
+import { DatePicker } from "@/components/affect/date-picker";
+import { Card } from "@/components/affect/card";
+import { Badge } from "@/components/affect/badge";
+import { TagInput } from "@/components/affect/tag-input";
+import { Switch } from "@/components/affect/switch";
+import { Checkbox } from "@/components/affect/checkbox";
+import { CodeBlock } from "@/components/affect/code-block";
+import { Separator } from "@/components/affect/separator";
+import { Button as AffectButton } from "@/components/affect/button";
 import { Chart } from "./metrics";
 import { Meter, CpuReading } from "./visuals";
 import {
@@ -310,13 +319,38 @@ export function Settings({
           )}
         </section>
         <div className="row toolbar">
-          <Input
-            type="date"
-            label={t("From", "از")}
-            value={from}
-            onChange={From}
-          />
-          <Input type="date" label={t("To", "تا")} value={to} onChange={To} />
+          {[
+            { label: t("From", "از"), date: from, set: From },
+            { label: t("To", "تا"), date: to, set: To },
+          ].map(({ label, date, set }) => (
+            <DatePicker
+              key={label}
+              label={label}
+              placeholder={t("Choose date", "انتخاب تاریخ")}
+              locale={t("en-US", "fa-IR-u-ca-gregory")}
+              value={date ? new Date(date + "T12:00:00") : null}
+              onChange={(d) =>
+                set(
+                  [
+                    d.getFullYear(),
+                    String(d.getMonth() + 1).padStart(2, "0"),
+                    String(d.getDate()).padStart(2, "0"),
+                  ].join("-"),
+                )
+              }
+            />
+          ))}
+          {(from || to) && (
+            <B
+              variant="ghost"
+              onClick={() => {
+                From("");
+                To("");
+              }}
+            >
+              {t("Clear dates", "پاک کردن تاریخ‌ها")}
+            </B>
+          )}
           <Pick
             label={t("Group by", "گروه‌بندی")}
             options={[
@@ -423,7 +457,7 @@ export function Settings({
         <section hidden={tab !== "connections"}>
           <div className="stack">
             {state.subscription && (
-              <section className="sheet stack plan-link">
+              <Card as="section" className="sheet stack plan-link">
                 <h2>ChatGPT Plan</h2>
                 <p>
                   {t(
@@ -438,11 +472,17 @@ export function Settings({
                   )}
                 </small>
                 <strong role="status">
-                  {state.subscription.online
-                    ? state.subscription.enabled
-                      ? t("Connected", "متصل")
-                      : t("Codex is ready", "Codex آماده است")
-                    : t("Local connector is offline", "رابط محلی آفلاین است")}
+                  <Badge
+                    dot
+                    live={state.subscription.online}
+                    tone={state.subscription.online ? "success" : "neutral"}
+                  >
+                    {state.subscription.online
+                      ? state.subscription.enabled
+                        ? t("Connected", "متصل")
+                        : t("Codex is ready", "Codex آماده است")
+                      : t("Local connector is offline", "رابط محلی آفلاین است")}
+                  </Badge>
                 </strong>
                 {!state.subscription.online && (
                   <>
@@ -452,7 +492,11 @@ export function Settings({
                         "این دستورها را در پوشهٔ پروژه روی رایانه اجرا کنید و دوباره بررسی کنید.",
                       )}
                     </small>
-                    <pre dir="ltr">codex login{"\n"}bun run subscription</pre>
+                    <CodeBlock
+                      language="bash"
+                      code={"codex login\nbun run subscription"}
+                      wrap
+                    />
                   </>
                 )}
                 <div className="row">
@@ -472,10 +516,14 @@ export function Settings({
                         : t("Connect ChatGPT", "اتصال ChatGPT")}
                     </B>
                   )}
-                  <B variant="outline" onClick={() => void reload()}>
+                  <AffectButton
+                    variant="secondary"
+                    onClick={() => void reload()}
+                  >
                     {t("Check connection", "بررسی اتصال")}
-                  </B>
+                  </AffectButton>
                 </div>
+                <Separator />
                 <details>
                   <summary>Claude Code</summary>
                   <p>
@@ -484,12 +532,15 @@ export function Settings({
                       "در Claude Code همین پروژه از relay_resources برای خواندن نمونه‌های ذخیره‌شدهٔ پردازنده و حافظه استفاده کنید. برای افزودن ابزار، این دستور را یک بار در پوشهٔ پروژه اجرا کنید.",
                     )}
                   </p>
-                  <pre dir="ltr">
-                    claude mcp add --scope local --transport stdio relay-portal
-                    -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts
-                  </pre>
+                  <CodeBlock
+                    wrap
+                    language="bash"
+                    code={
+                      'claude mcp add --scope local --transport stdio relay-portal -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts'
+                    }
+                  />
                 </details>
-              </section>
+              </Card>
             )}
             {state.profiles
               .filter((p) => p.key !== "local-codex")
@@ -609,10 +660,7 @@ export function Settings({
                     tools,
                     vision,
                     model: fields.model ?? "",
-                    devices: String(fields.devices ?? "")
-                      .split(",")
-                      .map((d) => d.trim())
-                      .filter(Boolean),
+                    devices: new FormData(form).getAll("devices").map(String),
                   });
                   form.reset();
                   H("");
@@ -674,12 +722,15 @@ export function Settings({
                       name="oauthScope"
                       defaultValue={edit?.oauthScope}
                     />
-                    <Input
+                    <TagInput
                       name="devices"
-                      defaultValue={edit?.devices.join(",")}
-                      label={t(
-                        "Allowed aliases, comma separated",
-                        "نام روترها با ویرگول انگلیسی",
+                      defaultValue={edit?.devices}
+                      max={64}
+                      splitOnSpace={false}
+                      label={t("Allowed aliases", "نام روترهای مجاز")}
+                      hint={t(
+                        "Press Enter or comma after each router",
+                        "پس از هر نام، Enter یا ویرگول انگلیسی بزنید",
                       )}
                     />
                   </>
@@ -691,22 +742,16 @@ export function Settings({
                       label={t("Model ID", "شناسه مدل")}
                       isRequired
                     />
-                    <B
-                      type="button"
-                      variant="outline"
-                      onClick={() => T(!tools)}
-                      aria-pressed={tools}
-                    >
-                      {t("Tool support", "پشتیبانی ابزار")} {tools ? "✓" : "—"}
-                    </B>
-                    <B
-                      type="button"
-                      variant="outline"
-                      aria-pressed={vision}
-                      onClick={() => Y(!vision)}
-                    >
-                      {t("Vision", "تصویر")} {vision ? "✓" : "—"}
-                    </B>
+                    <Switch
+                      checked={tools}
+                      onChange={(e) => T(e.currentTarget.checked)}
+                      label={t("Tool support", "پشتیبانی ابزار")}
+                    />
+                    <Checkbox
+                      checked={vision}
+                      onChange={(e) => Y(e.currentTarget.checked)}
+                      label={t("Vision", "تصویر")}
+                    />
                   </>
                 )}
                 {adapter !== "mcp" && (

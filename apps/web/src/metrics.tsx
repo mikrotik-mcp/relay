@@ -224,7 +224,11 @@ function Segments({ parts }: { parts: [string, number][] }) {
   );
 }
 
-export function Chart({ reading: r }: { reading: Reading }) {
+export function Chart({
+  reading: r,
+}: {
+  reading: Reading & { source?: string };
+}) {
   const t = useLang(),
     still = useReducedMotion();
   const m = r.metric;
@@ -269,6 +273,11 @@ export function Chart({ reading: r }: { reading: Reading }) {
       data-tool={r.tool}
       data-ref={r.ref}
     >
+      {r.source && (
+        <div className="mention-reading">
+          <bdi>{r.source}</bdi> · <bdi>{r.device}</bdi>
+        </div>
+      )}
       <div className="metric-title">
         <Icon />
         <h3>{titles[m.kind]}</h3>
@@ -450,7 +459,11 @@ export function Chart({ reading: r }: { reading: Reading }) {
     </section>
   );
 }
-export function EvidenceCharts({ items }: { items: Reading[] }) {
+export function EvidenceCharts({
+  items,
+}: {
+  items: (Reading & { source?: string })[];
+}) {
   const data = items.filter((r) => r.metric);
   if (!data.length) return null;
   return (
