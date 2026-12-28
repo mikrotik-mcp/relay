@@ -107,6 +107,22 @@
 .evidence-charts .bars,.outputs .bars{height:130px}
 .evidence-charts .sample strong,.outputs .sample strong{font-size:17px}
 .evidence-charts .metric time{font-size:11px}
+.read-cpu,.router-name,.mode-status,.router-fields>div{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.read-cpu{flex-wrap:wrap;justify-content:space-around;row-gap:6px}
+.read-cpu:has(+.ram-body){border-block-end:1px solid var(--edge);margin-bottom:14px;padding-bottom:12px}
+.read-cpu .gauge{width:104px;margin:0}
+.read-cpu small{display:block;color:var(--sub);margin-block-end:5px}
+.router-name,.mode-status{font-size:20px;font-weight:550}
+.router-name svg{flex:none;color:var(--rx)}
+.mode-status:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--sub)}
+.mode-status[data-active=true]:before{background:var(--rx);box-shadow:0 0 0 4px var(--tint)}
+.router-fields{margin:0;font-size:13px}
+.router-fields>div{justify-content:space-between;padding:6px 0}
+.router-fields>div+div{border-block-start:1px solid var(--edge)}
+.router-fields dt{color:var(--sub)}
+.router-fields dd{margin:0;font-weight:550}
+.router-fields [data-state=allowed]{color:var(--rx)}
+.router-fields [data-state=BLOCKED]{color:light-dark(#a43c1d,#ffac87)}
 @container(max-width:980px){
  .main-panel{grid-column:span 12!important}
  .resource-panel,.vpn-panel,.ports,.routing{grid-column:span 6}

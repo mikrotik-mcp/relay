@@ -1,3 +1,4 @@
+import { reads } from "../../../packages/core/catalog";
 import { useEffect, useState } from "react";
 
 const defaults = {
@@ -15,6 +16,7 @@ const defaults = {
   spacing: "normal",
   reduce: false,
   blur: true,
+  hiddenCharts: [] as string[],
 };
 type Options = typeof defaults;
 export function usePreferences() {
@@ -24,7 +26,13 @@ export function usePreferences() {
       return Object.fromEntries(
         Object.entries(defaults).map(([k, v]) => [
           k,
-          typeof data[k] === typeof v ? data[k] : v,
+          k === "hiddenCharts"
+            ? reads.filter(
+                (tool) => Array.isArray(data[k]) && data[k].includes(tool),
+              )
+            : typeof data[k] === typeof v
+              ? data[k]
+              : v,
         ]),
       ) as Options;
     } catch {

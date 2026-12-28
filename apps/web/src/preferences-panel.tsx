@@ -1,5 +1,6 @@
 import { useRef, useLayoutEffect, useState, type ReactNode } from "react";
 import {
+  ChartColumn,
   AudioLines,
   CircleUserRound,
   Files,
@@ -18,6 +19,8 @@ import {
 import { useLang, type State } from "./ui";
 import type { Preferences } from "./preferences";
 import "../styles/preferences.css";
+import { reads } from "../../../packages/core/catalog";
+import { useReadTitles } from "./metrics";
 
 export function Option({
   title,
@@ -83,6 +86,40 @@ function Display({ prefs, tab }: { prefs: Preferences; tab: string }) {
       </Option>
     );
   }
+  const titles = useReadTitles();
+  if (tab === "visualizations")
+    return (
+      <Group title={t("MikroTik read tools", "ابزارهای خواندنی میکروتیک")}>
+        <p className="chart-hint">
+          {t(
+            "Show a chart or summary card in chat for each selected tool. This only changes the display in this browser. Results stay in run details.",
+            "برای هر ابزار روشن، نمودار یا کارت خلاصه در چت نمایش داده می‌شود. این تنظیم فقط روی نمایش در همین مرورگر اثر دارد. نتیجه‌ها در جزئیات اجرا باقی می‌مانند.",
+          )}
+        </p>
+        {reads.map((tool) => (
+          <label className="pref-row chart-option" key={tool}>
+            <span>
+              {titles[tool]}
+              <code dir="ltr">{tool}</code>
+            </span>
+            <button
+              type="button"
+              className="pref-switch"
+              role="switch"
+              aria-label={titles[tool] + " · " + tool}
+              aria-checked={!v.hiddenCharts.includes(tool)}
+              onClick={() =>
+                update({
+                  hiddenCharts: v.hiddenCharts.includes(tool)
+                    ? v.hiddenCharts.filter((id) => id !== tool)
+                    : [...v.hiddenCharts, tool],
+                })
+              }
+            />
+          </label>
+        ))}
+      </Group>
+    );
   function select(
     title: string,
     hint: string,
@@ -392,6 +429,13 @@ export function PreferencesPanel({
           "theme chat color bubble font language background spacing size زبان پوسته رنگ قلم اندازه متن حباب پس‌زمینه",
         ],
         [
+          "visualizations",
+          ChartColumn,
+          t("Chat visualizations", "نمودارهای چت"),
+          "charts mcp tools read mikrotik metrics نمایش ابزار میکروتیک نمودار " +
+            reads.join(" "),
+        ],
+        [
           "speech",
           AudioLines,
           t("Voice", "گفتار"),
@@ -538,9 +582,9 @@ export function PreferencesPanel({
       <div className="pref-scroll" ref={body}>
         <div className="pref-content">
           <h2>{active[2]}</h2>
-          {["general", "appearance", "keyboard"].includes(active[0]) && (
-            <Display prefs={preferences} tab={active[0]} />
-          )}
+          {["general", "appearance", "keyboard", "visualizations"].includes(
+            active[0],
+          ) && <Display prefs={preferences} tab={active[0]} />}
           {active[0] === "profile" && (
             <Group title={t("Account", "حساب کاربری")}>
               <Option title={t("Username", "نام کاربری")}>

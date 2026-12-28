@@ -10,8 +10,13 @@ import {
   MemoryStick,
   ShieldCheck,
   Activity,
+  Router,
+  Cpu,
 } from "lucide-react";
 import { useLang } from "./ui";
+import { CpuReading } from "./visuals";
+import { Elapsed } from "./elapsed";
+import { reads } from "../../../packages/core/catalog";
 import type { Metric, Reading } from "../../../packages/core/telemetry";
 
 const ease = [0.22, 0.84, 0.24, 1] as const;
@@ -224,65 +229,156 @@ function Segments({ parts }: { parts: [string, number][] }) {
   );
 }
 
+type ReadTool = (typeof reads)[number];
+
+export function useReadTitles() {
+  const t = useLang();
+  return {
+    get_system_resources: t("System resources", "منابع سیستم"),
+    get_system_identity: t("Router identity", "نام روتر"),
+    get_system_health: t("Sensors", "سنسورها"),
+    get_device_capabilities: t("Device capabilities", "قابلیت‌های دستگاه"),
+    list_interfaces: t("Interfaces", "رابط‌ها"),
+    monitor_interface_traffic: t("Interface traffic", "ترافیک رابط‌ها"),
+    get_interface_stats: t("Transferred bytes", "حجم انتقال تاکنون"),
+    list_routes: t("IPv4 routes", "مسیرهای IPv4"),
+    list_ipv6_routes: t("IPv6 routes", "مسیرهای IPv6"),
+    get_ppp_active: t("Active PPP", "نشست فعال PPP"),
+    get_ipsec_active_peers: t("Active IPsec", "اتصال فعال IPsec"),
+    list_dhcp_leases: t("DHCP leases", "اجاره‌های DHCP"),
+    list_wireguard_peers: "WireGuard",
+    config_check_drift: t("Configuration drift", "انحراف از تنظیمات مبنا"),
+    list_config_snapshots: t("Snapshots", "نسخه‌های تنظیمات"),
+    diff_config_snapshots: t("Snapshot changes", "تفاوت نسخه‌ها"),
+    safe_mode_status: t("Safe Mode", "حالت امن"),
+  } satisfies Record<ReadTool, string>;
+}
+
+function Summary({ reading: { tool, value } }: { reading: Reading }) {
+  const t = useLang();
+  if (tool === "get_system_identity")
+    return (
+      <strong className="router-name">
+        <Router />
+        <bdi>{value}</bdi>
+      </strong>
+    );
+  if (tool === "safe_mode_status") {
+    const active = /^Safe mode is ACTIVE\b/i.test(value);
+    const inactive =
+      /^(inactive\b|safe mode is NOT active\b|no active safe mode\b)/i.test(
+        value,
+      );
+    return (
+      <strong className="mode-status" data-active={active}>
+        {active
+          ? t("Active", "فعال")
+          : inactive
+            ? t("Inactive", "غیرفعال")
+            : t("Unknown", "نامشخص")}
+      </strong>
+    );
+  }
+  if (tool === "get_device_capabilities") {
+    const fields = [
+      ...value.matchAll(
+        /^[ \t]*(RouterOS|Board|RouterBOARD|Wireless|container|scheduler|fetch):[ \t]*(.+)$/gm,
+      ),
+    ];
+    if (fields.length)
+      return (
+        <dl className="router-fields">
+          {fields.map(([, label, detail], i) => (
+            <div key={i}>
+              <dt>{label}</dt>
+              <dd dir="auto" data-state={detail}>
+                {detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      );
+  }
+  return (
+    <p>
+      {t(
+        "No structured reading available. See run details.",
+        "داده‌ای برای نمودار موجود نیست. جزئیات اجرا را ببینید.",
+      )}
+    </p>
+  );
+}
+
 export function Chart({
   reading: r,
+  detail = false,
 }: {
   reading: Reading & { source?: string };
+  detail?: boolean;
 }) {
   const t = useLang(),
     still = useReducedMotion();
-  const m = r.metric;
+  const titles = useReadTitles();
+  const m = r.metric ?? (detail ? { kind: "summary" as const } : undefined);
   if (!m) return null;
-  const titles: Record<string, string> = {
-    memory: t("Memory", "حافظهٔ RAM"),
-    traffic: t("Interface traffic", "ترافیک رابط‌ها"),
-    counters: t("Transferred bytes", "حجم انتقال تاکنون"),
-    routes:
-      r.tool === "list_ipv6_routes"
-        ? t("IPv6 routes", "مسیرهای IPv6")
-        : t("IPv4 routes", "مسیرهای IPv4"),
-    interfaces: t("Interfaces", "رابط‌ها"),
-    leases: t("DHCP leases", "اجاره‌های DHCP"),
-    wireguard: "WireGuard",
-    sessions:
-      r.tool === "get_ppp_active"
-        ? t("Active PPP", "نشست فعال PPP")
-        : t("Active IPsec", "اتصال فعال IPsec"),
-    sensors: t("Sensors", "سنسورها"),
-    diff: t("Configuration delta", "تفاوت تنظیمات"),
-    snapshots: t("Snapshots", "نسخه‌های تنظیمات"),
-    missing: t("Unavailable", "داده موجود نیست"),
-  };
-  const Icon =
-    m.kind === "memory"
-      ? MemoryStick
-      : m.kind === "traffic" || m.kind === "counters"
-        ? Waves
-        : m.kind === "wireguard" || m.kind === "sessions"
-          ? ShieldCheck
-          : m.kind === "routes"
-            ? Network
-            : Activity;
+  const resources =
+    detail &&
+    r.tool === "get_system_resources" &&
+    r.value.match(/^CPU (\d{1,3}%) · uptime ([\w:.-]+)/);
+  const title =
+    !detail && m.kind === "memory"
+      ? t("Memory", "حافظهٔ RAM")
+      : (titles[r.tool as ReadTool] ?? r.tool);
+  const Icon = resources
+    ? Cpu
+    : r.tool === "safe_mode_status"
+      ? ShieldCheck
+      : m.kind === "memory"
+        ? MemoryStick
+        : m.kind === "traffic" || m.kind === "counters"
+          ? Waves
+          : m.kind === "wireguard" || m.kind === "sessions"
+            ? ShieldCheck
+            : m.kind === "routes"
+              ? Network
+              : Activity;
   const pct = m.kind === "memory" ? m.used / m.total : 0;
   const split =
     m.kind === "routes" || m.kind === "interfaces" || m.kind === "leases";
   return (
     <section
       className={"metric " + m.kind}
-      aria-label={titles[m.kind]}
+      aria-label={title}
       data-tool={r.tool}
       data-ref={r.ref}
     >
-      {r.source && (
+      {(r.source || detail) && (
         <div className="mention-reading">
-          <bdi>{r.source}</bdi> · <bdi>{r.device}</bdi>
+          {r.source && (
+            <>
+              <bdi>{r.source}</bdi> ·{" "}
+            </>
+          )}
+          <bdi>{r.device}</bdi>
         </div>
       )}
       <div className="metric-title">
         <Icon />
-        <h3>{titles[m.kind]}</h3>
+        <h3>{title}</h3>
         <Stamp at={r.at} />
       </div>
+      {resources && (
+        <div className="read-cpu">
+          <div role="img" aria-label={"CPU " + resources[1]}>
+            <CpuReading value={r.value} />
+          </div>
+          <div>
+            <small>{t("Uptime", "مدت روشن‌بودن")}</small>
+            <Elapsed raw={resources[2]} context />
+          </div>
+        </div>
+      )}
+      {m.kind === "summary" && !resources && <Summary reading={r} />}
       {m.kind === "memory" && (
         <div className="ram-body" dir="ltr">
           <svg
@@ -331,14 +427,19 @@ export function Chart({
               {(100 * pct).toFixed(1)}%
             </text>
           </svg>
-          <div>
-            <small>{t("Used", "مصرف شده")}</small>
-            <strong>{format(m.used, true)}</strong>
+          <div dir={t("ltr", "rtl")}>
             <small>
-              {t("Free", "آزاد")} · {format(m.total - m.used, true)}
+              {resources ? t("RAM used", "حافظهٔ مصرفی") : t("Used", "مصرف شده")}
+            </small>
+            <strong>
+              <bdi dir="ltr">{format(m.used, true)}</bdi>
+            </strong>
+            <small>
+              {t("Free", "آزاد")} ·{" "}
+              <bdi dir="ltr">{format(m.total - m.used, true)}</bdi>
             </small>
             <small>
-              {t("Total", "کل")} · {format(m.total, true)}
+              {t("Total", "کل")} · <bdi dir="ltr">{format(m.total, true)}</bdi>
             </small>
           </div>
         </div>
@@ -461,15 +562,20 @@ export function Chart({
 }
 export function EvidenceCharts({
   items,
+  hiddenTools = [],
 }: {
   items: (Reading & { source?: string })[];
+  hiddenTools?: string[];
 }) {
-  const data = items.filter((r) => r.metric);
+  const data = items.filter(
+    (r) =>
+      reads.some((tool) => tool === r.tool) && !hiddenTools.includes(r.tool),
+  );
   if (!data.length) return null;
   return (
     <div className="evidence-charts">
       {data.map((r) => (
-        <Chart key={r.ref} reading={r} />
+        <Chart key={r.ref} reading={r} detail />
       ))}
     </div>
   );

@@ -1839,7 +1839,10 @@ function App() {
                               progress={progress}
                               expanded={display.steps}
                             />
-                            <EvidenceCharts items={r.evidence} />
+                            <EvidenceCharts
+                              items={r.evidence}
+                              hiddenTools={display.hiddenCharts}
+                            />
                             <StreamingResponse
                               status={
                                 r.status === "running"
