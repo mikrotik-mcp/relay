@@ -1,6 +1,7 @@
 import { DropdownMenu } from "radix-ui";
 import {
   choices,
+  tuning,
   ids,
   preferred,
   visibleProviders,
@@ -210,6 +211,19 @@ function App() {
     [arch, A] = useState(false);
   const linked = !!(state?.subscription?.online && state.subscription.enabled);
   const plan = usePlan(linked);
+  useEffect(() => {
+    const models = plan.data?.models;
+    if (!linked || !models?.length) return;
+    S(
+      (current) =>
+        current && {
+          ...current,
+          profiles: current.profiles.map((p) =>
+            p.key === "local-codex" ? { ...p, models, model: models[0].id } : p,
+          ),
+        },
+    );
+  }, [plan.data, linked]);
   const [wide, setWide] = useState(innerWidth >= 1250);
   const [mobile, setMobile] = useState(innerWidth < 761);
   useEffect(() => {
@@ -634,6 +648,7 @@ function App() {
         input,
         provider,
         model: activeModel || undefined,
+        plan: tuning(selected, activeModel ?? "", prefs)?.options,
         ...(groups.length
           ? { mentions: groups }
           : { mcp, devices: device ? [device] : [] }),
@@ -898,9 +913,19 @@ function App() {
       </div>
     </div>
   );
+  function savePrefs(next: Selection) {
+    if (!state) return;
+    localStorage.setItem(
+      "relay:" + state.login + ":providers",
+      JSON.stringify(next),
+    );
+    setPrefs(next);
+  }
   const modelMenu = selected && (
     <Models
       providers={models}
+      prefs={prefs}
+      updatePrefs={savePrefs}
       manage={() => go("settings", "providers")}
       account={plan.data?.email.split("@")[0]}
       selected={selected}
@@ -2546,11 +2571,7 @@ function App() {
                         detail={branch}
                         prefs={prefs}
                         updatePrefs={(v) => {
-                          localStorage.setItem(
-                            "relay:" + state.login + ":providers",
-                            JSON.stringify(v),
-                          );
-                          setPrefs(v);
+                          savePrefs(v);
                           const all = visibleProviders(state, v);
                           if (
                             !recent.current ||

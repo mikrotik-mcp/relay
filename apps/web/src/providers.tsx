@@ -456,7 +456,9 @@ export function Providers({
           <div className="pref-row">
             <div>
               {t("Default for new chats", "پیش‌فرض چت‌های تازه")}
-              <p dir="auto">{p.model}</p>
+              <p dir="auto">
+                {current.key === p.key ? current.model : p.model}
+              </p>
             </div>
             <button
               disabled={disabled || hidden || current.key === p.key}
@@ -664,6 +666,8 @@ export function Providers({
                 {selected ? (
                   <Models
                     providers={all}
+                    prefs={prefs}
+                    updatePrefs={updatePrefs}
                     selected={selected}
                     model={current.model}
                     select={choose}

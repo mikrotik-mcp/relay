@@ -1,8 +1,15 @@
+import {
+  planCatalog,
+  resolvePlan,
+  type PlanModel,
+  type PlanOptions,
+} from "./plan-models";
 import { z } from "zod";
 import { read, profile } from "./contracts";
 
 export const planKey = "local-codex";
-const model = "ChatGPT · Codex";
+const fallback = "ChatGPT · Codex";
+let catalog: PlanModel[] = [];
 export const planUrl = "https://codex.invalid/v1";
 const windowLimit = z.object({
   usedPercent: z.number().min(0).max(100),
@@ -14,6 +21,7 @@ export const planAccount = z.object({
   email: z.string().trim().min(1).max(320),
   planType: z.string().max(64).nullish(),
   windows: z.array(windowLimit).max(2),
+  models: planCatalog.optional(),
 });
 export type PlanAccount = z.infer<typeof planAccount>;
 const accountReply = z.object({
@@ -78,9 +86,16 @@ export function attach(scope: string, client: Link) {
     accept(raw: string) {
       if (link !== client) return;
       const data = JSON.parse(raw);
+      if (data?.catalog) {
+        catalog = planCatalog.parse(data.catalog);
+        return;
+      }
       if (data?.request) {
         const r = accountReply.parse(data);
-        if (reading?.id === r.request) reading.finish(r.account);
+        if (reading?.id === r.request) {
+          if (r.account?.models) catalog = r.account.models;
+          reading.finish(r.account);
+        }
         return;
       }
       const r = result.parse(data);
@@ -90,6 +105,7 @@ export function attach(scope: string, client: Link) {
       if (link !== client) return;
       link = undefined;
       owner = "";
+      catalog = [];
       reading?.finish();
       for (const cancel of pending.values()) cancel();
     },
@@ -102,10 +118,11 @@ export function localProfile(scope: string) {
       name: "ChatGPT Plan",
       adapter: "openai",
       url: planUrl,
-      model,
+      model: catalog[0]?.id ?? fallback,
       tools: true,
       timeoutMs: 60000,
     }),
+    models: catalog,
     key: planKey,
     revision: "codex-local-1",
   };
@@ -113,88 +130,109 @@ export function localProfile(scope: string) {
 
 // This adapter only exchanges structured messages with the local CLI. It cannot
 // forward HTTP requests, files, shell commands or a portal bearer token.
-export const localRequest: typeof fetch = Object.assign(
-  async (input: RequestInfo | URL, init?: RequestInit) => {
-    const route = String(input);
-    if (
-      !link ||
-      route !== planUrl + "/chat/completions" ||
-      typeof init?.body !== "string" ||
-      init.body.length > 120000 ||
-      pending.size >= 3
-    )
-      throw Error("local provider unavailable");
-    const body = JSON.parse(init.body);
-    if (body.model !== model || !body.stream || !Array.isArray(body.messages))
-      throw Error("invalid local completion");
-    const inspect =
-      body.tools?.some(
-        (t: { function?: { name: string } }) => t.function?.name === "inspect",
-      ) === true;
-    const id = crypto.randomUUID();
-    const session = link,
-      signal = init.signal;
-    signal?.throwIfAborted();
-    const reply = await new Promise<Reply>((resolve, reject) => {
-      const stop = () => {
-        finish();
+export function planSettings(id: string, options?: PlanOptions) {
+  if (!catalog.length && id === fallback && !options) return undefined;
+  return resolvePlan(catalog, id, options);
+}
+export const planRequest = (options?: PlanOptions): typeof fetch =>
+  Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const route = String(input);
+      if (
+        !link ||
+        route !== planUrl + "/chat/completions" ||
+        typeof init?.body !== "string" ||
+        init.body.length > 120000 ||
+        pending.size >= 3
+      )
+        throw Error("local provider unavailable");
+      const body = JSON.parse(init.body);
+      const model = body.model;
+      const plan = planSettings(model, options);
+      if (!body.stream || !Array.isArray(body.messages))
+        throw Error("invalid local completion");
+      const inspect =
+        body.tools?.some(
+          (t: { function?: { name: string } }) =>
+            t.function?.name === "inspect",
+        ) === true;
+      const id = crypto.randomUUID();
+      const session = link,
+        signal = init.signal;
+      signal?.throwIfAborted();
+      const reply = await new Promise<Reply>((resolve, reject) => {
+        const stop = () => {
+          finish();
+          try {
+            session.send(JSON.stringify({ cancel: id }));
+          } catch {}
+        };
+        const timer = setTimeout(stop, 180000);
+        function finish(r?: Reply) {
+          clearTimeout(timer);
+          pending.delete(id);
+          signal?.removeEventListener("abort", stop);
+          if (!r || r.error) reject(Error("local generation unavailable"));
+          else resolve(r);
+        }
+        signal?.addEventListener("abort", stop, { once: true });
+        pending.set(id, finish);
         try {
-          session.send(JSON.stringify({ cancel: id }));
-        } catch {}
+          session.send(
+            JSON.stringify({
+              id,
+              inspect,
+              ...(plan && { model, plan }),
+              messages: body.messages,
+            }),
+          );
+        } catch {
+          finish();
+        }
+      });
+      if (reply.calls.length && !inspect) throw Error("no tools allowed");
+      const calls = reply.calls.map((args, index) => ({
+        index,
+        id: "call_" + crypto.randomUUID(),
+        type: "function",
+        function: { name: "inspect", arguments: JSON.stringify(args) },
+      }));
+      const delta = calls.length
+        ? { role: "assistant", tool_calls: calls }
+        : { role: "assistant", content: reply.answer };
+      const usage = reply.usage && {
+        prompt_tokens: reply.usage.input_tokens,
+        completion_tokens: reply.usage.output_tokens,
+        total_tokens: reply.usage.input_tokens + reply.usage.output_tokens,
       };
-      const timer = setTimeout(stop, 60000);
-      function finish(r?: Reply) {
-        clearTimeout(timer);
-        pending.delete(id);
-        signal?.removeEventListener("abort", stop);
-        if (!r || r.error) reject(Error("local generation unavailable"));
-        else resolve(r);
-      }
-      signal?.addEventListener("abort", stop, { once: true });
-      pending.set(id, finish);
-      try {
-        session.send(JSON.stringify({ id, inspect, messages: body.messages }));
-      } catch {
-        finish();
-      }
-    });
-    if (reply.calls.length && !inspect) throw Error("no tools allowed");
-    const calls = reply.calls.map((args, index) => ({
-      index,
-      id: "call_" + crypto.randomUUID(),
-      type: "function",
-      function: { name: "inspect", arguments: JSON.stringify(args) },
-    }));
-    const delta = calls.length
-      ? { role: "assistant", tool_calls: calls }
-      : { role: "assistant", content: reply.answer };
-    const usage = reply.usage && {
-      prompt_tokens: reply.usage.input_tokens,
-      completion_tokens: reply.usage.output_tokens,
-      total_tokens: reply.usage.input_tokens + reply.usage.output_tokens,
-    };
-    const frames = [delta, {}].map(
-      (d, i) =>
-        "data: " +
-        JSON.stringify({
-          id,
-          created: Math.floor(Date.now() / 1000),
-          model,
-          object: "chat.completion.chunk",
-          choices: [
-            {
-              index: 0,
-              delta: d,
-              finish_reason: i ? (calls.length ? "tool_calls" : "stop") : null,
-            },
-          ],
-          ...(i && usage ? { usage } : {}),
-        }) +
-        "\n\n",
-    );
-    return new Response(frames.join("") + "data: [DONE]\n\n", {
-      headers: { "content-type": "text/event-stream" },
-    });
-  },
-  { preconnect: fetch.preconnect },
-);
+      const frames = [delta, {}].map(
+        (d, i) =>
+          "data: " +
+          JSON.stringify({
+            id,
+            created: Math.floor(Date.now() / 1000),
+            model,
+            object: "chat.completion.chunk",
+            choices: [
+              {
+                index: 0,
+                delta: d,
+                finish_reason: i
+                  ? calls.length
+                    ? "tool_calls"
+                    : "stop"
+                  : null,
+              },
+            ],
+            ...(i && usage ? { usage } : {}),
+          }) +
+          "\n\n",
+      );
+      return new Response(frames.join("") + "data: [DONE]\n\n", {
+        headers: { "content-type": "text/event-stream" },
+      });
+    },
+    { preconnect: fetch.preconnect },
+  );
+
+export const localRequest = planRequest();

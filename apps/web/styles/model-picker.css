@@ -2,7 +2,7 @@
 .model-trigger svg {flex:none}
 .model-trigger svg:last-child {width:13px;transition:transform .18s ease}
 .model-trigger[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
-.model-picker,.picker-tip {
+.model-picker,.picker-tip,.picker-options {
   --menu-line:color-mix(in srgb,var(--ink) 11%,transparent);
   --item-hover:color-mix(in srgb,var(--ink) 8%,transparent);
   background:color-mix(in srgb,light-dark(#fff,#141414) 91%,transparent);
@@ -61,3 +61,17 @@
 }
 @keyframes picker-open {from{opacity:0;transform:scale(.97)}}
 @keyframes picker-mark {from{opacity:0;transform:scale(.6) rotate(-12deg)}}
+
+.picker-settings {border-top:1px solid var(--menu-line);padding:6px 6px 0 10px;margin-top:6px;display:grid;gap:4px;font-size:13px}
+.picker-settings>div,.model-picker .picker-settings button,.picker-option {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.model-picker .picker-settings button {width:128px;max-width:60%;padding:5px 10px;min-height:32px;background:var(--item-hover);color:var(--ink);font:inherit}
+.model-picker .picker-settings button:is(:hover,[data-state=open]) {background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.picker-settings svg,.picker-option svg {width:14px;height:14px;flex-shrink:0}
+.picker-options {z-index:220;min-width:var(--radix-select-trigger-width);max-width:calc(100vw - 24px);max-height:var(--radix-select-content-available-height);padding:5px;font-size:13px}
+.picker-options:has(small) {width:300px}
+.picker-option {min-height:30px;padding:6px 10px;border-radius:9px;cursor:pointer;outline:none}
+.picker-option[data-highlighted] {background:var(--item-hover)}
+.picker-option small {display:block;margin-top:2px;color:var(--sub);font-size:12px}
+.shell[data-section=chat] header .model-trigger[data-plan] {max-width:min(32vw,320px)}
+.model-trigger bdi {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-height:420px) {.picker-panel {overflow:auto}.model-picker [cmdk-root]{min-height:104px}}

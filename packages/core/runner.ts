@@ -1,6 +1,6 @@
 import { resolveSkill, type Skill } from "./skills";
 import { targetsFor } from "./mentions";
-import { planKey } from "./subscription";
+import { planKey, planSettings } from "./subscription";
 import { canResume, humanConfirmation, NotRun } from "./review";
 import { reserve, settle, estimate } from "./meter";
 import { blob } from "./files";
@@ -121,6 +121,10 @@ export async function start(
       (await active(scope)).role !== "admin")
   )
     throw Error("interactive text or reads only");
+  if (t.provider === planKey) {
+    const model = t.model ?? selectedProvider.model;
+    t = { ...t, model, plan: planSettings(model, t.plan) };
+  } else if (t.plan) throw Error("Invalid provider settings");
   if (selectedProvider.adapter === "mcp") throw Error("provider");
   if (
     t.mentions &&
@@ -553,12 +557,14 @@ async function generate(
               cap: policy?.cap ?? null,
               max: estimate(provider, provider.contextTokens, maxOutputTokens),
             });
-            return transport(provider)(input, {
+            return transport(provider, t.plan)(input, {
               ...init,
               signal: AbortSignal.any([
                 signal,
                 init?.signal ?? signal,
-                AbortSignal.timeout(provider.timeoutMs),
+                AbortSignal.timeout(
+                  t.provider === planKey ? 180000 : provider.timeoutMs,
+                ),
               ]),
             });
           },

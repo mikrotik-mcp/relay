@@ -1,3 +1,4 @@
+import type { PlanOptions } from "../../../packages/core/plan-models";
 import type { State } from "./ui";
 export type Provider = State["profiles"][number];
 export type Selection = {
@@ -5,6 +6,7 @@ export type Selection = {
   model: string;
   disabled: string[];
   hidden: string[];
+  tuning?: Record<string, PlanOptions>;
 };
 export function choices(login: string): Selection {
   const fallback = { key: "", model: "", disabled: [], hidden: [] };
@@ -60,4 +62,20 @@ export function preferred(all: Provider[], prefs: Selection) {
         ? prefs.model
         : (p?.model ?? ""),
   };
+}
+
+export function tuning(
+  p: Provider | undefined,
+  model: string,
+  prefs: Selection,
+) {
+  if (p?.key !== "local-codex") return;
+  const plan = p.models?.find((m) => m.id === model)?.plan;
+  if (!plan) return;
+  const saved = prefs.tuning?.[model];
+  const options: PlanOptions = {
+    effort: plan.efforts.find((v) => v === saved?.effort) ?? plan.defaultEffort,
+    speed: plan.speeds.find((v) => v === saved?.speed) ?? "standard",
+  };
+  return { plan, options };
 }

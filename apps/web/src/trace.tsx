@@ -99,7 +99,17 @@ export function Trace({
         {row.config.model && (
           <ChainOfThoughtStep
             icon={Cpu}
-            label={<bdi>{row.config.model}</bdi>}
+            label={
+              <bdi>
+                {[
+                  row.config.model,
+                  row.config.plan?.effort,
+                  row.config.plan?.speed,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </bdi>
+            }
           />
         )}
         {steps.map((event, i) => {

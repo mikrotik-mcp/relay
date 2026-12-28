@@ -173,3 +173,95 @@ test("ChatGPT Plan shows real window semantics and refreshes the rail and usage 
   await expect(page.locator(".plan-card progress")).toHaveCount(0);
   await expect(page.locator(".providers")).not.toContainText("codex.invalid");
 });
+
+test("ChatGPT Plan lists account models and remembers only supported settings per model", async ({
+  page,
+}) => {
+  const basic = {
+    id: "test-basic",
+    name: "Test Basic",
+    images: false,
+    plan: {
+      efforts: ["low", "medium"],
+      defaultEffort: "medium",
+      speeds: ["standard", "fast"],
+    },
+  };
+  const models = [
+    basic,
+    {
+      ...basic,
+      id: "test-plus",
+      name: "Test Plus",
+      plan: {
+        efforts: ["low", "high", "xhigh"],
+        defaultEffort: "low",
+        speeds: ["standard", "fast", "ultrafast"],
+      },
+    },
+  ];
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch(),
+      state = await response.json();
+    state.subscription = { online: true, enabled: true };
+    state.profiles = state.profiles.filter(
+      (p: { key: string }) => p.key !== "local-codex",
+    );
+    state.profiles.push({
+      ...state.profiles.find((p: { key: string }) => p.key === "demo"),
+      key: "local-codex",
+      name: "ChatGPT Plan",
+      model: basic.id,
+      models,
+      discovery: undefined,
+    });
+    await route.fulfill({ response, json: state });
+  });
+  await page.route("**/api/subscription/account", (route) =>
+    route.fulfill({ json: { email: "lab@example.org", windows: [], models } }),
+  );
+  await page.goto("/chat");
+  const trigger = page.getByRole("button", {
+      name: "Select model",
+      exact: true,
+    }),
+    picker = page.locator(".model-picker");
+  await trigger.click();
+  await picker.getByRole("button", { name: "ChatGPT", exact: true }).click();
+  await expect(picker.locator("[cmdk-item]")).toHaveCount(2);
+  await picker.getByText("Test Plus").click();
+  const effort = picker.getByLabel("Reasoning effort"),
+    speed = picker.getByLabel("Speed");
+  await effort.click();
+  await page.getByRole("option", { name: "Extra high" }).click();
+  await speed.click();
+  await page.locator(".picker-option").filter({ hasText: "Ultrafast" }).click();
+  await picker.getByText("Test Basic").click();
+  await expect(effort).toContainText("Medium");
+  await expect(speed).toContainText("Standard");
+  await speed.click();
+  await expect(page.locator(".picker-option")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await trigger.click();
+  await picker
+    .getByRole("combobox", { name: "Search models" })
+    .fill("test plus");
+  await picker.getByText("Test Plus").click();
+  await expect(effort).toContainText("Extra high");
+  await expect(speed).toContainText("Ultrafast");
+  await page.keyboard.press("Escape");
+  await page.route("**/api/chats/*/runs", (route) =>
+    route.fulfill({ status: 409 }),
+  );
+  const posted = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith("/runs"),
+  );
+  await page.locator(".draft-area textarea").fill("Test settings");
+  await page.locator(".draft-area textarea").press("Enter");
+  expect((await posted).postDataJSON()).toMatchObject({
+    provider: "local-codex",
+    model: "test-plus",
+    plan: { effort: "xhigh", speed: "ultrafast" },
+  });
+});

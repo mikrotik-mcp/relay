@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
-import { Popover, Tooltip } from "radix-ui";
+import { Popover, Tooltip, Select } from "radix-ui";
 import { Command } from "@/components/ai-elements/_ui/command";
 import {
   ModelSelectorInput,
@@ -10,12 +10,14 @@ import {
   ModelSelectorItem,
 } from "@/components/ai-elements/model-selector";
 import { brand, catalog } from "./provider-catalog";
-import { ids, type Provider } from "./provider-choice";
+import { ids, tuning, type Provider, type Selection } from "./provider-choice";
 import { Button as B, useLang } from "./ui";
 import "../styles/model-picker.css";
 
 type Props = {
   providers: Provider[];
+  prefs: Selection;
+  updatePrefs: (prefs: Selection) => void;
   selected: Provider;
   model: string;
   defaultPicker?: boolean;
@@ -41,6 +43,7 @@ export function Models(props: Props) {
     ? t("Default model", "مدل پیش‌فرض")
     : t("Select model", "انتخاب مدل");
   const spec = selected.models?.find((m) => m.id === model);
+  const settings = tuning(selected, model, props.prefs)?.options;
   const [kind, , Mark] = service(selected);
   return (
     <Popover.Root open={open && !disabled} onOpenChange={setOpen}>
@@ -48,6 +51,7 @@ export function Models(props: Props) {
         <B
           type="button"
           className="model-trigger"
+          data-plan={settings ? true : undefined}
           variant="ghost"
           disabled={disabled}
           aria-label={title}
@@ -59,6 +63,12 @@ export function Models(props: Props) {
             {spec?.name || model.split("/").at(-1) || selected.name}
           </bdi>
           {spec?.effort && <small> · {spec.effort}</small>}
+          {settings && (
+            <small>
+              {settings.effort && " · " + settings.effort}
+              {settings.speed !== "standard" && " · " + settings.speed}
+            </small>
+          )}
           <ChevronDown />
         </B>
       </Popover.Trigger>
@@ -81,6 +91,9 @@ export function Models(props: Props) {
 
 function PickerBody({
   providers,
+  prefs,
+  updatePrefs,
+  defaultPicker,
   selected,
   model,
   select,
@@ -107,6 +120,22 @@ function PickerBody({
   }, [tab, searching]);
   const services = new Map(providers.map((p) => [service(p)[0], service(p)]));
   const sources = providers.filter((p) => service(p)[0] === tab);
+  const owns = sources.includes(selected);
+  const target = owns ? selected : sources[0];
+  const targetModel = owns ? model : target?.model;
+  const settings = tuning(target, targetModel, prefs);
+  function configure(change: Partial<NonNullable<typeof settings>["options"]>) {
+    if (!settings) return;
+    if (!owns && !defaultPicker) select(target.key, targetModel);
+    updatePrefs({
+      ...prefs,
+      ...(defaultPicker ? { key: target.key, model: targetModel } : {}),
+      tuning: {
+        ...prefs.tuning,
+        [targetModel]: { ...settings.options, ...change },
+      },
+    });
+  }
   const custom = tab === "custom";
   const add = t("Add provider", "افزودن ارائه‌دهنده");
   const description = custom
@@ -241,7 +270,10 @@ function PickerBody({
                         ]}
                         onSelect={() => {
                           select(p.key, id);
-                          close();
+                          if (spec?.plan && !current) {
+                            setTab(service(p)[0]);
+                            search("");
+                          } else close();
                         }}
                       >
                         <i aria-hidden="true">{current && <Check />}</i>
@@ -255,7 +287,112 @@ function PickerBody({
             })}
           </ModelSelectorList>
         </Command>
+        {settings && !searching && (
+          <div className="picker-settings">
+            {settings.options.effort && (
+              <Setting
+                label={t("Reasoning effort", "سطح استدلال")}
+                items={settings.plan.efforts}
+                value={settings.options.effort}
+                change={(effort) => configure({ effort })}
+              />
+            )}
+            {owns && settings.plan.speeds.length > 1 && (
+              <Setting
+                label={t("Speed", "سرعت")}
+                items={settings.plan.speeds}
+                value={settings.options.speed}
+                change={(speed) => configure({ speed })}
+              />
+            )}
+          </div>
+        )}
       </div>
     </>
+  );
+}
+
+function Setting<T extends string>({
+  label,
+  items,
+  value,
+  change,
+}: {
+  label: string;
+  items: T[];
+  value: T;
+  change: (item: T) => void;
+}) {
+  const t = useLang();
+  const names: Record<string, string> = {
+    none: t("None", "بدون استدلال"),
+    minimal: t("Minimal", "حداقل"),
+    low: t("Low", "کم"),
+    medium: t("Medium", "متوسط"),
+    high: t("High", "زیاد"),
+    xhigh: t("Extra high", "خیلی زیاد"),
+    max: t("Max", "حداکثر"),
+    ultra: t("Ultra", "فوق‌العاده"),
+    persistent: t("Persistent", "پیوسته"),
+    standard: t("Standard", "استاندارد"),
+    fast: t("Fast", "سریع"),
+    ultrafast: t("Ultrafast", "فوق‌سریع"),
+  };
+  const hints: Record<string, string> = {
+    standard: t("Default speed", "سرعت پیش‌فرض"),
+    fast: t(
+      "Faster replies with higher usage",
+      "پاسخ سریع‌تر با مصرف بیشتر از سهمیه",
+    ),
+    ultrafast: t(
+      "Fastest replies with much higher usage",
+      "بالاترین سرعت با مصرف بسیار بیشتر از سهمیه",
+    ),
+  };
+  return (
+    <div>
+      <span>{label}</span>
+      <Select.Root
+        dir={t("en", "fa") === "fa" ? "rtl" : "ltr"}
+        value={value}
+        onValueChange={(v) => {
+          const item = items.find((id) => id === v);
+          if (item) change(item);
+        }}
+      >
+        <Select.Trigger aria-label={label}>
+          <Select.Value />
+          <ChevronDown />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Content
+            className="picker-options"
+            position="popper"
+            sideOffset={4}
+            align="end"
+            collisionPadding={10}
+          >
+            <Select.Viewport>
+              {items.map((id) => (
+                <Select.Item
+                  key={id}
+                  value={id}
+                  textValue={names[id]}
+                  className="picker-option"
+                >
+                  <span>
+                    <Select.ItemText>{names[id]}</Select.ItemText>
+                    {hints[id] && <small>{hints[id]}</small>}
+                  </span>
+                  <Select.ItemIndicator>
+                    <Check />
+                  </Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Portal>
+      </Select.Root>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { localProfile, planKey, localRequest } from "./subscription";
+import { localProfile, planKey, planRequest } from "./subscription";
 import { z } from "zod";
 import { lookup } from "node:dns/promises";
 import { EncryptJWT, jwtDecrypt } from "jose";
@@ -67,8 +67,11 @@ export function endpoint(raw: string, kind: string) {
     throw Error("endpoint");
   return url;
 }
-export function transport(p: Profile) {
-  if (p.key === planKey) return localRequest;
+export function transport(
+  p: Profile,
+  plan?: import("./plan-models").PlanOptions,
+) {
+  if (p.key === planKey) return planRequest(plan);
   if (p.key !== "demo" && p.key !== "lab") endpoint(p.url, p.adapter);
   return pinned(p.url, p.adapter === "mcp", p.headers);
 }

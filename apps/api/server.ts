@@ -625,7 +625,12 @@ app.post("/api/profiles/:id/test", async (c) => {
       ms: Date.now() - at,
     });
   }
-  const models = p.key === planKey ? [p.model] : await discover(p);
+  const models =
+    p.key === planKey
+      ? p.models?.length
+        ? p.models.map((m) => m.id)
+        : [p.model]
+      : await discover(p);
   const result = {
     models,
     ms: Date.now() - at,

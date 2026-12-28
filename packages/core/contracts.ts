@@ -1,3 +1,4 @@
+import { planOptions, type PlanModel } from "./plan-models";
 import { reads } from "./catalog";
 export { reads, policy } from "./catalog";
 import { z } from "zod";
@@ -60,7 +61,8 @@ export const profile = z.strictObject({
   inputPrice: z.number().int().min(0).max(100000000).nullable().default(null),
   outputPrice: z.number().int().min(0).max(100000000).nullable().default(null),
 });
-export type Profile = z.infer<typeof profile> & {
+export type Profile = Omit<z.infer<typeof profile>, "models"> & {
+  models?: (ModelSpec & { plan?: PlanModel["plan"] })[];
   key: string;
   revision: string;
 };
@@ -77,6 +79,7 @@ export const turn = z.strictObject({
   parent: id.or(z.literal("")).default(""),
   provider: id,
   model: label.optional(),
+  plan: planOptions.optional(),
   mcp: id.or(z.literal("")).default(""),
   devices: z.array(alias).max(8).default([]),
   skill: id.optional(),

@@ -67,7 +67,9 @@ codex login
 bun run subscription
 ```
 
-Leave the process running. In **Settings → Providers → ChatGPT** check the connection, enable **ChatGPT Plan**, then choose **ChatGPT · Codex** in the composer. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+Leave the process running. In **Settings → Providers → ChatGPT** check the connection, enable **ChatGPT Plan**, then choose a model under **ChatGPT** in the model picker. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+
+Relay reads the signed-in account’s visible models and supported reasoning levels and speeds from Codex. The picker saves these choices per model in this browser. Standard speed is the default. Fast and Ultrafast can consume more of your plan. Run details show the model, reasoning level and speed used for each message. On macOS, the connector prefers the CLI bundled with ChatGPT, then falls back to the CLI on PATH. Set `RELAY_CODEX_BIN` to an executable path to choose a specific installation.
 
 Hover or tap the ChatGPT ring in the sidebar for the account name, remaining limits and reset countdowns. The eye shows the full email and plan. Refresh reads the current limits. The chart opens **Usage**. While the app is visible it checks every five minutes. The host uses [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Only the local owner can request these details while the plan is enabled. Account details stay out of chat messages and are not saved to the database. Restart the host connector after updating Relay.
 

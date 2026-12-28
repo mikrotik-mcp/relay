@@ -207,6 +207,7 @@ export type Row = {
   timeline: RunEvent[];
   config: {
     model?: string;
+    plan?: import("../../../packages/core/plan-models").PlanOptions;
     provider: string;
     devices: string[];
     skill?: Skill;
