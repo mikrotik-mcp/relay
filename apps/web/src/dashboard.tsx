@@ -1,3 +1,4 @@
+import { Elapsed } from "./elapsed";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -231,7 +232,10 @@ export function Dashboard({
                 <CpuReading value={resources.value} />
                 <div>
                   <small>{t("Uptime", "زمان کارکرد")}</small>
-                  <bdi>{resources.value.match(/uptime ([\w:.-]+)/)?.[1]}</bdi>
+                  <Elapsed
+                    context
+                    raw={resources.value.match(/uptime ([\w:.-]+)/)?.[1] ?? "—"}
+                  />
                 </div>
               </div>
             )}

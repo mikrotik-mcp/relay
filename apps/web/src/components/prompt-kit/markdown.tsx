@@ -11,6 +11,7 @@ export type MarkdownProps = {
   id?: string
   className?: string
   components?: Partial<Components>
+  renderBlock?: (text:string)=>React.ReactNode
 }
 
 function parseMarkdownIntoBlocks(markdown: string): string[] {
@@ -86,15 +87,16 @@ function MarkdownComponent({
   id,
   className,
   components = INITIAL_COMPONENTS,
+  renderBlock,
 }: MarkdownProps) {
   const generatedId = useId()
   const blockId = id ?? generatedId
-  const blocks = useMemo(() => parseMarkdownIntoBlocks(children), [children])
+  const blocks = useMemo(() => children.includes("$$")?[children]:parseMarkdownIntoBlocks(children), [children])
 
   return (
     <div className={className}>
       {blocks.map((block, index) => (
-        <MemoizedMarkdownBlock
+        renderBlock ? <div key={index}>{renderBlock(block)}</div> : <MemoizedMarkdownBlock
           key={`${blockId}-block-${index}`}
           content={block}
           components={components}

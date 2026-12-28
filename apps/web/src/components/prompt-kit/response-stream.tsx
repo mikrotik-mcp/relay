@@ -277,6 +277,7 @@ function useTextStream({
 }
 
 export type ResponseStreamProps = {
+  renderText?: (text:string)=>React.ReactNode
   textStream: string | AsyncIterable<string>
   mode?: Mode
   speed?: number // 1-100, where 1 is slowest and 100 is fastest
@@ -289,6 +290,7 @@ export type ResponseStreamProps = {
 }
 
 function ResponseStream({
+  renderText,
   textStream,
   mode = "typewriter",
   speed = 20,
@@ -348,7 +350,7 @@ function ResponseStream({
   const renderContent = () => {
     switch (mode) {
       case "typewriter":
-        return <>{displayedText}</>
+        return renderText?renderText(displayedText):<>{displayedText}</>
 
       case "fade":
         return (
@@ -382,7 +384,7 @@ function ResponseStream({
         )
 
       default:
-        return <>{displayedText}</>
+        return renderText?renderText(displayedText):<>{displayedText}</>
     }
   }
 

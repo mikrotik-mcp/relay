@@ -60,8 +60,8 @@ import {
   Download,
   CornerDownLeft,
 } from "lucide-react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { Answer } from "./answer";
+import { Reading } from "./elapsed";
 import { PromptComposer } from "@/components/cult/prompt-composer";
 import { PromptLibrary } from "@/components/cult/prompt-library";
 import {
@@ -840,7 +840,9 @@ function App() {
             </small>
             <CpuReading value={latest.value} />
             <ScrollArea className="snapshot-area">
-              <pre>{latest.value}</pre>
+              <pre>
+                <Reading text={latest.value} />
+              </pre>
             </ScrollArea>
             <small>
               <bdi>{latest.tool}</bdi>
@@ -973,7 +975,7 @@ function App() {
       />
       {a.observation && (
         <p>
-          {date(a.observation.at)} · {a.observation.value}
+          {date(a.observation.at)} · <Reading text={a.observation.value} />
         </p>
       )}
       {a.request && (
@@ -1481,37 +1483,7 @@ function App() {
                               showActions={false}
                             >
                               <div className="answer" dir="auto">
-                                <Markdown
-                                  remarkPlugins={[remarkGfm]}
-                                  skipHtml
-                                  components={{
-                                    p: ({ children }) => (
-                                      <p dir="auto">{children}</p>
-                                    ),
-                                    li: ({ children }) => (
-                                      <li dir="auto">{children}</li>
-                                    ),
-                                    td: ({ children }) => (
-                                      <td dir="auto">{children}</td>
-                                    ),
-                                    pre: ({ children }) => (
-                                      <ScrollArea axis="horizontal" dir="ltr">
-                                        <pre>{children}</pre>
-                                      </ScrollArea>
-                                    ),
-                                    table: ({ children }) => (
-                                      <ScrollArea axis="horizontal">
-                                        <table>{children}</table>
-                                      </ScrollArea>
-                                    ),
-                                    img: () => null,
-                                    a: ({ children }) => (
-                                      <span>{children}</span>
-                                    ),
-                                  }}
-                                >
-                                  {r.output}
-                                </Markdown>
+                                <Answer>{r.output}</Answer>
                               </div>
                             </StreamingResponse>
                             {r.status !== "running" && (

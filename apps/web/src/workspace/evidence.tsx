@@ -1,3 +1,4 @@
+import { readableDurations } from "../duration";
 import { useState } from "react";
 import { useLang } from "../ui";
 import { callsFor, localTime, type Run } from "./index";
@@ -36,6 +37,8 @@ export default function Evidence({ row, chat }: Run) {
   const t = useLang(),
     [q, search] = useState(""),
     [index, show] = useState("0");
+  const humanize = (text: string) =>
+    readableDurations(text, t("en", "fa") === "fa");
   const calls = callsFor(row),
     href = location.origin + "/chat/" + chat + "#" + row.key;
   const [expanded, toggle] = useState("");
@@ -76,7 +79,7 @@ export default function Evidence({ row, chat }: Run) {
                 id: i.id,
                 title: i.label,
                 source: i.description,
-                content: row.evidence[+i.id].value,
+                content: humanize(row.evidence[+i.id].value),
               }))}
             />
             <div className="kit-panel" key={active.id}>
@@ -88,7 +91,10 @@ export default function Evidence({ row, chat }: Run) {
                     label={Number(active.id) + 1}
                     showFavicon={false}
                   />
-                  <SourceContent title={e.tool} description={e.value} />
+                  <SourceContent
+                    title={e.tool}
+                    description={humanize(e.value)}
+                  />
                 </Source>
               </div>
               <EvidenceCharts items={[e]} />
@@ -100,7 +106,10 @@ export default function Evidence({ row, chat }: Run) {
                 />
                 <ToolContent>
                   <ToolInput input={{ device: e.device }} />
-                  <ToolOutput errorText={undefined} output={e.value} />
+                  <ToolOutput
+                    errorText={undefined}
+                    output={humanize(e.value)}
+                  />
                 </ToolContent>
               </Tool>
               <InlineCitation>
@@ -110,7 +119,9 @@ export default function Evidence({ row, chat }: Run) {
                 <InlineCitationCard>
                   <InlineCitationCardTrigger sources={[href]} />
                   <InlineCitationCardBody>
-                    <InlineCitationQuote>{e.value}</InlineCitationQuote>
+                    <InlineCitationQuote>
+                      {humanize(e.value)}
+                    </InlineCitationQuote>
                   </InlineCitationCardBody>
                 </InlineCitationCard>
               </InlineCitation>
@@ -142,7 +153,7 @@ export default function Evidence({ row, chat }: Run) {
                 : c.status === "running"
                   ? "running"
                   : "error",
-              detail: c.result?.value ?? c.statusLabel,
+              detail: c.result ? humanize(c.result.value) : c.statusLabel,
             }))}
           />
         ) : (

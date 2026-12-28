@@ -1,3 +1,5 @@
+import { Answer } from "../answer";
+import { readableDurations } from "../duration";
 import { useState } from "react";
 import { useReducedMotion } from "motion/react";
 import {
@@ -98,17 +100,13 @@ export default function Overview({ row, state, visit, draft }: Run) {
             {replay && !reduced ? (
               <ResponseStream
                 textStream={row.output}
+                renderText={(text) => <Answer breaks>{text}</Answer>}
                 speed={95}
                 characterChunkSize={6}
                 onComplete={() => setReplay(false)}
               />
             ) : (
-              <Markdown
-                components={{
-                  img: () => null,
-                  a: ({ children }) => <span>{children}</span>,
-                }}
-              >
+              <Markdown renderBlock={(text) => <Answer breaks>{text}</Answer>}>
                 {row.output}
               </Markdown>
             )}
@@ -157,7 +155,10 @@ export default function Overview({ row, state, visit, draft }: Run) {
               id: String(i),
               title: e.device,
               label: e.source ?? "MCP",
-              description: e.value.slice(0, 160),
+              description: readableDurations(
+                e.value,
+                t("en", "fa") === "fa",
+              ).slice(0, 160),
               kind: "allocation",
               series:
                 e.metric?.kind === "memory"

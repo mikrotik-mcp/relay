@@ -1,3 +1,4 @@
+import { Answer } from "../answer";
 import { useState } from "react";
 import { useLang, Button as B, Pick } from "../ui";
 import { localTime, type Run } from "./index";
@@ -228,7 +229,7 @@ export default function History({
                   </Message>
                   <Message from="assistant">
                     <MessageContent>
-                      <bdi>{r.output}</bdi>
+                      <Answer>{r.output}</Answer>
                     </MessageContent>
                   </Message>
                 </div>

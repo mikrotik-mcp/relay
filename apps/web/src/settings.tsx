@@ -1,3 +1,4 @@
+import { Reading } from "./elapsed";
 import { SpeechSettings } from "./speech";
 import { DatePicker } from "@/components/affect/date-picker";
 import { Card } from "@/components/affect/card";
@@ -273,8 +274,11 @@ export function Settings({
                   <p>{o.tool}</p>
                   <Chart reading={o} />
                   <pre>
-                    {o.value ??
-                      t("Unavailable or denied", "در دسترس نیست یا مجاز نیست")}
+                    {o.value ? (
+                      <Reading text={o.value} />
+                    ) : (
+                      t("Unavailable or denied", "در دسترس نیست یا مجاز نیست")
+                    )}
                   </pre>
                   <small>
                     {o.at &&

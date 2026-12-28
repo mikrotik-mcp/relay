@@ -1,3 +1,4 @@
+import { Answer } from "../answer";
 import { useState, useRef } from "react";
 import { Dialog } from "radix-ui";
 import { useReducedMotion } from "motion/react";
@@ -90,7 +91,11 @@ export default function Compose(p: Props) {
   ];
   const messages = p.rows.flatMap((r) => [
     { id: r.key + "-u", role: "user" as const, content: r.input },
-    { id: r.key, role: "assistant" as const, content: r.output },
+    {
+      id: r.key,
+      role: "assistant" as const,
+      content: <Answer>{r.output}</Answer>,
+    },
   ]);
   const models = p.models.flatMap((s) =>
     [...new Set([s.model, ...(s.discovery?.models ?? [])])].map((m) => ({
@@ -354,7 +359,11 @@ export default function Compose(p: Props) {
                         ? messages.map((m) => (
                             <Message from={m.role} key={m.id}>
                               <MessageContent>
-                                <bdi>{m.content}</bdi>
+                                {m.role === "user" ? (
+                                  <bdi>{m.content}</bdi>
+                                ) : (
+                                  m.content
+                                )}
                               </MessageContent>
                             </Message>
                           ))

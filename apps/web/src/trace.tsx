@@ -1,3 +1,4 @@
+import { Reading } from "./elapsed";
 import { ToolCallCard } from "@/components/affect/tool-call-card";
 import { ThinkingLoader } from "@/components/affect/thinking-loader";
 import { NumberTicker } from "@/components/affect/number-ticker";
@@ -391,7 +392,7 @@ function Observation({ entry }: { entry: Row["evidence"][number] }) {
       <pre dir="ltr">
         {entry.tool} · {entry.device}
         {"\n"}
-        {entry.value}
+        <Reading text={entry.value} />
       </pre>
       <small>
         {new Date(entry.at).toLocaleString(document.documentElement.lang)} ·{" "}

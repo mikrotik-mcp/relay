@@ -7,7 +7,7 @@ import { Send } from "lucide-react"
 export interface ChatMessage {
   id: string
   role: "user" | "assistant"
-  content: string
+  content: React.ReactNode
   label?: string
   meta?: string
 }

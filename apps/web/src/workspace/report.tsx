@@ -1,3 +1,5 @@
+import { Answer } from "../answer";
+import { readableDurations } from "../duration";
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import {
@@ -35,7 +37,7 @@ import { Button as B, useLang, download } from "../ui";
 import { localTime, type Run } from "./index";
 
 // The canvas is generated from recorded values. Model text never becomes executable markup.
-function summary(title: string, row: Run["row"]) {
+function summary(title: string, row: Run["row"], fa: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = 1000;
   canvas.height = 550;
@@ -60,7 +62,7 @@ function summary(title: string, row: Run["row"]) {
     c.fillStyle = "#8ce5ce";
     c.fillText(name, 48, y, 222);
     c.fillStyle = "white";
-    c.fillText(v, name ? 291 : 48, y, name ? 660 : 900);
+    c.fillText(readableDurations(v, fa), name ? 291 : 48, y, name ? 660 : 900);
   });
   return canvas.toDataURL();
 }
@@ -77,7 +79,11 @@ export default function Report({ row, state, visit, draft }: Run) {
   const [file, open] = useState("report.md"),
     [selection, select] = useState(""),
     [confirm, ask] = useState(false);
-  const image = useMemo(() => summary(style.title, row), [style.title, row]);
+  const fa = t("en", "fa") === "fa";
+  const image = useMemo(
+    () => summary(style.title, row, fa),
+    [style.title, row, fa],
+  );
   const md = [
     "# " + style.title,
     localTime(row.created),
@@ -103,7 +109,7 @@ export default function Report({ row, state, visit, draft }: Run) {
   );
   const files = ["report.md", "observations.json", "summary.png", "print.html"];
   const plain = document.createElement("div");
-  plain.textContent = md;
+  plain.textContent = readableDurations(md, fa);
   const html =
     '<!doctype html><meta charset="utf-8"><style>body{font:' +
     style.size +
@@ -179,9 +185,12 @@ export default function Report({ row, state, visit, draft }: Run) {
                       title: style.title,
                       date: localTime(row.created),
                       question: row.input,
-                      answer: row.output,
+                      answer: <Answer>{row.output}</Answer>,
                       observations: row.evidence
-                        .map((e) => e.device + " · " + e.value)
+                        .map(
+                          (e) =>
+                            e.device + " · " + readableDurations(e.value, fa),
+                        )
                         .join("\n"),
                     }}
                   >
@@ -230,7 +239,8 @@ export default function Report({ row, state, visit, draft }: Run) {
           content={{
             type: "source-brief",
             title: style.title,
-            summary: row.output.slice(0, 190) || row.input,
+            summary:
+              readableDurations(row.output.slice(0, 190), fa) || row.input,
             sources: row.evidence.map((e, i) => ({
               id: String(i),
               title: e.device,

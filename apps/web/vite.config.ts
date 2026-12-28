@@ -3,6 +3,12 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
+  // Fonts must be loaded from our origin under the portal CSP.
+  build: {
+    assetsInlineLimit(file) {
+      if (/\.(woff2?|ttf)$/i.test(file)) return false;
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
