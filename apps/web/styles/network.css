@@ -182,3 +182,35 @@
  .desk .desk-actions button{padding:9px 10px}
  .desk .desk-actions{gap:6px}
 }
+
+/* Evidence cards keep a count and text legend alongside the visual. */
+.distribution[data-radial=true]{display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;gap:8px 14px;font-variant-numeric:tabular-nums}
+.distribution .read-ring{height:auto;aspect-ratio:1;width:clamp(92px,40%,130px);flex:none;fill:none;stroke-width:11}
+.read-ring text{text-anchor:middle;fill:var(--ink);font:630 26px var(--font-inter)}
+.read-ring text:last-child{font-size:14px;fill:var(--sub)}
+.read-ring+.keyline{display:grid;min-width:min(100%,108px);gap:7px;flex:1}
+.read-ring+.keyline span{gap:7px;line-height:1.55}
+.read-ring+.keyline b{margin-inline-start:auto}
+.read-count,.sensor-list>div,.evidence-charts .read-missing,.diff-count{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.read-count,.sensor-list>div,.metric p.read-missing{border-radius:12px;padding:14px;background:var(--paper);font-size:13px;color:var(--sub)}
+.read-count svg,.sensor-list svg,.metric p.read-missing svg{width:32px;height:32px;flex:none;color:var(--rx)}
+.read-count[data-empty=true] svg,.metric p.read-missing svg{color:var(--quiet)}
+.read-count .headline-num,.sensor-list strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.sensor-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.sensor-list svg{color:var(--tx)}
+.sensor-list small{display:block;text-transform:uppercase;letter-spacing:.06em;overflow-wrap:anywhere;font-size:11px}
+.sensor-list strong{font-size:28px;line-height:1.25}
+.sensor-list span{font-size:17px}
+.evidence-charts .diff{--rx:light-dark(#087b59,#72dbac);--tx:light-dark(#bd3748,#ff9199)}
+.diff-count{font:620 23px var(--font-inter);color:var(--rx)}
+.diff-count b+b{color:var(--tx)}
+.diff-count span{color:var(--sub);font-size:12px;font-weight:450}
+.evidence-charts .missing,.evidence-charts .sensors{display:flex;flex-direction:column}
+.evidence-charts .metric p.read-missing,.evidence-charts .metric .sensor-list{margin:auto 0;flex:1}
+.evidence-charts .metric p.read-missing{border:1px dashed var(--track);align-content:center}
+.evidence-charts{grid-auto-flow:row dense}
+.evidence-charts .read-count,.evidence-charts .sensor-list>div,.evidence-charts .metric p.read-missing{justify-content:center;text-align:center}
+.shell .evidence-charts[data-paired-health=true]{grid-template-columns:repeat(auto-fit,minmax(min(100%,264px),1fr))}
+.health-pair{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;gap:9px}
+.health-pair .ram-body{gap:8px}
+.health-pair .ram-body strong{font-size:19px}

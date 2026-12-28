@@ -83,6 +83,17 @@ test("chat read cards follow per-tool settings without repeating a run", async (
   await page.reload();
   const cards = page.locator(".evidence-charts .metric");
   await expect(cards).toHaveCount(reads.length);
+  await expect(cards.locator(".read-ring")).toHaveCount(5);
+  expect(
+    await cards
+      .locator(".read-ring")
+      .evaluateAll((rings) => rings.every((r) => r.clientHeight >= 90)),
+  ).toBe(true);
+  await expect(cards.locator(".sensor-list")).toContainText("37 °C");
+  await expect(cards.locator(".read-count[data-empty=true]")).toContainText(
+    "No active sessions",
+  );
+  await expect(cards.locator(".diff-count")).toContainText("+1−2");
   expect(
     await cards.evaluateAll((els) =>
       els.map((el) => el.getAttribute("data-tool")),

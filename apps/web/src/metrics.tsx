@@ -5,6 +5,13 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronDown,
+  Thermometer,
+  Fan,
+  Zap,
+  History,
+  RadioTower,
+  Radio,
+  CircleDashed,
   Waves,
   Network,
   MemoryStick,
@@ -201,23 +208,73 @@ function FlowPlot({ m }: { m: Extract<Metric, { rows: unknown }> }) {
   );
 }
 
-function Segments({ parts }: { parts: [string, number][] }) {
+function Segments({
+  parts,
+  radial = false,
+}: {
+  parts: [string, number][];
+  radial?: boolean;
+}) {
   const total = parts.reduce((sum, [, n]) => sum + n, 0);
   const still = useReducedMotion();
   return (
-    <div className="distribution">
-      <div className="segments" aria-hidden="true" dir="ltr">
-        {parts.map(([k, n], i) => (
-          <motion.i
-            key={k}
-            data-value={n}
-            style={{ width: (total ? (100 * n) / total : 0) + "%" }}
-            initial={still ? false : { scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.48, delay: i * 0.08, ease }}
-          />
-        ))}
-      </div>
+    <div className="distribution" data-radial={radial}>
+      {radial ? (
+        <svg
+          className="read-ring"
+          viewBox="0 0 120 120"
+          aria-hidden="true"
+          direction="ltr"
+        >
+          <circle cx="60" cy="60" r="48" stroke="var(--track)" />
+          {total > 0 &&
+            parts.map(([key, n], i) => {
+              const start = parts
+                .slice(0, i)
+                .reduce((sum, [, count]) => sum + count, 0);
+              const length = (96 * Math.PI * n) / total;
+              return (
+                n > 0 && (
+                  <motion.circle
+                    key={key}
+                    cx="60"
+                    cy="60"
+                    r="48"
+                    stroke={
+                      ["var(--rx)", "var(--tx)", "var(--quiet)", "var(--ink)"][
+                        i
+                      ]
+                    }
+                    transform="rotate(-90 60 60)"
+                    strokeDashoffset={(-96 * Math.PI * start) / total}
+                    initial={still ? false : { strokeDasharray: "0 302" }}
+                    animate={{ strokeDasharray: length + " 302" }}
+                    transition={{ duration: 0.48, delay: i * 0.06, ease }}
+                  />
+                )
+              );
+            })}
+          <text x="60" y="58">
+            {parts[0][1]}
+          </text>
+          <text x="60" y="78">
+            / {total}
+          </text>
+        </svg>
+      ) : (
+        <div className="segments" aria-hidden="true" dir="ltr">
+          {parts.map(([k, n], i) => (
+            <motion.i
+              key={k}
+              data-value={n}
+              style={{ width: (total ? (100 * n) / total : 0) + "%" }}
+              initial={still ? false : { scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.48, delay: i * 0.08, ease }}
+            />
+          ))}
+        </div>
+      )}
       <div className="keyline">
         {parts.map(([k, n]) => (
           <span key={k}>
@@ -280,6 +337,16 @@ function Summary({ reading: { tool, value } }: { reading: Reading }) {
     );
   }
   if (tool === "get_device_capabilities") {
+    if (/probe returned nothing usable/i.test(value))
+      return (
+        <p className="read-missing">
+          <CircleDashed aria-hidden="true" />
+          {t(
+            "Capabilities unknown. The probe returned no usable data.",
+            "قابلیت‌ها نامشخص است. بررسی دستگاه دادهٔ قابل استفاده‌ای برنگرداند.",
+          )}
+        </p>
+      );
     const fields = [
       ...value.matchAll(
         /^[ \t]*(RouterOS|Board|RouterBOARD|Wireless|container|scheduler|fetch):[ \t]*(.+)$/gm,
@@ -447,10 +514,13 @@ export function Chart({
       {(m.kind === "traffic" || m.kind === "counters") && <FlowPlot m={m} />}
       {split && (
         <>
-          <strong className="headline-num" dir="ltr">
-            {m.active} <small>/ {m.total}</small>
-          </strong>
+          {!detail && (
+            <strong className="headline-num" dir="ltr">
+              {m.active} <small>/ {m.total}</small>
+            </strong>
+          )}
           <Segments
+            radial={detail}
             parts={[
               [
                 m.kind === "leases"
@@ -508,13 +578,16 @@ export function Chart({
       )}
       {m.kind === "wireguard" && (
         <>
-          <strong className="headline-num" dir="ltr">
-            {m.recent} <small>/ {m.total}</small>
-          </strong>
+          {!detail && (
+            <strong className="headline-num" dir="ltr">
+              {m.recent} <small>/ {m.total}</small>
+            </strong>
+          )}
           <p>
             {t("Handshake within 180 seconds", "دست‌دهی در ۱۸۰ ثانیهٔ اخیر")}
           </p>
           <Segments
+            radial={detail}
             parts={[
               [t("Recent", "اخیر"), m.recent],
               [
@@ -527,29 +600,68 @@ export function Chart({
           />
         </>
       )}
-      {(m.kind === "sessions" || m.kind === "snapshots") && (
-        <strong className="headline-num">{m.count}</strong>
-      )}
-      {m.kind === "sensors" &&
-        m.readings.map((s, i) => (
-          <p key={i} dir="ltr">
-            {s.name}{" "}
-            <strong>
-              {s.value} {s.unit}
-            </strong>
-          </p>
+      {(m.kind === "sessions" || m.kind === "snapshots") &&
+        (detail ? (
+          <div className="read-count" data-empty={!m.count}>
+            {m.kind === "snapshots" ? (
+              <History />
+            ) : m.count ? (
+              <RadioTower />
+            ) : (
+              <Radio />
+            )}
+            <strong className="headline-num">{m.count}</strong>
+            <span>
+              {m.kind === "snapshots"
+                ? t("Stored snapshots", "نسخهٔ ذخیره‌شده")
+                : m.count
+                  ? t("Active sessions", "نشست فعال")
+                  : t("No active sessions", "نشست فعالی وجود ندارد")}
+            </span>
+          </div>
+        ) : (
+          <strong className="headline-num">{m.count}</strong>
         ))}
+      {m.kind === "sensors" && (
+        <div className="sensor-list">
+          {m.readings.map((s, i) => {
+            const unit = s.unit.toLowerCase(),
+              Sensor = unit === "c" ? Thermometer : unit === "rpm" ? Fan : Zap;
+            return (
+              <div key={i} dir="ltr">
+                <Sensor aria-hidden="true" />
+                <div>
+                  <small>{s.name.replaceAll("-", " ")}</small>
+                  <strong>
+                    {s.value} <span>{unit === "c" ? "°C" : s.unit}</span>
+                  </strong>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {m.kind === "diff" && (
-        <Segments
-          parts={[
-            [t("Added", "افزوده"), m.added],
-            [t("Removed", "حذف شده"), m.removed],
-            [t("Unchanged", "بدون تغییر"), m.unchanged],
-          ]}
-        />
+        <>
+          {detail && (
+            <div className="diff-count" dir="ltr">
+              <b>+{m.added}</b>
+              <b>−{m.removed}</b>
+              <span>{t("changes", "تغییر")}</span>
+            </div>
+          )}
+          <Segments
+            parts={[
+              [t("Added", "افزوده"), m.added],
+              [t("Removed", "حذف شده"), m.removed],
+              [t("Unchanged", "بدون تغییر"), m.unchanged],
+            ]}
+          />
+        </>
       )}
       {m.kind === "missing" && (
-        <p>
+        <p className="read-missing">
+          <CircleDashed aria-hidden="true" />
           {m.reason === "baseline"
             ? t("No golden baseline", "مبنای مقایسه ثبت نشده")
             : m.reason === "sensors"
@@ -572,11 +684,30 @@ export function EvidenceCharts({
       reads.some((tool) => tool === r.tool) && !hiddenTools.includes(r.tool),
   );
   if (!data.length) return null;
+  const pairedHealth =
+    data.length >= 4 &&
+    data.length % 2 === 0 &&
+    data.every((r, i) =>
+      i % 2 === 0
+        ? r.tool === "get_system_resources"
+        : r.tool === "get_system_health" &&
+          r.device === data[i - 1].device &&
+          r.source === data[i - 1].source,
+    );
+  const cards = data.map((r) => <Chart key={r.ref} reading={r} detail />);
   return (
-    <div className="evidence-charts">
-      {data.map((r) => (
-        <Chart key={r.ref} reading={r} detail />
-      ))}
+    <div className="evidence-charts" data-paired-health={pairedHealth}>
+      {pairedHealth
+        ? data.map(
+            (r, i) =>
+              i % 2 === 0 && (
+                <div key={r.ref} className="health-pair">
+                  {cards[i]}
+                  {cards[i + 1]}
+                </div>
+              ),
+          )
+        : cards}
     </div>
   );
 }
