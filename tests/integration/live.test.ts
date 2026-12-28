@@ -20,10 +20,13 @@ test("Live returns only scoped MikroTik function results, once per call, before 
     model = "",
     tool = "",
     sample = 0;
+  let denial = 0;
   const provider = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch(req, s) {
+      if (denial)
+        return new Response("private gateway error", { status: denial });
       if (!s.upgrade(req)) return new Response(null, { status: 400 });
     },
     websocket: {
@@ -109,27 +112,42 @@ test("Live returns only scoped MikroTik function results, once per call, before 
       revision: "rev1",
       secret: await encrypt("test-key", scope + "direct"),
     });
+    const config = JSON.stringify({
+      provider: "direct",
+      revision: "rev1",
+      lang: "fa",
+      change: false,
+      groups: [
+        {
+          mcp: "lab",
+          revision: "demo1",
+          devices: ["lab-edge"],
+          tools: ["get_system_resources"],
+        },
+      ],
+    });
+    for (const [status, error] of [
+      [401, "unauthorized"],
+      [403, "forbidden"],
+      [502, "provider"],
+    ] as const) {
+      denial = status;
+      const reply = await new Promise((resolve, reject) => {
+        const ws = new WebSocket("ws://127.0.0.1:" + server.port);
+        ws.onopen = () => ws.send(config);
+        ws.onmessage = (e) => resolve(JSON.parse(String(e.data)));
+        ws.onclose = () => reject(Error("Missing gateway error"));
+      });
+      expect(reply).toEqual({ error });
+    }
+    expect(await entries.countDocuments({ scope, kind: "usage" })).toBe(0);
+    expect(commands).toHaveLength(0);
+    denial = 0;
     const received: string[] = [];
     const pcm = await new Promise<number[]>((resolve, reject) => {
       const ws = new WebSocket("ws://127.0.0.1:" + server.port);
       ws.binaryType = "arraybuffer";
-      ws.onopen = () =>
-        ws.send(
-          JSON.stringify({
-            provider: "direct",
-            revision: "rev1",
-            lang: "fa",
-            change: false,
-            groups: [
-              {
-                mcp: "lab",
-                revision: "demo1",
-                devices: ["lab-edge"],
-                tools: ["get_system_resources"],
-              },
-            ],
-          }),
-        );
+      ws.onopen = () => ws.send(config);
       ws.onmessage = (e) => {
         if (typeof e.data !== "string") {
           resolve(Array.from(new Uint8Array(e.data)));

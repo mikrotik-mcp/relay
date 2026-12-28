@@ -204,23 +204,41 @@ export default function Live({
             warn(t("Tool request interrupted.", "درخواست ابزار متوقف شد."));
             return;
           }
-          fail(
-            msg.error === "denied"
-              ? t(
-                  "The provider denied GPT Live access. Use an OpenAI API connection with Live enabled.",
-                  "سرویس اجازهٔ اتصال به GPT Live نداد. از اتصال OpenAI با دسترسی Live استفاده کنید.",
-                )
-              : msg.error === "scope"
+          if (msg.error === "unauthorized")
+            return fail(
+              t(
+                "GPT Live authentication failed (HTTP 401). Check the API key for " +
+                  provider.name +
+                  ".",
+                "احراز هویت GPT Live ناموفق بود (HTTP 401). کلید API اتصال «" +
+                  provider.name +
+                  "» را بررسی کنید.",
+              ),
+            );
+          if (msg.error === "forbidden")
+            return fail(
+              "url" in provider && livePrefix(provider) === "openai/"
                 ? t(
-                    "Check the selected devices and connection.",
-                    "انتخاب دستگاه‌ها و اتصال را بررسی کنید.",
+                    "Sotoon rejected WebSocket /v1/live/sessions (HTTP 403). Ask Sotoon about GPT Live access or use a direct OpenAI connection.",
+                    "ستون اتصال WebSocket به ‎/v1/live/sessions‎ را رد کرد (HTTP 403). دسترسی GPT Live را از پشتیبانی ستون بپرسید یا از اتصال مستقیم OpenAI استفاده کنید.",
                   )
-                : msg.error === "budget"
-                  ? t(
-                      "Check workspace request and spending limits.",
-                      "سقف درخواست و هزینهٔ فضای کاری را بررسی کنید.",
-                    )
-                  : disconnected,
+                : t(
+                    "OpenAI rejected GPT Live (HTTP 403). Check Live access for this API project.",
+                    "OpenAI اتصال GPT Live را رد کرد (HTTP 403). دسترسی Live پروژهٔ API را بررسی کنید.",
+                  ),
+            );
+          fail(
+            msg.error === "scope"
+              ? t(
+                  "Check the selected devices and connection.",
+                  "انتخاب دستگاه‌ها و اتصال را بررسی کنید.",
+                )
+              : msg.error === "budget"
+                ? t(
+                    "Check workspace request and spending limits.",
+                    "سقف درخواست و هزینهٔ فضای کاری را بررسی کنید.",
+                  )
+                : disconnected,
           );
           return;
         }
@@ -475,7 +493,10 @@ export default function Live({
                       <select
                         aria-label={t("Voice provider", "سرویس تماس")}
                         value={provider.key}
-                        onChange={(e) => selectProvider(e.target.value)}
+                        onChange={(e) => {
+                          selectProvider(e.target.value);
+                          warn("");
+                        }}
                       >
                         {providers.map((p) => (
                           <option key={p.key} value={p.key}>

@@ -352,3 +352,54 @@ test("Auto-detect uses downloaded models only and keeps the draft intact on sile
   await expect(page.locator(".voice-expand")).toHaveCount(0);
   expect(downloads).toEqual([]);
 });
+
+test("Sotoon Live reports a rejected upgrade before microphone access and never switches providers", async ({
+  page,
+}) => {
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const state = await response.json();
+    state.directLive = true;
+    state.profiles.push({
+      key: "gateway",
+      name: "Workspace",
+      revision: "v1",
+      adapter: "openai",
+      url: "https://api.intelligence.sotoon.ir/v1",
+      tools: true,
+      model: "google/gemini-4-neon",
+      discovery: { models: ["openai/gpt-live-1.2", "openai/gpt-6-luna"] },
+    });
+    await route.fulfill({ response, json: state });
+  });
+  const calls: string[] = [];
+  await page.routeWebSocket("**/api/live", (socket) =>
+    socket.onMessage((data) => {
+      calls.push(JSON.parse(String(data)).provider);
+      socket.send(JSON.stringify({ error: "forbidden" }));
+    }),
+  );
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      document.body.dataset.mic = "requested";
+      throw Error("Unexpected microphone request");
+    };
+  });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.getByRole("button", { name: "Voice Agent", exact: true }).click();
+  const room = page.locator(".live-room"),
+    provider = room.getByLabel("Voice provider");
+  await provider.selectOption("gateway");
+  await room.getByText("Start call").click();
+  await expect(room.getByRole("alert")).toContainText(
+    "Sotoon rejected WebSocket /v1/live/sessions (HTTP 403)",
+  );
+  await expect(provider).toHaveValue("gateway");
+  await provider.selectOption("owner-live");
+  await expect(room.getByRole("alert")).toHaveCount(0);
+  expect(calls).toEqual(["gateway"]);
+  expect(await page.locator("body").getAttribute("data-mic")).toBeNull();
+});

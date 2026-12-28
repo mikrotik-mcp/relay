@@ -381,10 +381,19 @@ export const live = (dial = openLive) =>
               fail("budget");
             }
           };
-          socket.onerror = (e) =>
+          socket.onerror = (e) => {
+            // Bun embeds the HTTP upgrade status in ErrorEvent. Never relay raw URLs or headers.
+            const status = (e as ErrorEvent).message?.match(
+              /\b(401|403)\b/,
+            )?.[1];
             fail(
-              /403|401/.test((e as ErrorEvent).message) ? "denied" : "provider",
+              status === "401"
+                ? "unauthorized"
+                : status === "403"
+                  ? "forbidden"
+                  : "provider",
             );
+          };
           socket.onclose = () => {
             if (closed) finish();
             else fail("provider");
