@@ -1,7 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import {
+  MessageSquare,
+  Wrench,
+  Cpu,
+  GitFork,
+  ScanSearch,
+  Trash2,
+} from "lucide-react";
+import { readableDurations } from "../duration";
 import {
   addEdge,
-  useNodesState,
+  applyNodeChanges,
   useEdgesState,
   type NodeProps,
 } from "@xyflow/react";
@@ -22,20 +31,30 @@ import {
   Steps,
   StepsTrigger,
   StepsContent,
-  StepsItem,
 } from "@/components/prompt-kit/steps";
 import { useLang, Button as B } from "../ui";
 import { callsFor, type Run } from "./index";
 function Stage({ data }: NodeProps) {
   const t = useLang();
+  const Icon =
+    data.side === "start" ? MessageSquare : data.side === "call" ? Wrench : Cpu;
   return (
     <Node
+      data-side={String(data.side)}
+      data-active={data.active ? "true" : undefined}
       className="kit-node"
-      handles={{ target: data.side !== "start", source: data.side !== "end" }}
+      handles={{
+        vertical: !!data.vertical,
+        target: data.side !== "start",
+        source: data.side !== "end",
+      }}
     >
       <NodeHeader>
-        <NodeTitle>{String(data.title)}</NodeTitle>
-        <NodeDescription>{String(data.detail)}</NodeDescription>
+        <span className="rw-node-icon">
+          <Icon size={17} />
+        </span>
+        <NodeTitle dir="auto">{String(data.title)}</NodeTitle>
+        <NodeDescription dir="auto">{String(data.detail)}</NodeDescription>
       </NodeHeader>
       <Toolbar>
         <B
@@ -53,13 +72,25 @@ function Stage({ data }: NodeProps) {
 }
 const nodeTypes = { stage: Stage },
   edgeTypes = { run: Edge.Animated, note: Edge.Temporary };
-export default function MapView({ row }: Run) {
+export default function MapView({ row, visit }: Run) {
   const t = useLang();
   const calls = callsFor(row);
+  const [narrow, setNarrow] = useState(
+    () => matchMedia("(max-width: 700px)").matches,
+  );
+  const [all, showAll] = useState(false);
+  const [branch, setBranch] = useState("1");
+  const vertical = narrow && !all;
+  useEffect(() => {
+    const mq = matchMedia("(max-width: 700px)");
+    const change = () => setNarrow(mq.matches);
+    mq.addEventListener("change", change);
+    return () => mq.removeEventListener("change", change);
+  }, []);
   const stages = [
     {
       title: t("Request", "درخواست"),
-      detail: row.input.slice(0, 65),
+      detail: row.input,
       side: "start",
     },
     ...calls.map((c) => ({
@@ -71,8 +102,9 @@ export default function MapView({ row }: Run) {
   ];
   const mid = Math.max(0, calls.length - 1) * 77;
   const initial = stages.map((data, i) => ({
-    id: String(i),
+    id: data.side === "end" ? "end" : String(i),
     type: "stage",
+    deletable: false,
     data,
     position: {
       x:
@@ -86,75 +118,173 @@ export default function MapView({ row }: Run) {
       y: data.side === "call" ? (i - 1) * 154 : mid,
     },
   }));
-  const end = String(stages.length - 1);
+  const end = "end";
   const links = calls.length
     ? calls.flatMap((_, i) => [
         ["0", String(i + 1)],
         [String(i + 1), end],
       ])
     : [["0", end]];
-  const [nodes, , onNodesChange] =
-    useNodesState<import("@xyflow/react").Node>(initial);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<
-    import("@xyflow/react").Edge
-  >(
-    links.map(([source, target]) => ({
-      id: source + "-" + target,
-      type: "run",
-      source,
-      target,
-      deletable: false,
-    })),
+  const [highlight, setHighlight] = useState("0");
+  const [layout, arrange] = useState<import("@xyflow/react").Node[]>([]);
+  const choose = (id: string) => {
+    setHighlight(id);
+    if (id !== "0" && id !== "end") setBranch(id);
+  };
+  const path = initial.filter(
+    (n) => !vertical || n.data.side !== "call" || n.id === branch,
   );
-  const [highlight, setHighlight] = useState(0);
+  const nodes = path.map((n, i) => ({
+    ...n,
+    ...(vertical
+      ? { position: { x: 0, y: i * 127 } }
+      : layout.find((x) => x.id === n.id)),
+    data: { ...n.data, vertical, active: n.id === highlight },
+  }));
+  const [notes, setNotes, onEdgesChange] = useEdgesState<
+    import("@xyflow/react").Edge
+  >([]);
+  const edges = links.map(([source, target]) => ({
+    id: source + "-" + target,
+    type: "run",
+    source,
+    target,
+    deletable: false,
+    selectable: false,
+    style: {
+      stroke:
+        source === highlight || target === highlight
+          ? "var(--rw-blue)"
+          : "var(--rw-rule)",
+      strokeWidth: 1.6,
+    },
+  }));
+  const current = initial.find((n) => n.id === highlight) ?? initial[0];
+  const call = calls[Number(current.id) - 1];
+  const result = call?.result;
+  const detail = result
+    ? readableDurations(result.value, t("en", "fa") === "fa")
+    : current.data.detail;
   return (
     <div className="kit-stack">
-      <div className="kit-line">
+      <div className="kit-line rw-section">
+        <GitFork />
         <h2>{t("Request flow", "جریان درخواست")}</h2>
         <small>
-          {t(
-            "Drag nodes to rearrange. Dotted links are private notes for this view.",
-            "گره‌ها را جابه‌جا کنید. پیوندهای نقطه‌چین فقط در همین نما هستند.",
-          )}
+          {vertical
+            ? t(
+                "Select a step to inspect its result.",
+                "برای دیدن نتیجه، مرحله را انتخاب کنید.",
+              )
+            : t(
+                "Drag nodes to rearrange. Dotted links are private notes for this view.",
+                "گره‌ها را جابه‌جا کنید. پیوندهای نقطه‌چین فقط در همین نما هستند.",
+              )}
         </small>
       </div>
+      {narrow && calls.length > 1 && (
+        <div className="kit-line">
+          <small>
+            {vertical
+              ? t("Tool path", "مسیر ابزار") +
+                " " +
+                branch +
+                " / " +
+                calls.length
+              : t("All paths", "همهٔ مسیرها")}
+          </small>
+          <B variant="outline" onClick={() => showAll(!all)}>
+            {all
+              ? t("Focus path", "تمرکز روی مسیر")
+              : t("Show all paths", "نمایش همهٔ مسیرها")}
+          </B>
+        </div>
+      )}
       <div className="kit-canvas" dir="ltr">
         <Canvas
+          key={vertical ? "column" : "graph"}
           nodes={nodes}
-          edges={edges}
+          nodesDraggable={!vertical}
+          edges={[...edges, ...notes].filter(
+            (e) =>
+              !vertical ||
+              ((e.source === "0" || e.source === branch) &&
+                (e.target === "end" || e.target === branch)),
+          )}
+          fitViewOptions={{ padding: vertical ? 0.21 : 0.1 }}
           minZoom={0.18}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           connectionLineComponent={Connection}
           onConnect={(c) =>
-            setEdges((prev) => addEdge({ ...c, type: "note" }, prev))
+            setNotes((prev) => addEdge({ ...c, type: "note" }, prev))
           }
-          onNodesChange={onNodesChange}
+          onNodesChange={
+            vertical
+              ? undefined
+              : (changes) => arrange(applyNodeChanges(changes, nodes))
+          }
           onEdgesChange={onEdgesChange}
           panOnDrag
           selectionOnDrag={false}
-          onNodeClick={(_, n) => setHighlight(+n.id)}
+          onNodeClick={(_, n) => choose(n.id)}
         >
           <Controls showInteractive={false} />
-          <Panel position="top-right">
-            <B
-              disabled={edges.length === links.length}
-              variant="ghost"
-              onClick={() =>
-                setEdges((es) => es.filter((e) => e.type === "run"))
-              }
-            >
-              {t("Clear notes", "پاک کردن پیوندها")}
-            </B>
-          </Panel>
+          {!!notes.length && (
+            <Panel position="top-right">
+              <B variant="ghost" onClick={() => setNotes([])}>
+                <Trash2 />
+                {t("Clear notes", "پاک کردن پیوندها")}
+              </B>
+            </Panel>
+          )}
         </Canvas>
       </div>
-      <Steps>
-        <StepsTrigger>{stages[highlight].title}</StepsTrigger>
+      <div className="rw-route" aria-label={t("Flow steps", "مراحل جریان")}>
+        {initial.map((n) => (
+          <button
+            key={n.id}
+            aria-pressed={n.id === highlight}
+            onClick={() => choose(n.id)}
+          >
+            {n.data.side === "call" ? (
+              <Wrench />
+            ) : n.data.side === "start" ? (
+              <MessageSquare />
+            ) : (
+              <Cpu />
+            )}
+            <bdi>{n.data.title}</bdi>
+          </button>
+        ))}
+      </div>
+      <section className="rw-panel rw-stage">
+        <div className="kit-line">
+          <h2>
+            <bdi>{current.data.title}</bdi>
+          </h2>
+          {result && (
+            <B
+              variant="outline"
+              onClick={() => visit("evidence", row.evidence.indexOf(result))}
+            >
+              <ScanSearch />
+              {t("View evidence", "مشاهدهٔ شواهد")}
+            </B>
+          )}
+        </div>
+        {call && (
+          <small>
+            <bdi>
+              {call.device} · {call.statusLabel}
+            </bdi>
+          </small>
+        )}
+        <p dir="auto">{detail}</p>
+      </section>
+      <Steps defaultOpen={false}>
+        <StepsTrigger>{t("Compact map", "نقشهٔ فشرده")}</StepsTrigger>
         <StepsContent>
-          <StepsItem>
-            {highlight === 0 ? row.input : stages[highlight].detail}
-          </StepsItem>
           <Flowchart
             nodes={initial.map((n) => ({
               id: n.id,
@@ -169,7 +299,7 @@ export default function MapView({ row }: Run) {
               y: n.position.y,
             }))}
             edges={links.map(([from, to]) => ({ from, to }))}
-            onSelect={(id) => setHighlight(+id)}
+            onSelect={choose}
           />
         </StepsContent>
       </Steps>

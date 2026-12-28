@@ -1,3 +1,12 @@
+import {
+  FileDown,
+  RotateCcw,
+  Waypoints,
+  ScanSearch,
+  ChevronRight,
+  Coins,
+  Router,
+} from "lucide-react";
 import { Answer } from "../answer";
 import { readableDurations } from "../duration";
 import { useState } from "react";
@@ -44,7 +53,18 @@ export default function Overview({ row, state, visit, draft }: Run) {
   };
   const calls = callsFor(row),
     model = state.profiles.find((p) => p.key === row.config.provider);
-  const usage = row.timeline.filter((e) => e.type === "usage").at(-1);
+  const samples = row.timeline.filter((e) => e.type === "usage");
+  const usage = samples.at(-1);
+  const total = (key: "input" | "output") =>
+    samples.length && samples.every((u) => u[key] != null)
+      ? samples.reduce((n, u) => n + (u[key] ?? 0), 0)
+      : null;
+  const input = total("input"),
+    output = total("output");
+  const locale = document.documentElement.lang;
+  const devices = [
+    ...new Set([...row.config.devices, ...row.evidence.map((e) => e.device)]),
+  ];
   const limit =
     model && model.model === row.config.model ? model.contextTokens : null;
   const live = row.status === "running",
@@ -59,9 +79,9 @@ export default function Overview({ row, state, visit, draft }: Run) {
         "چه اطلاعاتی برای دقیق‌تر شدن این پاسخ لازم است؟",
       );
   return (
-    <div className="kit-split">
+    <div className="kit-split rw-overview">
       <div className="kit-stack">
-        <div className="kit-line">
+        <div className="kit-line rw-response-title">
           <ThinkingOrb
             state={live ? "working" : "breathing"}
             size={32}
@@ -119,11 +139,13 @@ export default function Overview({ row, state, visit, draft }: Run) {
         {row.output && !live && (
           <>
             <div className="kit-line">
-              <B onClick={() => visit("report")}>
+              <B className="rw-primary" onClick={() => visit("report")}>
+                <FileDown />
                 {t("Create report", "ساخت گزارش")}
               </B>
               {!reduced && (
                 <B variant="outline" onClick={() => setReplay(!replay)}>
+                  <RotateCcw />
                   {replay
                     ? t("Show all", "نمایش کامل")
                     : t("Replay text", "بازپخش متن")}
@@ -151,6 +173,7 @@ export default function Overview({ row, state, visit, draft }: Run) {
         )}
         {row.evidence.length > 0 && (
           <InsightCards
+            className="rw-insights"
             insights={row.evidence.slice(0, 4).map((e, i) => ({
               id: String(i),
               title: e.device,
@@ -159,7 +182,7 @@ export default function Overview({ row, state, visit, draft }: Run) {
                 e.value,
                 t("en", "fa") === "fa",
               ).slice(0, 160),
-              kind: "allocation",
+              kind: e.metric?.kind === "memory" ? "allocation" : "compare",
               series:
                 e.metric?.kind === "memory"
                   ? [e.metric.used, e.metric.total - e.metric.used]
@@ -170,44 +193,85 @@ export default function Overview({ row, state, visit, draft }: Run) {
                     "% RAM"
                   : e.tool,
             }))}
-            onSelect={() => visit("evidence")}
+            onSelect={(id) => visit("evidence", Number(id))}
           />
         )}
       </div>
       <div className="kit-stack">
-        <Agent>
-          <AgentHeader
-            name={skill ? t(skill.name, skill.fa) : (model?.name ?? "Relay")}
-            model={row.config.model}
-          />
-          <AgentContent>
-            <div className="kit-line">
-              <b>{t("Tool calls", "فراخوانی ابزار")}</b>
-              <span>{calls.length}</span>
-            </div>
-            <small>
-              {row.config.devices.join(" · ") ||
-                t("No router selected", "بدون روتر")}
-            </small>
-            {skill && <p>{t(skill.instruction, skill.descriptionFa)}</p>}
-            {usage && (
-              <div className="kit-line">
-                <span>{t("Tokens in / out", "توکن ورودی و خروجی")}</span>
+        <div className="rw-jumps">
+          <button onClick={() => visit("evidence")}>
+            <ScanSearch />
+            <strong>{row.evidence.length}</strong>
+            <span>{t("Observations", "مشاهدات")}</span>
+            <ChevronRight />
+          </button>
+          <button onClick={() => visit("map")}>
+            <Waypoints />
+            <strong>{calls.length}</strong>
+            <span>{t("Tool calls", "فراخوانی ابزار")}</span>
+            <ChevronRight />
+          </button>
+        </div>
+        <div className="rw-panel rw-engine">
+          <Agent>
+            <AgentHeader
+              name={skill ? t(skill.name, skill.fa) : (model?.name ?? "Relay")}
+              model={row.config.model}
+            />
+            <AgentContent>
+              <div className="rw-line">
+                <Router />
                 <bdi>
-                  {usage.input ?? "—"} / {usage.output ?? "—"}
+                  {devices.join(" · ") || t("No router selected", "بدون روتر")}
                 </bdi>
-                {limit && usage.input != null && (
-                  <Context usedTokens={usage.input} maxTokens={limit}>
-                    <ContextTrigger />
-                    <ContextContent>
-                      <ContextContentHeader />
-                    </ContextContent>
-                  </Context>
-                )}
               </div>
-            )}
-          </AgentContent>
-        </Agent>
+              {skill && <p>{t(skill.instruction, skill.descriptionFa)}</p>}
+              {usage &&
+                (input != null ||
+                  output != null ||
+                  (limit && usage.input != null)) && (
+                  <div className="rw-usage">
+                    <div className="rw-line">
+                      <Coins />
+                      {t("Token usage", "مصرف توکن")}
+                      <strong>
+                        {input != null && output != null
+                          ? (input + output).toLocaleString(locale)
+                          : "—"}
+                      </strong>
+                      {limit && usage.input != null && (
+                        <Context usedTokens={usage.input} maxTokens={limit}>
+                          <ContextTrigger />
+                          <ContextContent>
+                            <ContextContentHeader />
+                          </ContextContent>
+                        </Context>
+                      )}
+                    </div>
+                    {input != null && output != null && input + output > 0 && (
+                      <div className="rw-balance" aria-hidden>
+                        <i
+                          style={{
+                            width: (100 * input) / (input + output) + "%",
+                          }}
+                        />
+                      </div>
+                    )}
+                    <div className="rw-legend">
+                      <span>
+                        {t("Input", "ورودی")}{" "}
+                        <bdi>{input?.toLocaleString(locale) ?? "—"}</bdi>
+                      </span>
+                      <span>
+                        {t("Output", "خروجی")}{" "}
+                        <bdi>{output?.toLocaleString(locale) ?? "—"}</bdi>
+                      </span>
+                    </div>
+                  </div>
+                )}
+            </AgentContent>
+          </Agent>
+        </div>
         {limit && usage?.input != null ? (
           <AgentContextMeter
             usedTokens={usage.input}
@@ -231,25 +295,27 @@ export default function Overview({ row, state, visit, draft }: Run) {
             }))}
           />
         )}
-        <AgentActivity
-          items={row.timeline.map((e, i) => ({
-            type: "text",
-            id: String(i),
-            content: (
-              <bdi>
-                {e.type === "call"
-                  ? e.device + " · " + e.operation
-                  : e.type === "phase"
-                    ? e.phase
-                    : e.type}
-              </bdi>
-            ),
-          }))}
-          status={live ? "working" : "complete"}
-          defaultOpen
-          summary={t("Recorded activity", "فعالیت ثبت‌شده")}
-          maxHeight={220}
-        />
+        <div className="rw-panel rw-events">
+          <AgentActivity
+            items={row.timeline.map((e, i) => ({
+              type: "text",
+              id: String(i),
+              content: (
+                <bdi>
+                  {e.type === "call"
+                    ? e.device + " · " + e.operation
+                    : e.type === "phase"
+                      ? e.phase
+                      : e.type}
+                </bdi>
+              ),
+            }))}
+            status={live ? "working" : "complete"}
+            defaultOpen={live}
+            summary={t("Recorded activity", "فعالیت ثبت‌شده")}
+            maxHeight={220}
+          />
+        </div>
         {!live && (
           <RecommendationCard
             title={t("Suggested follow-up", "پرسش پیشنهادی")}

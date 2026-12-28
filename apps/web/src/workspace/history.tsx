@@ -1,3 +1,12 @@
+import {
+  GitCompareArrows,
+  ArrowRight,
+  Clock3,
+  ScanSearch,
+  Bookmark,
+  MessageSquarePlus,
+} from "lucide-react";
+import { readableDurations } from "../duration";
 import { Answer } from "../answer";
 import { useState } from "react";
 import { useLang, Button as B, Pick } from "../ui";
@@ -51,6 +60,7 @@ function fields(row?: Row) {
 }
 export default function History({
   row,
+  visit,
   rows,
   select,
   draft,
@@ -74,7 +84,7 @@ export default function History({
   const a = fields(prev),
     b = fields(row);
   const diff = [...new Set([...a.keys(), ...b.keys()])]
-    .filter((k) => a.get(k) !== b.get(k))
+    .filter((k) => prev && a.get(k) !== b.get(k))
     .map((id) => ({
       id,
       field: id,
@@ -110,7 +120,8 @@ export default function History({
   );
   return (
     <div className="kit-stack">
-      <div className="kit-line">
+      <div className="kit-line rw-section">
+        <GitCompareArrows />
         <h2>{t("Compare turns", "مقایسهٔ پیام‌ها")}</h2>
         <Checkpoint>
           <CheckpointIcon />
@@ -131,85 +142,165 @@ export default function History({
           </CheckpointTrigger>
         </Checkpoint>
       </div>
-      {others.length > 0 && (
-        <Pick
-          label={t("Baseline", "مبنای مقایسه")}
-          value={base}
-          set={(v) => {
-            set(v);
-            change({});
-          }}
-          options={others.map((r) => [
-            r.key,
-            localTime(r.created) + " · " + r.input.slice(0, 50),
-          ])}
-        />
-      )}
-      <small>
-        {prev
-          ? t(
-              "Review locally. Only accepted lines are appended to your draft.",
-              "بازبینی محلی است. فقط سطرهای پذیرفته‌شده وارد پیش‌نویس می‌شوند.",
-            )
-          : t(
-              "First observation. No earlier turn is loaded.",
-              "اولین مشاهده است. پیام قبلی بارگیری نشده است.",
-            )}
-      </small>
-      {diff.length ? (
-        <>
-          <ScrollArea axis="horizontal">
-            <div className="kit-table">
-              <DiffTable
-                rows={diff}
-                onAccept={(id) => change({ ...review, [id]: "accepted" })}
-                onReject={(id) => change({ ...review, [id]: "rejected" })}
+      <div className="rw-compare">
+        <section className="rw-panel">
+          <div className="rw-line">
+            <Clock3 />
+            {t("Baseline", "مبنای مقایسه")}
+          </div>
+          {prev ? (
+            <>
+              <Pick
+                label={t("Baseline", "مبنای مقایسه")}
+                value={base}
+                set={(v) => {
+                  set(v);
+                  change({});
+                }}
+                options={others.map((r) => [
+                  r.key,
+                  localTime(r.created) + " · " + r.input.slice(0, 50),
+                ])}
               />
-            </div>
-          </ScrollArea>
-          <div>
-            <B
-              disabled={!accepted.length}
-              onClick={() =>
-                draft(
-                  accepted
-                    .map((d) => d.field + " · " + d.before + " → " + d.after)
-                    .join("\n"),
-                )
-              }
-            >
-              {t("Append selected changes", "افزودن تغییرات انتخابی")} (
-              {accepted.length})
+              <div className="rw-line">
+                <bdi>{prev.config.model ?? prev.config.provider}</bdi>
+                <small>
+                  {prev.evidence.length}{" "}
+                  {t(
+                    prev.evidence.length === 1 ? "observation" : "observations",
+                    "مشاهده",
+                  )}
+                </small>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>{t("First observation", "اولین مشاهده")}</h3>
+              <p>
+                {t(
+                  "Pin this turn to compare it with the next response.",
+                  "این پیام را نشان‌گذاری کنید تا مبنای مقایسه با پاسخ بعدی باشد.",
+                )}
+              </p>
+            </>
+          )}
+        </section>
+        <ArrowRight />
+        <section className="rw-panel">
+          <div className="rw-line">
+            <Bookmark />
+            {t("Current turn", "پیام فعلی")}
+            <small>{localTime(row.created)}</small>
+          </div>
+          <p dir="auto">{row.input}</p>
+          <div className="rw-line">
+            <bdi>{row.config.model ?? row.config.provider}</bdi>
+            <small>
+              {row.evidence.length}{" "}
+              {t(
+                row.evidence.length === 1 ? "observation" : "observations",
+                "مشاهده",
+              )}
+            </small>
+          </div>
+        </section>
+      </div>
+      {!prev ? (
+        <section className="rw-panel rw-baseline">
+          <div className="kit-line">
+            <h2>{t("Recorded values", "مقادیر ثبت‌شده")}</h2>
+            <B variant="outline" onClick={() => draft(row.input)}>
+              <MessageSquarePlus />
+              {t("Reuse question", "استفاده مجدد از سؤال")}
             </B>
           </div>
-        </>
-      ) : (
-        <p>
-          {t(
-            "No differences in the recorded fields.",
-            "مقادیر ثبت‌شده تفاوتی ندارند.",
+          {row.evidence.map((e, i) => (
+            <button key={i} onClick={() => visit("evidence", i)}>
+              <ScanSearch />
+              <span>
+                <bdi>{e.tool}</bdi>
+                <small>{e.device}</small>
+              </span>
+              <bdi>{readableDurations(e.value, t("en", "fa") === "fa")}</bdi>
+            </button>
+          ))}
+          {!row.evidence.length && (
+            <div dir="auto">
+              <Answer>{row.output}</Answer>
+            </div>
           )}
-        </p>
+        </section>
+      ) : (
+        <>
+          <div className="kit-line">
+            <h3>
+              {diff.length} {t("changed fields", "فیلد تغییر یافته")}
+            </h3>
+            <small>
+              {t(
+                "Only accepted lines go to your draft.",
+                "فقط سطرهای پذیرفته‌شده وارد پیش‌نویس می‌شوند.",
+              )}
+            </small>
+          </div>
+          {diff.length ? (
+            <>
+              <ScrollArea axis="horizontal">
+                <div className="kit-table">
+                  <DiffTable
+                    rows={diff}
+                    onAccept={(id) => change({ ...review, [id]: "accepted" })}
+                    onReject={(id) => change({ ...review, [id]: "rejected" })}
+                  />
+                </div>
+              </ScrollArea>
+              <div>
+                <B
+                  disabled={!accepted.length}
+                  onClick={() =>
+                    draft(
+                      accepted
+                        .map(
+                          (d) => d.field + " · " + d.before + " → " + d.after,
+                        )
+                        .join("\n"),
+                    )
+                  }
+                >
+                  {t("Append selected changes", "افزودن تغییرات انتخابی")} (
+                  {accepted.length})
+                </B>
+              </div>
+            </>
+          ) : (
+            <p>
+              {t(
+                "No differences in the recorded fields.",
+                "مقادیر ثبت‌شده تفاوتی ندارند.",
+              )}
+            </p>
+          )}
+          <FileDiff
+            file="request.txt"
+            defaultOpen
+            lines={[
+              ...(prev?.input.split("\n").map((content, i) => ({
+                id: "old" + i,
+                content,
+                oldLine: i + 1,
+                type: "removed" as const,
+              })) ?? []),
+              ...row.input.split("\n").map((content, i) => ({
+                id: "new" + i,
+                content,
+                newLine: i + 1,
+                type: "added" as const,
+              })),
+            ]}
+          />
+        </>
       )}
-      <FileDiff
-        file="request.txt"
-        defaultOpen
-        lines={[
-          ...(prev?.input.split("\n").map((content, i) => ({
-            id: "old" + i,
-            content,
-            oldLine: i + 1,
-            type: "removed" as const,
-          })) ?? []),
-          ...row.input.split("\n").map((content, i) => ({
-            id: "new" + i,
-            content,
-            newLine: i + 1,
-            type: "added" as const,
-          })),
-        ]}
-      />
-      <Commit defaultOpen>
+      <Commit defaultOpen={false}>
         <CommitHeader>
           <CommitHash>{row.key.slice(0, 8)}</CommitHash>
           <CommitMessage>
@@ -240,21 +331,25 @@ export default function History({
           </ChatContainerRoot>
         </CommitContent>
       </Commit>
-      <h3>{t("Choose a turn to inspect", "انتخاب پیام برای بررسی")}</h3>
-      <ScrollArea axis="horizontal">
-        <div className="kit-table">
-          <RecordsTable
-            records={records}
-            sortKey={sort}
-            sortDirection={asc ? "asc" : "desc"}
-            onSelect={select}
-            onSort={(k) => {
-              order(k);
-              direction(sort !== k || !asc);
-            }}
-          />
-        </div>
-      </ScrollArea>
+      {others.length > 0 && (
+        <>
+          <h3>{t("Choose a turn to inspect", "انتخاب پیام برای بررسی")}</h3>
+          <ScrollArea axis="horizontal">
+            <div className="kit-table">
+              <RecordsTable
+                records={records}
+                sortKey={sort}
+                sortDirection={asc ? "asc" : "desc"}
+                onSelect={select}
+                onSort={(k) => {
+                  order(k);
+                  direction(sort !== k || !asc);
+                }}
+              />
+            </div>
+          </ScrollArea>
+        </>
+      )}
     </div>
   );
 }

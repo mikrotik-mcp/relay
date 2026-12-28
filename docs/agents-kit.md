@@ -5,7 +5,13 @@ This inventory tracks the 113 families in the [component gallery](https://agents
 ## Operator guide
 
 - Open **Compose options** beside the model picker. Quick, Model, Voice, Files, Focus and Guide edit the same conversation draft. Focus offers the conversation, last exchange or a single line. Guide builds a read-only request. Closing retains edits. The regular composer owns mentions and Skill selection. A draft can be sent from either surface.
-- Choose **Inspect run** beside a response. Browse loaded turns, replay recorded text, see tool results, compare a turn with another or save a local report. Overview shows context usage when a matching model limit and input count are available. Feedback and comparison checkpoints stay in this browser. Diagnostics checks recorded events and shows only selected public fields. It performs no network probes. The flow diagram distinguishes recorded links from temporary edits. These edits never run tools.
+- Choose **Inspect run** beside a response to explore the recorded turn. Use the header arrows to move between loaded turns.
+  - **Overview** replays the response and shows token usage. The context meter needs a matching model limit and input count. Feedback stays in this browser.
+  - **Evidence** pairs each observation with its chart and tool details when available. Filter by router or tool and use the up and down arrows in the search field to switch results.
+  - **Flow** links a tool to its evidence. On phones, select a tool below the diagram to see its path. Temporary connections are local annotations and never run tools.
+  - **Compare** lets you pin a baseline in this browser. With one turn it shows recorded values. With two turns you can review differences and add selected changes to a draft without sending it.
+  - **Report** previews Markdown, JSON, a PNG summary and printable HTML. The PNG includes up to five observations or text lines.
+  - **Diagnostics** checks recorded events and shows selected public fields without probing the network.
 - Reports are local downloads. Check for network details before sharing them. PNG summaries are drawn locally. The HTML preview uses a sandbox and escaped text. The JSX layout is fixed in the client. A report download confirmation never authorizes a router change.
 - **Settings → Voice** selects the microphone and an installed offline playback voice. Record a five-second local sample to check input and playback. During dictation, click the listening status to expand the session. Minimize to keep listening or end to stop. The last 30 recognized segments stay available until the session ends. Timing reflects recognition events. Speaker playback requires conversation mode and a matching local voice.
 

@@ -15,6 +15,7 @@ export type NodeProps = ComponentProps<typeof Card> & {
   handles: {
     target: boolean
     source: boolean
+    vertical?: boolean
   }
 }
 
@@ -26,8 +27,8 @@ export const Node = ({ handles, className, ...props }: NodeProps) => (
     )}
     {...props}
   >
-    {handles.target && <Handle position={Position.Left} type="target" />}
-    {handles.source && <Handle position={Position.Right} type="source" />}
+    {handles.target && <Handle position={handles.vertical ? Position.Top : Position.Left} type="target" />}
+    {handles.source && <Handle position={handles.vertical ? Position.Bottom : Position.Right} type="source" />}
     {props.children}
   </Card>
 )

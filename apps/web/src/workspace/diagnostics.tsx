@@ -1,3 +1,14 @@
+import {
+  Fingerprint,
+  Activity,
+  CircleCheck,
+  CircleX,
+  Timer,
+  ListChecks,
+  Wrench,
+  Settings2,
+  Braces,
+} from "lucide-react";
 import { useState } from "react";
 import { Terminal } from "@/components/ai-elements/terminal";
 import {
@@ -99,9 +110,47 @@ export default function Diagnostics({ row }: Run) {
     ? "MCP: " + failed.map((e) => e.operation + " · " + e.device).join(", ")
     : "Relay: " + row.status;
   return (
-    <div className="kit-split">
+    <div className="kit-split rw-diagnostics">
       <div className="kit-stack">
-        <h2>{t("Recorded events", "رویدادهای ثبت‌شده")}</h2>
+        <div
+          className="rw-panel rw-checks"
+          data-warning={!live && passed < tests.length}
+        >
+          <div
+            className="rw-ring"
+            style={{
+              background:
+                "conic-gradient(var(--rw-indicator) " +
+                (passed / tests.length) * 360 +
+                "deg, var(--rw-rule) 0)",
+            }}
+          >
+            <span dir="ltr">
+              {passed}
+              <small>/ {tests.length}</small>
+            </span>
+          </div>
+          <div>
+            <h2>{t("Event checks", "اعتبارسنجی رویدادها")}</h2>
+            <div className="rw-line">
+              <CircleCheck />
+              {passed} {t("passed", "موفق")}
+              {live ? <Timer /> : <CircleX />}
+              {tests.length - passed}{" "}
+              {live ? t("pending", "در انتظار") : t("not passed", "ناموفق")}
+            </div>
+            <div className="rw-segments" aria-hidden>
+              {tests.map(([label, ok], i) => (
+                <i key={i} data-ok={ok} title={label} />
+              ))}
+            </div>
+          </div>
+        </div>
+        <h2 className="rw-line">
+          <Activity />
+          {t("Recorded events", "رویدادهای ثبت‌شده")}
+          <strong>{lines.length}</strong>
+        </h2>
         <div dir="ltr">
           <Terminal isStreaming={live} output={lines.join("\n") || "—"} />
         </div>
@@ -117,29 +166,50 @@ export default function Diagnostics({ row }: Run) {
             </StackTraceContent>
           </StackTrace>
         )}
-        <h3>{t("Event checks", "اعتبارسنجی رویدادها")}</h3>
-        <TestResults
-          summary={{
-            total: tests.length,
-            passed,
-            skipped: live ? tests.length - passed : 0,
-            failed: live ? 0 : tests.length - passed,
-          }}
-        />
-        <Task defaultOpen>
-          <TaskTrigger title={t("Result coverage", "پوشش نتایج")} />
-          <TaskContent>
-            {tests.map(([label, ok], i) => (
-              <TaskItem key={i}>
-                {ok ? "✓ " : live ? "… " : "× "}
-                {label}
-              </TaskItem>
-            ))}
-          </TaskContent>
-        </Task>
+        <details className="rw-fold">
+          <summary>
+            <ListChecks />
+            {t("Check details", "جزئیات بررسی‌ها")}
+          </summary>
+          <TestResults
+            summary={{
+              total: tests.length,
+              passed,
+              skipped: live ? tests.length - passed : 0,
+              failed: live ? 0 : tests.length - passed,
+            }}
+          />
+          <Task defaultOpen>
+            <TaskTrigger title={t("Result coverage", "پوشش نتایج")} />
+            <TaskContent>
+              {tests.map(([label, ok], i) => (
+                <TaskItem key={i}>
+                  {ok ? "✓ " : live ? "… " : "× "}
+                  {label}
+                </TaskItem>
+              ))}
+            </TaskContent>
+          </Task>
+        </details>
         {calls.length > 0 && (
           <>
+            <h2 className="rw-line">
+              <Wrench />
+              {t("Tool calls", "فراخوانی ابزارها")}
+              <strong>{calls.length}</strong>
+            </h2>
             <FilterTable
+              className="rw-filters"
+              labels={{
+                all: t("All", "همه"),
+                todo: t("No result", "بدون نتیجه"),
+                progress: t("Running", "در حال اجرا"),
+                done: t("Returned", "دریافت شد"),
+              }}
+              emptyText={t(
+                "No calls match this filter.",
+                "فراخوانی با این وضعیت پیدا نشد.",
+              )}
               filter={filter}
               onFilterChange={set}
               rows={calls.map((c) => ({
@@ -154,55 +224,66 @@ export default function Diagnostics({ row }: Run) {
                     : "todo",
               }))}
             />
-            <Queue>
+            <details className="rw-fold">
+              <summary>
+                <Braces />
+                {t("Request and result data", "داده‌های درخواست و نتیجه")}
+              </summary>
+              <Queue>
+                {calls.map((c) => (
+                  <QueueItem key={c.modelCall}>
+                    <QueueItemIndicator completed={!!c.result} />
+                    <QueueItemContent>
+                      {c.device} · {c.operation} · {c.statusLabel}
+                    </QueueItemContent>
+                  </QueueItem>
+                ))}
+              </Queue>
               {calls.map((c) => (
-                <QueueItem key={c.modelCall}>
-                  <QueueItemIndicator completed={!!c.result} />
-                  <QueueItemContent>
-                    {c.device} · {c.operation} · {c.statusLabel}
-                  </QueueItemContent>
-                </QueueItem>
+                <Tool
+                  key={c.modelCall}
+                  toolPart={{
+                    type: "tool-" + c.operation,
+                    toolCallId: c.modelCall,
+                    input: { device: c.device },
+                    output: c.result
+                      ? { observation: c.result.value }
+                      : undefined,
+                    errorText: c.result ? undefined : c.statusLabel,
+                    state: c.result
+                      ? "output-available"
+                      : c.status === "running"
+                        ? "input-available"
+                        : "output-error",
+                  }}
+                />
               ))}
-            </Queue>
-            {calls.map((c) => (
-              <Tool
-                key={c.modelCall}
-                toolPart={{
-                  type: "tool-" + c.operation,
-                  toolCallId: c.modelCall,
-                  input: { device: c.device },
-                  output: c.result
-                    ? { observation: c.result.value }
-                    : undefined,
-                  errorText: c.result ? undefined : c.statusLabel,
-                  state: c.result
-                    ? "output-available"
-                    : c.status === "running"
-                      ? "input-available"
-                      : "output-error",
-                }}
-              />
-            ))}
+            </details>
           </>
         )}
       </div>
       <div className="kit-stack">
-        <h2>{t("Run reference", "شناسهٔ اجرا")}</h2>
+        <h2 className="rw-line">
+          <Fingerprint />
+          {t("Run reference", "شناسهٔ اجرا")}
+        </h2>
         <Snippet code={row.key}>
           <SnippetInput />
           <SnippetCopyButton />
         </Snippet>
-        <EnvironmentVariables>
-          <EnvironmentVariablesHeader>
-            <EnvironmentVariablesTitle>
-              {t("Run parameters", "پارامترهای اجرا")}
-            </EnvironmentVariablesTitle>
-            <EnvironmentVariablesToggle />
-          </EnvironmentVariablesHeader>
-          {Object.entries(env).map(([name, value]) => (
-            <EnvironmentVariable key={name} name={name} value={value} />
-          ))}
-        </EnvironmentVariables>
+        <div className="rw-env">
+          <EnvironmentVariables>
+            <EnvironmentVariablesHeader>
+              <EnvironmentVariablesTitle>
+                {t("Run parameters", "پارامترهای اجرا")}
+              </EnvironmentVariablesTitle>
+              <EnvironmentVariablesToggle />
+            </EnvironmentVariablesHeader>
+            {Object.entries(env).map(([name, value]) => (
+              <EnvironmentVariable key={name} name={name} value={value} />
+            ))}
+          </EnvironmentVariables>
+        </div>
         {cfg.skill && (
           <PackageInfo
             name={cfg.skill.id}
@@ -214,19 +295,28 @@ export default function Diagnostics({ row }: Run) {
             </PackageInfoHeader>
           </PackageInfo>
         )}
-        <div dir="ltr">
-          <SchemaDisplay
-            method="POST"
-            path="/api/chats/:id/runs"
-            description={t("Required request fields", "فیلدهای الزامی درخواست")}
-            requestBody={["key", "input", "provider"].map((name) => ({
-              name,
-              type: "string",
-              required: true,
-            }))}
-            responseBody={[{ name: "key", type: "string" }]}
-          />
-        </div>
+        <details className="rw-fold">
+          <summary>
+            <Settings2 />
+            {t("API schema", "ساختار API")}
+          </summary>
+          <div dir="ltr">
+            <SchemaDisplay
+              method="POST"
+              path="/api/chats/:id/runs"
+              description={t(
+                "Required request fields",
+                "فیلدهای الزامی درخواست",
+              )}
+              requestBody={["key", "input", "provider"].map((name) => ({
+                name,
+                type: "string",
+                required: true,
+              }))}
+              responseBody={[{ name: "key", type: "string" }]}
+            />
+          </div>
+        </details>
         <Sandbox defaultOpen>
           <SandboxHeader
             state={state}

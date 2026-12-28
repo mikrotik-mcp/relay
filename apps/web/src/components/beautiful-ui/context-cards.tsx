@@ -32,6 +32,7 @@ export function ContextCards({
       {chunks.map((chunk) => (
         <button
           key={chunk.id}
+          aria-pressed={selectedId === chunk.id}
           onClick={() => onSelect?.(chunk.id)}
           className={cx(
             "grid w-full grid-cols-[20px_1fr_auto] gap-3 p-4 text-left",

@@ -2,6 +2,8 @@ import { readableDurations } from "../duration";
 import { useState } from "react";
 import { useLang } from "../ui";
 import { callsFor, localTime, type Run } from "./index";
+import { ScanSearch, Router, Clock3, Wrench } from "lucide-react";
+
 import { SearchList } from "@/components/beautiful-ui/search-list";
 import { ContextCards } from "@/components/beautiful-ui/context-cards";
 import { ToolChips } from "@/components/beautiful-ui/tool-chips";
@@ -33,10 +35,10 @@ import {
 } from "@/components/ai-elements/inline-citation";
 import { EvidenceCharts } from "../metrics";
 import { SystemMessage } from "@/components/prompt-kit/system-message";
-export default function Evidence({ row, chat }: Run) {
+export default function Evidence({ row, chat, observation }: Run) {
   const t = useLang(),
     [q, search] = useState(""),
-    [index, show] = useState("0");
+    [index, show] = useState(String(observation));
   const humanize = (text: string) =>
     readableDurations(text, t("en", "fa") === "fa");
   const calls = callsFor(row),
@@ -56,77 +58,84 @@ export default function Evidence({ row, chat }: Run) {
   const active = items.find((i) => i.id === index) ?? items[0];
   const e = row.evidence[Number(active?.id)];
   return (
-    <div className="kit-split">
-      <div className="kit-stack">
-        <h2>
-          {t("Observed results", "نتایج ثبت‌شده")} · {items.length}
+    <div className="rw-evidence">
+      <div className="rw-results rw-panel">
+        <h2 className="rw-line">
+          <ScanSearch />
+          {t("Observed results", "نتایج ثبت‌شده")}
+          <strong>{items.length}</strong>
         </h2>
-        {row.evidence.length > 0 && (
+        {!!row.evidence.length && (
           <SearchList
-            value={q}
+            className="rw-search"
             items={items}
+            selectedId={active?.id}
+            value={q}
             onValueChange={search}
             onSelect={show}
             placeholder={t("Filter routers and tools", "فیلتر روتر و ابزار")}
-          />
-        )}
-        {e ? (
-          <>
+          >
             <ContextCards
-              selectedId={active.id}
+              className="rw-matches"
+              selectedId={active?.id}
               onSelect={show}
-              chunks={items.map((i) => ({
-                id: i.id,
-                title: i.label,
-                source: i.description,
-                content: humanize(row.evidence[+i.id].value),
-              }))}
+              chunks={items.map((i) => {
+                const result = row.evidence[+i.id];
+                return {
+                  id: i.id,
+                  title: result.tool,
+                  source: result.device + " · " + (result.source ?? "MCP"),
+                  content: humanize(result.value),
+                };
+              })}
             />
-            <div className="kit-panel" key={active.id}>
-              <div className="kit-line">
-                <h3>{e.device}</h3>
-                <span>{localTime(e.at)}</span>
-                <Source href={href}>
-                  <SourceTrigger
-                    label={Number(active.id) + 1}
-                    showFavicon={false}
-                  />
-                  <SourceContent
-                    title={e.tool}
-                    description={humanize(e.value)}
-                  />
-                </Source>
-              </div>
-              <EvidenceCharts items={[e]} />
-              <Tool defaultOpen>
-                <ToolHeader
-                  type="dynamic-tool"
-                  state="output-available"
-                  toolName={e.tool}
+          </SearchList>
+        )}
+      </div>
+      <div className="kit-stack rw-reading">
+        {e ? (
+          <div className="rw-panel" key={active.id}>
+            <div className="rw-line">
+              <Router />
+              <h2>
+                <bdi>{e.device}</bdi>
+              </h2>
+              <small>
+                <Clock3 />
+                {localTime(e.at)}
+              </small>
+              <Source href={href}>
+                <SourceTrigger
+                  label={Number(active.id) + 1}
+                  showFavicon={false}
                 />
-                <ToolContent>
-                  <ToolInput input={{ device: e.device }} />
-                  <ToolOutput
-                    errorText={undefined}
-                    output={humanize(e.value)}
-                  />
-                </ToolContent>
-              </Tool>
-              <InlineCitation>
-                <bdi>
-                  {e.source ?? "MCP"} · {e.ref}
-                </bdi>
-                <InlineCitationCard>
-                  <InlineCitationCardTrigger sources={[href]} />
-                  <InlineCitationCardBody>
-                    <InlineCitationQuote>
-                      {humanize(e.value)}
-                    </InlineCitationQuote>
-                  </InlineCitationCardBody>
-                </InlineCitationCard>
-              </InlineCitation>
+                <SourceContent title={e.tool} description={humanize(e.value)} />
+              </Source>
             </div>
-          </>
+            <EvidenceCharts items={[e]} />
+            <Tool defaultOpen>
+              <ToolHeader
+                type="dynamic-tool"
+                state="output-available"
+                toolName={e.tool}
+              />
+              <ToolContent>
+                <ToolInput input={{ device: e.device }} />
+                <ToolOutput errorText={undefined} output={humanize(e.value)} />
+              </ToolContent>
+            </Tool>
+            <InlineCitation>
+              <bdi>
+                {e.source ?? "MCP"} · {e.ref}
+              </bdi>
+              <InlineCitationCard>
+                <InlineCitationCardTrigger sources={[href]} />
+                <InlineCitationCardBody>
+                  <InlineCitationQuote>{humanize(e.value)}</InlineCitationQuote>
+                </InlineCitationCardBody>
+              </InlineCitationCard>
+            </InlineCitation>
+          </div>
         ) : (
           <SystemMessage>
             {q
@@ -138,8 +147,12 @@ export default function Evidence({ row, chat }: Run) {
           </SystemMessage>
         )}
       </div>
-      <div className="kit-stack">
-        <h2>{t("Tool calls", "فراخوانی ابزارها")}</h2>
+      <div className="kit-stack rw-related">
+        <h2 className="rw-line">
+          <Wrench />
+          {t("Tool calls", "فراخوانی ابزارها")}
+          <strong>{calls.length}</strong>
+        </h2>
         {calls.length ? (
           <ToolChips
             expandedId={expanded}

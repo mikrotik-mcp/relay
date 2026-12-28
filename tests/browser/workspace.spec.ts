@@ -106,3 +106,113 @@ test("mobile composer attaches a file once and retains the draft on close", asyn
   await page.locator(".file-filters").getByText("Documents").click();
   await expect(files).toContainText("observation.txt");
 });
+
+test("mobile run views connect the selected observation, flow, report and comparison", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator("textarea").fill("CPU and uptime for lab-edge");
+  await page.locator("textarea").press("Enter");
+  await expect(page.locator(".answer")).toContainText("17");
+  const chat = new URL(page.url()).pathname.split("/").at(-1);
+  // Replay two recorded turns locally without submitting another request.
+  await page.route("**/api/chats/" + chat, async (route) => {
+    const response = await route.fetch();
+    const [first] = await response.json();
+    const next = {
+      ...first,
+      key: crypto.randomUUID(),
+      parent: first.key,
+      input: "Compare observations",
+      evidence: [
+        ...first.evidence,
+        {
+          ...first.evidence[0],
+          tool: "get_ppp_active",
+          device: "lab-west",
+          value: "3 active sessions",
+          modelCall: "west",
+          ref: "west",
+          metric: undefined,
+        },
+      ],
+      timeline: [
+        ...first.timeline,
+        {
+          type: "call",
+          modelCall: "west",
+          device: "lab-west",
+          operation: "get_ppp_active",
+        },
+      ],
+    };
+    await route.fulfill({ response, json: [first, next] });
+  });
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/runs")) posts.push(r.url());
+  });
+  await page.reload();
+  await expect(page.locator(".inspect-run")).toHaveCount(2);
+  await page.locator(".inspect-run").last().click();
+  const run = page.locator(".run-workspace");
+  await expect(run.getByRole("tab")).toHaveCount(6);
+  await run.getByRole("tab", { name: "Overview" }).press("ArrowRight");
+  await expect(run.getByRole("tab", { name: "Evidence" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const search = run.getByPlaceholder("Filter routers and tools");
+  await search.press("ArrowDown");
+  await expect(run.locator(".rw-reading h2")).toContainText("lab-west");
+  await search.fill("missing-device");
+  await expect(run).toContainText("No matches");
+  await search.fill("lab-edge");
+  await expect(run.locator(".rw-reading h2")).toContainText("lab-edge");
+  await run.locator("[data-view=map]").click();
+  await run.locator(".rw-route").getByText("get_ppp_active").click();
+  await expect(run.locator(".rw-stage")).toContainText("3 active sessions");
+  await expect(run.locator(".react-flow__node")).toHaveCount(3);
+  await expect
+    .poll(() =>
+      run
+        .locator(".react-flow__edge-path")
+        .evaluateAll(
+          (paths) =>
+            paths.filter((p) => (p as SVGPathElement).getTotalLength() > 5)
+              .length,
+        ),
+    )
+    .toBe(2);
+  await run.getByRole("button", { name: "View evidence" }).click();
+  await expect(run.locator(".rw-reading h2")).toContainText("lab-west");
+  await run.locator("[data-view=report]").click();
+  await run.getByText("summary.png", { exact: true }).click();
+  await expect(run.locator(".rw-artifact img").first()).toHaveJSProperty(
+    "naturalWidth",
+    1000,
+  );
+  await run.locator("[data-view=diagnostics]").click();
+  await run.getByRole("button", { name: "No result", exact: true }).click();
+  await expect(run).toContainText("No calls match");
+  await expect(run.locator("pre.shiki .line").first()).toHaveCSS(
+    "padding",
+    "0px",
+  );
+  await run.locator("[data-view=history]").click();
+  await expect(run.locator(".rw-compare")).toContainText(
+    "Compare observations",
+  );
+  await run
+    .getByRole("button", { name: "Accept", exact: true })
+    .first()
+    .click();
+  await run.getByRole("button", { name: /Append selected changes/ }).click();
+  await expect(page.locator("textarea")).toHaveValue(/3 active sessions/);
+  expect(posts).toEqual([]);
+  expect(errors).toEqual([]);
+});

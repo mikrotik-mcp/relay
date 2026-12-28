@@ -1,7 +1,9 @@
 import { lazy, Suspense, useState } from "react";
-import { Dialog } from "radix-ui";
+import { Dialog, Tabs } from "radix-ui";
 import {
   X,
+  AudioLines,
+  MessageSquareText,
   FileText,
   GitFork,
   Activity,
@@ -21,6 +23,7 @@ import {
 } from "@/components/ai-elements/open-in-chat";
 import { Button as B, useLang, type Row, type State } from "../ui";
 import "../../styles/workspace.css";
+import "../../styles/run.css";
 const pages = {
   overview: lazy(() => import("./overview")),
   evidence: lazy(() => import("./evidence")),
@@ -36,7 +39,8 @@ export type Run = {
   state: State;
   chat: string;
   select: (key: string) => void;
-  visit: (page: Page) => void;
+  visit: (page: Page, observation?: number) => void;
+  observation: number;
   draft: (value: string) => void;
 };
 export function localTime(iso: string) {
@@ -89,12 +93,32 @@ export default function Workspace({
   append: (s: string) => void;
 }) {
   const t = useLang();
-  const [page, visit] = useState<Page>("overview");
-  const [key, select] = useState(initial);
+  const dir = t("en", "fa") === "fa" ? "rtl" : "ltr";
+  const [page, setPage] = useState<Page>("overview");
+  const [observation, inspect] = useState(0);
+  const visit = (target: Page, index = 0) => {
+    inspect(index);
+    setPage(target);
+  };
+  const [key, setKey] = useState(initial);
+  const select = (id: string) => {
+    inspect(0);
+    setKey(id);
+  };
   const pos = rows.findIndex((x) => x.key === key);
   const row = rows[pos];
   if (!row) return null;
   const View = pages[page];
+  const status =
+    row.status === "done"
+      ? t("Completed", "تکمیل شد")
+      : row.status === "running"
+        ? t("Running", "در حال اجرا")
+        : row.status === "review"
+          ? t("In review", "در انتظار تأیید")
+          : row.status === "failed"
+            ? t("Failed", "ناموفق")
+            : row.status;
   const tabs = [
     ["overview", Activity, t("Overview", "نمای کلی")],
     ["evidence", ScanSearch, t("Evidence", "شواهد")],
@@ -116,86 +140,127 @@ export default function Workspace({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="kit-shade" />
-        <Dialog.Content
-          className="run-workspace kit"
-          aria-describedby={undefined}
-        >
-          <div className="run-head">
-            <div>
-              <Dialog.Title>{t("Run workspace", "بررسی اجرا")}</Dialog.Title>
-              <small dir="auto">{row.input}</small>
+        <Dialog.Content asChild aria-describedby={undefined}>
+          <Tabs.Root
+            dir={dir}
+            value={page}
+            onValueChange={(id) => visit(id as Page)}
+            className="run-workspace kit"
+          >
+            <div className="run-head">
+              <div className="rw-heading">
+                <span className="rw-mark">
+                  <AudioLines />
+                </span>
+                <div>
+                  <div className="rw-title">
+                    <Dialog.Title>
+                      {t("Run workspace", "بررسی اجرا")}
+                    </Dialog.Title>
+                    <span
+                      className="rw-state"
+                      data-state={row.status}
+                      role="status"
+                    >
+                      {status}
+                    </span>
+                  </div>
+                  <small dir="auto" title={row.input}>
+                    {row.input}
+                  </small>
+                </div>
+              </div>
+              <div className="run-nav">
+                <B
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("Previous turn", "پیام قبلی")}
+                  disabled={!pos}
+                  onClick={() => select(rows[pos - 1].key)}
+                >
+                  <ArrowLeft />
+                </B>
+                <span dir="ltr">
+                  {pos + 1} / {rows.length}
+                </span>
+                <B
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("Next turn", "پیام بعدی")}
+                  disabled={pos === rows.length - 1}
+                  onClick={() => select(rows[pos + 1].key)}
+                >
+                  <ArrowRight />
+                </B>
+              </div>
+              <OpenIn query={row.input}>
+                <OpenInTrigger>
+                  <B
+                    variant="outline"
+                    className="rw-continue"
+                    aria-label={t("Continue in chat", "ادامه در چت")}
+                  >
+                    <MessageSquareText />
+                    <span>{t("Continue in chat", "ادامه در چت")}</span>
+                  </B>
+                </OpenInTrigger>
+                <OpenInContent className="kit-menu">
+                  <OpenInItem onSelect={close}>
+                    {t("Return to chat", "بازگشت به چت")}
+                  </OpenInItem>
+                  <OpenInItem onSelect={() => draft(row.input)}>
+                    {t("Append question to draft", "افزودن سؤال به پیش‌نویس")}
+                  </OpenInItem>
+                </OpenInContent>
+              </OpenIn>
+              <Dialog.Close asChild>
+                <B
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("Close workspace", "بستن فضای اجرا")}
+                >
+                  <X />
+                </B>
+              </Dialog.Close>
             </div>
-            <div className="run-nav">
-              <B
-                variant="ghost"
-                size="icon"
-                aria-label={t("Previous turn", "پیام قبلی")}
-                disabled={!pos}
-                onClick={() => select(rows[pos - 1].key)}
-              >
-                <ArrowLeft />
-              </B>
-              <span dir="ltr">
-                {pos + 1} / {rows.length}
-              </span>
-              <B
-                variant="ghost"
-                size="icon"
-                aria-label={t("Next turn", "پیام بعدی")}
-                disabled={pos === rows.length - 1}
-                onClick={() => select(rows[pos + 1].key)}
-              >
-                <ArrowRight />
-              </B>
-            </div>
-            <OpenIn query={row.input}>
-              <OpenInTrigger>
-                <B variant="outline">{t("Continue in chat", "ادامه در چت")}</B>
-              </OpenInTrigger>
-              <OpenInContent className="kit-menu">
-                <OpenInItem onSelect={close}>
-                  {t("Return to chat", "بازگشت به چت")}
-                </OpenInItem>
-                <OpenInItem onSelect={() => draft(row.input)}>
-                  {t("Append question to draft", "افزودن سؤال به پیش‌نویس")}
-                </OpenInItem>
-              </OpenInContent>
-            </OpenIn>
-            <Dialog.Close asChild>
-              <B
-                variant="ghost"
-                size="icon"
-                aria-label={t("Close workspace", "بستن فضای اجرا")}
-              >
-                <X />
-              </B>
-            </Dialog.Close>
-          </div>
-          <nav className="run-tabs" aria-label={t("Run views", "نماهای اجرا")}>
-            {tabs.map(([id, Icon, label]) => (
-              <button
-                type="button"
-                key={id}
-                data-view={id}
-                aria-pressed={page === id}
-                onClick={() => visit(id)}
-              >
-                <Icon />
-                {label}
-              </button>
-            ))}
-          </nav>
-          <ScrollArea className="run-scroll" key={page + key}>
-            <div className="run-view" data-page={page}>
-              <Suspense
-                fallback={
-                  <LoadingState label={t("Loading…", "در حال بارگیری…")} />
-                }
-              >
-                <View {...{ row, rows, state, chat, select, visit, draft }} />
-              </Suspense>
-            </div>
-          </ScrollArea>
+            <Tabs.List
+              className="run-tabs"
+              aria-label={t("Run views", "نماهای اجرا")}
+            >
+              {tabs.map(([id, Icon, label]) => (
+                <Tabs.Trigger key={id} value={id} data-view={id}>
+                  <Icon /> {label}
+                  {id === "evidence" && !!row.evidence.length && (
+                    <span aria-hidden>{row.evidence.length}</span>
+                  )}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            <Tabs.Content value={page} key={page + key} asChild>
+              <ScrollArea dir={dir} className="run-scroll">
+                <div className="run-view" data-page={page}>
+                  <Suspense
+                    fallback={
+                      <LoadingState label={t("Loading…", "در حال بارگیری…")} />
+                    }
+                  >
+                    <View
+                      {...{
+                        row,
+                        rows,
+                        state,
+                        chat,
+                        select,
+                        visit,
+                        observation,
+                        draft,
+                      }}
+                    />
+                  </Suspense>
+                </div>
+              </ScrollArea>
+            </Tabs.Content>
+          </Tabs.Root>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

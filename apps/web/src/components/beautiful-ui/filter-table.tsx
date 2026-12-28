@@ -12,12 +12,16 @@ export interface FilterTableRow {
 }
 export interface FilterTableProps {
   rows: FilterTableRow[]
+  labels?: Record<FilterStatus | "all", string>
+  emptyText?: string
   filter?: FilterStatus | "all"
   onFilterChange?: (value: FilterStatus | "all") => void
   className?: string
 }
 export function FilterTable({
   rows,
+  labels,
+  emptyText,
   filter = "all",
   onFilterChange,
   className,
@@ -32,17 +36,19 @@ export function FilterTable({
         {(["all", "todo", "progress", "done"] as const).map((value) => (
           <button
             key={value}
+            aria-pressed={filter === value}
             onClick={() => onFilterChange?.(value)}
             className={cx(
               "min-h-8 rounded-lg px-3 text-xs capitalize",
               filter === value && "bg-background-secondary-default font-medium"
             )}
           >
-            {value}
+            {labels?.[value] ?? value}
           </button>
         ))}
       </div>
       <div className="divide-separator-border divide-y">
+        {visible.length === 0 && emptyText && <p className="p-3 text-sm text-text-secondary" role="status">{emptyText}</p>}
         {visible.map((row) => (
           <div
             key={row.id}
@@ -55,7 +61,7 @@ export function FilterTable({
               </span>
             </span>
             <span className="text-text-secondary text-xs">{row.date}</span>
-            <span className="text-xs capitalize">{row.status}</span>
+            <span className="text-xs capitalize">{labels?.[row.status] ?? row.status}</span>
           </div>
         ))}
       </div>

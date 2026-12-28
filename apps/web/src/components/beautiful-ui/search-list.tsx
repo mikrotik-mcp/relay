@@ -12,6 +12,8 @@ export interface SearchListItem {
 export interface SearchListProps {
   value: string
   items: SearchListItem[]
+  selectedId?: string
+  children?: React.ReactNode
   onValueChange: (value: string) => void
   onSelect?: (id: string) => void
   placeholder?: string
@@ -20,6 +22,8 @@ export interface SearchListProps {
 export function SearchList({
   value,
   items,
+  selectedId,
+  children,
   onValueChange,
   onSelect,
   placeholder = "Search",
@@ -29,7 +33,7 @@ export function SearchList({
   const visible = items.filter((item) =>
     `${item.label} ${item.description ?? ""}`
       .toLowerCase()
-      .includes(value.toLowerCase())
+      .includes(value.trim().toLowerCase())
   )
   return (
     <section
@@ -41,9 +45,22 @@ export function SearchList({
       <label className="border-separator-border flex h-10 items-center gap-2 border-b px-2">
         <Search className="text-text-secondary size-4" />
         <input
+          type="search"
+          aria-label={placeholder}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
           onKeyDown={(event) => {
+            if (selectedId !== undefined && ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) {
+              event.preventDefault()
+              const current = visible.findIndex(item => item.id === selectedId)
+              const index = current + (event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0)
+              const next = visible[index]
+              if (next) {
+                onSelect?.(next.id)
+                event.currentTarget.closest("section")?.querySelectorAll("button")[index]?.scrollIntoView({block:"nearest"})
+              }
+              return
+            }
             if (event.key === "ArrowDown") {
               event.preventDefault()
               setActiveIndex((index) => Math.min(visible.length - 1, index + 1))
@@ -59,7 +76,7 @@ export function SearchList({
           className="flex-1 bg-transparent text-[13px] outline-none"
         />
       </label>
-      <div className="divide-separator-border mt-2 divide-y">
+      {children ?? <div className="divide-separator-border mt-2 divide-y">
         {visible.map((item, index) => (
           <button
             key={item.id}
@@ -82,7 +99,7 @@ export function SearchList({
             No results
           </p>
         )}
-      </div>
+      </div>}
     </section>
   )
 }
