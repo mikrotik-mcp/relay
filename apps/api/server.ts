@@ -1,4 +1,4 @@
-import { skills } from "../../packages/core/skills";
+import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
 import {
   attach,
   online,
@@ -248,9 +248,14 @@ app.post("/api/subscription", async (c) => {
 });
 app.get("/api/state", async (c) => {
   const scope = c.get("scope");
-  const installed = new Map(
-    (await list(scope, "skill")).map((r) => [r.key, r.data.enabled]),
-  );
+  const installed = new Map<string, boolean>();
+  const personal = [];
+  for (const { key, data } of await list(scope, "skill")) {
+    if (key.startsWith("custom-")) {
+      const skill = resolveSkill(key, data);
+      if (skill) personal.push({ ...skill, enabled: data.enabled });
+    } else installed.set(key, data.enabled);
+  }
   const probes = new Map(
     (await list(scope, "discovery")).map((r) => [r.key, r.data]),
   );
@@ -289,10 +294,13 @@ app.get("/api/state", async (c) => {
   )?.data;
   return c.json({
     policy,
-    skills: skills.map((skill) => ({
-      ...skill,
-      enabled: installed.get(skill.id) ?? null,
-    })),
+    skills: [
+      ...personal,
+      ...skills.map((skill) => ({
+        ...skill,
+        enabled: installed.get(skill.id) ?? null,
+      })),
+    ],
     requests: monthly?.requests ?? 0,
     micros: monthly?.micros ?? 0,
     unpriced: monthly?.unpriced ?? 0,
@@ -501,15 +509,54 @@ app.delete("/api/profiles/:id", async (c) => {
   });
   return c.json({ ok: true });
 });
+app.post("/api/skills", async (c) => {
+  const scope = c.get("scope");
+  const definition = customSkill.parse(await c.req.json());
+  // Keep the entire personal library and the built-in installation flags in the state query.
+  if (
+    (await entries.countDocuments({ scope, kind: "skill", key: /^custom-/ })) >=
+    150 - skills.length
+  )
+    return c.json({ error: "limit" }, 409);
+  const key = "custom-" + uid();
+  await entries.insertOne(
+    entry(scope, "skill", key, { definition, version: 1, enabled: true }),
+  );
+  return c.json({ key }, 201);
+});
+app.put("/api/skills/:id", async (c) => {
+  const scope = c.get("scope"),
+    key = c.req.param("id");
+  if (!key.startsWith("custom-")) return c.body(null, 404);
+  const { version, definition } = z
+    .strictObject({
+      version: z.number().int().positive(),
+      definition: customSkill,
+    })
+    .parse(await c.req.json());
+  const result = await entries.updateOne(
+    { scope, kind: "skill", key, "data.version": version },
+    { $set: { "data.definition": definition }, $inc: { "data.version": 1 } },
+  );
+  if (!result.matchedCount) return c.body(null, 409);
+  return c.json({ ok: true });
+});
 app.post("/api/skills/:id", async (c) => {
   const scope = c.get("scope"),
     key = c.req.param("id");
-  if (!skills.some((s) => s.id === key)) return c.body(null, 404);
+  const personal = key.startsWith("custom-");
+  if (!personal && !skills.some((s) => s.id === key)) return c.body(null, 404);
   const { enabled } = z
     .strictObject({ enabled: z.boolean().nullable() })
     .parse(await c.req.json());
   if (enabled === null) await entries.deleteOne({ scope, kind: "skill", key });
-  else await save(scope, "skill", key, { enabled });
+  else if (personal) {
+    const changed = await entries.updateOne(
+      { scope, kind: "skill", key },
+      { $set: { "data.enabled": enabled } },
+    );
+    if (!changed.matchedCount) return c.body(null, 404);
+  } else await save(scope, "skill", key, { enabled });
   return c.json({ ok: true });
 });
 app.post("/api/instructions", async (c) => {

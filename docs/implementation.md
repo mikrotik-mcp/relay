@@ -12,7 +12,7 @@ The portal is a runnable self-hosted preview. The next release gate is an isolat
 
 ## 2. Conversation
 
-- [x] Per-user skill library with explicit single-message activation, server-enforced read scopes and historical attribution.
+- [x] Per-user skill library with built-in and versioned personal skills, explicit single-message activation, server-enforced read scopes and historical attribution.
 
 - [x] English and Persian workspace, responsive navigation, themes, keyboard shortcuts, history search, folders, rename, pin, archive, deletion, Markdown/JSON download, local drafts, parent-linked branches, regeneration, stop and replayable SSE.
 - [x] Versioned workspace and personal instructions, per-chat override, scoped conversation context and upload preview. File turns cannot dispatch tools. Images require declared vision.

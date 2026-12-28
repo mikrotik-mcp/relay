@@ -1,4 +1,4 @@
-import { skills, type Skill } from "./skills";
+import { resolveSkill, type Skill } from "./skills";
 import { targetsFor } from "./mentions";
 import { planKey } from "./subscription";
 import { canResume, humanConfirmation, NotRun } from "./review";
@@ -99,18 +99,21 @@ export async function start(
       t.devices.length)
   )
     throw Error("mentions require an interactive read");
-  const skill = skills.find((s) => s.id === t.skill);
+  let skill: Skill | undefined;
   let groups = t.mentions;
   if (t.skill) {
+    const installed = (await get(scope, "skill", t.skill))?.data;
+    const selected = resolveSkill(t.skill, installed);
     if (
-      !skill ||
+      !selected ||
       agent ||
       t.change ||
       t.files.length ||
       !selectedProvider.tools ||
-      !(await get(scope, "skill", t.skill))?.data.enabled
+      installed?.enabled !== true
     )
       throw Error("unavailable skill");
+    skill = selected;
     if (!groups) {
       if (!t.mcp || !t.devices.length) throw Error("select a router");
       groups = [
@@ -124,7 +127,7 @@ export async function start(
     }
     groups = groups.map((g) => ({
       ...g,
-      tools: [...new Set([...g.tools, ...skill.tools])],
+      tools: [...new Set([...g.tools, ...selected.tools])],
     }));
   }
   const targets = groups
@@ -279,7 +282,14 @@ async function generate(
         );
       parent = prev.parent;
     }
-    const parts: import("ai").UserContent = [{ type: "text", text: t.input }];
+    // Personal instructions have the same authority as this message, never system authority.
+    const request =
+      cfg.skill?.group === "custom"
+        ? t.input +
+          "\n\nMy read-only skill instructions for this message:\n" +
+          clean(cfg.skill.instruction)
+        : t.input;
+    const parts: import("ai").UserContent = [{ type: "text", text: request }];
     for (const key of t.files) {
       const { file, image, name } = await blob(scope, key);
       if (image) {
@@ -297,7 +307,7 @@ async function generate(
             JSON.stringify({ name, text: await file.text() }),
         });
     }
-    messages.push({ role: "user", content: t.files.length ? parts : t.input });
+    messages.push({ role: "user", content: t.files.length ? parts : request });
     const used = new Set<string>();
     let proposed = false;
     const version = cfg.agent
@@ -541,7 +551,7 @@ async function generate(
           : "",
         cfg.instructions,
         cfg.override,
-        cfg.skill
+        cfg.skill && cfg.skill.group !== "custom"
           ? "Apply the selected read-only MikroTik skill to the collected evidence: " +
             cfg.skill.instruction
           : "",

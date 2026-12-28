@@ -171,7 +171,7 @@ export function TextArea({
         </div>
       )}
       <div className="ui-tac__box">
-        <ScrollArea><textarea
+        <ScrollArea className="min-w-0 flex-1"><textarea
           {...rest}
           ref={(el) => {
             area.current = el;

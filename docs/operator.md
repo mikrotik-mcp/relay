@@ -56,4 +56,10 @@ For a custom model, use a trusted Vosk-compatible streaming WebSocket gateway. L
 
 Return JSON messages with a string `partial` for live previews and `text` for each final segment, up to 2,000 characters per message. On draft stop, accept the trailing audio fragment and `{"eof":1}`, send any final text, then close. The browser connects directly to the chosen service after confirmation. It may incur provider charges and is outside Relay’s server usage accounting. No fallback sends audio to another service. The optional server Vosk relay uses VOSK_EN and VOSK_FA in non-demo deployments. The simulated microphone is a separate choice only in demo mode.
 
-Installed skills store only an enabled flag per user. Each run resolves a reviewed server-side definition and stores its version with the message. Skills use the same read-only MCP operations and eight-read limit as explicit tool mentions. Select fewer routers if a combination would exceed that limit.
+## Personal skills
+
+In **Skills → Add skill**, give the skill a name and instructions in the language you prefer. Choose one to eight approved MCP reads and click **Create and install**. For example, select `get_system_resources` and ask Relay to compare memory usage and flag missing results. Use **My skills** to find personal entries. Each account can store up to 126 personal skills alongside the 24 built-ins.
+
+The server stores personal definitions per account. Built-ins store only the installation flag. Editing a personal skill increments its version and preserves its enabled state. Disabling or deleting one prevents further use. Existing turns keep their original definitions and attribution.
+
+Selecting a skill applies it to one message. The instructions are sent to the chosen provider as user text, so keep secrets out of them. Relay never executes uploaded scripts. The server validates read operations, merges explicit mentions and allows up to eight reads per message across all routers. Select fewer routers if a combination would exceed that limit.

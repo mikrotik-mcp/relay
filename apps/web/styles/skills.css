@@ -8,3 +8,20 @@
 .skill-used svg {width:15px;height:15px}
 .skill-choice {display:flex;gap:8px;align-items:center;margin-block-end:6px}
 .skill-choice .compact {max-width:100%}
+.skill-intro{justify-content:space-between;align-items:flex-start}
+.skill-intro p{flex:1 1 300px}
+.skill-tag{background:var(--tint);padding:3px 9px;border-radius:6px;color:var(--ink)}
+.skill-grid .sheet p{white-space:pre-wrap;max-height:12em;overflow:auto}
+.skill-editor.field-dialog{max-width:min(620px,calc(100vw - 24px));grid-template-columns:minmax(0,1fr)}
+.skill-editor form{padding:3px}
+.skill-editor h2{margin:0;padding-right:24px}
+.skill-editor fieldset{margin:0;border:0;padding:0;min-width:0}
+.skill-editor small{display:block;color:var(--sub);line-height:1.55}
+.skill-editor legend{font-weight:600;margin-block-end:6px}
+.skill-editor legend bdi{font-variant-numeric:tabular-nums;padding-inline:8px;color:var(--sub)}
+.skill-editor .skill-choices{margin-top:10px;height:clamp(128px,23dvh,200px);border:1px solid var(--edge);border-radius:12px}
+.skill-choices [data-slot="scroll-area-viewport"]>div>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:4px;padding:8px}
+.skill-choices .ui-chkc__row{padding:9px 7px;border-radius:7px;font-size:13px}
+.skill-choices .ui-chkc__row:is(:hover,:has(input:checked)){background:var(--tint)}
+.skill-choices .ui-chkc__label{font:12px/1.5 monospace}
+@media (max-width:540px){.skill-editor.field-dialog{padding:14px}.skill-editor .stack{gap:12px}.skill-editor .skill-choices{height:170px}}

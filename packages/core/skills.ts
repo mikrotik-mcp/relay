@@ -1,4 +1,5 @@
-import type { reads } from "./catalog";
+import { z } from "zod";
+import { reads, label } from "./contracts";
 
 function skill(
   id: string,
@@ -12,7 +13,7 @@ function skill(
   return { id, group, name, fa, instruction, descriptionFa, tools, version: 1 };
 }
 
-// Only reviewed procedures can select tools. Installation never imports executable code.
+// Built-in procedures and personal skills share the same read-only tool catalog.
 export const skills = [
   skill(
     "vitals",
@@ -238,3 +239,34 @@ export const skills = [
   ),
 ];
 export type Skill = (typeof skills)[number];
+
+export const customSkill = z.strictObject({
+  name: label,
+  instruction: z.string().trim().min(1).max(4000),
+  tools: z
+    .array(z.enum(reads))
+    .min(1)
+    .max(8)
+    .refine((tools) => new Set(tools).size === tools.length),
+});
+const customRecord = z.strictObject({
+  definition: customSkill,
+  version: z.number().int().positive(),
+  enabled: z.boolean(),
+});
+
+/** Resolve a personal definition from the authenticated account, never the chat payload. */
+export function resolveSkill(id: string, data: unknown): Skill | undefined {
+  if (!id.startsWith("custom-")) return skills.find((skill) => skill.id === id);
+  const record = customRecord.safeParse(data);
+  if (!record.success) return;
+  const { definition, version } = record.data;
+  return {
+    id,
+    group: "custom",
+    ...definition,
+    fa: definition.name,
+    descriptionFa: definition.instruction,
+    version,
+  };
+}
