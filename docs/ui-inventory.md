@@ -44,7 +44,7 @@ Relay uses 29 MIT items from [AffectUI](https://github.com/flohoeller/affectui/t
 | Surface | Components |
 | --- | --- |
 | Mention picker | SegmentedControl, IconButton, Tooltip, Kbd, Spinner, Skeleton |
-| Tool trace and response | ToolCallCard, ThinkingLoader, MessageActions, NumberTicker |
+| Tool trace and response | ThinkingState (Agents Kit), ToolCallCard, MessageActions, NumberTicker |
 | Login, navigation and empty views | TextReveal, ShimmerText, Avatar, GhostedChat, EmptyState |
 | Connection settings | Card, Badge, Button, Checkbox, Switch, TagInput, CodeBlock, Separator |
 | Report builder and notices | TextField, TextArea, NumberInput, ToggleGroup, NotificationStack |

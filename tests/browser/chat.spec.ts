@@ -78,14 +78,37 @@ test("a change needs a separate visual decision", async ({ page }) => {
   await expect(page.locator("aside input").first()).toBeFocused();
 });
 test("refresh while streaming reuses the turn", async ({ page }) => {
+  // Hold the first stream before text arrives, then reconnect on refresh.
+  await page.route("**/api/runs/*/events", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"type":"phase","phase":"reasoning-start"}\n\ndata: {"type":"text","output":"  "}\n\n',
+    }),
+  );
   await page.goto("/chat");
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
   await page.locator("input[type=password]").press("Enter");
   await page.locator("textarea").fill("CPU lab-edge");
   await page.locator("textarea").press("Enter");
   await page.waitForURL(/chat\/[a-f0-9-]+/);
+  const thinking = page.locator(".live-thinking");
+  await expect(thinking.locator("button").first()).toContainText(
+    "Analyzing the request",
+  );
+  await expect(page.locator(".answer")).toHaveCount(0);
+  await thinking.locator("button").first().click();
+  await expect(thinking.locator("button").first()).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await page.unroute("**/api/runs/*/events");
   await page.reload();
   await expect(page.locator(".answer")).toContainText("17%");
+  await expect(thinking).toHaveCount(0);
+  await expect(page.locator(".thread > article").last()).toHaveCSS(
+    "margin-bottom",
+    "0px",
+  );
   expect(await page.locator(".answer").count()).toBe(1);
 });
 test("device comparison, usage, settings and agents are reachable", async ({

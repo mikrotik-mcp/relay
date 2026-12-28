@@ -39,6 +39,7 @@ export interface ThinkingCodeTool {
 export interface ThinkingStateProps {
   variant?: ThinkingVariant
   title?: string
+  children?: React.ReactNode
   rows?: ThinkingRow[]
   reasoning?: string[]
   query?: string
@@ -55,6 +56,7 @@ export interface ThinkingStateProps {
 export function ThinkingState({
   variant = "steps",
   title,
+  children,
   rows = [],
   reasoning = [],
   query = "",
@@ -133,7 +135,7 @@ export function ThinkingState({
               transition={{ duration: reduceMotion ? 0 : 0.18 }}
               className="p-4"
             >
-              {variant === "steps" && (
+              {variant === "steps" && (children ??
                 <div className="divide-separator-border divide-y">
                   {rows.slice(0, visibleCount).map((row) => {
                     const Icon =

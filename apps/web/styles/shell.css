@@ -320,6 +320,16 @@ html[data-blur=true] .veil{backdrop-filter:blur(4px)}
 .shell .composer .prompt:focus-within{border-color:color-mix(in srgb,var(--sub) 28%,transparent)}
 .shell .prompt:after{display:none}
 .shell .thread>article{margin-bottom:20px}
+.shell .thread>article:last-child{margin-bottom:0}
+.shell .live-thinking{width:min(100%,36rem);border-color:var(--edge);background:var(--surface);overflow-wrap:anywhere}
+.shell .live-thinking>button{padding-inline:12px;min-height:38px}
+.shell .live-thinking>button>svg:first-child{color:var(--accent)}
+.shell .live-thinking>div{border-color:var(--edge)}
+@container (max-width:400px){
+ .live-thinking .ui-tclc__main{display:grid;gap:2px;grid-template-columns:minmax(0,1fr);padding-block:6px}
+ .live-thinking .ui-tclc__name{max-width:100%;white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){.shell .live-thinking .animate-spin{animation:none}}
 .shell .thread article[data-from=assistant]{padding-inline-start:0}
 .shell .thread .row:has(>.peer){padding-inline:0;color:var(--sub);min-height:21px}
 .shell .thread .row>.peer{position:static;width:20px;height:20px}

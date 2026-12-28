@@ -16,6 +16,8 @@ export function MemoryActions({
 }) {
   const t = useLang();
   const draft = row.config.memoryDraft;
+  const hasAnswer = !!row.output.trim();
+  if (!draft && !row.config.memoryReceipts?.length && !hasAnswer) return null;
   return (
     <div className="memory-actions">
       {draft && !row.config.memoryReceipts?.some((x) => x.suggestion) && (
@@ -42,7 +44,7 @@ export function MemoryActions({
             t(" · Check previous notes", " · یادداشت‌های قبلی را بررسی کنید")}
         </span>
       ))}
-      {row.output && (
+      {hasAnswer && (
         <button onClick={() => open({ row })}>
           <BookmarkPlus />
           {t("Save answer to MCP", "ذخیرهٔ پاسخ در MCP")}

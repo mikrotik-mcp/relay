@@ -1851,173 +1851,187 @@ function App() {
                         }}
                       />
                     )}
-                    {visible.map((r) => (
-                      <article key={r.key} id={r.key}>
-                        <time className="turn-time">{date(r.created)}</time>
-                        <Message from="user">
-                          <MessageContent>
-                            <div className="question" dir="auto">
-                              {r.config.mentions && (
-                                <MentionTags
-                                  groups={r.config.mentions}
-                                  servers={servers}
-                                />
-                              )}
-                              {r.input}
-                            </div>
-                          </MessageContent>
-                        </Message>
-                        <div className="row meta">
-                          {r.config.files?.map((k) => {
-                            const f = state.files.find((x) => x.key === k);
-                            return f ? (
-                              <a
-                                key={k}
-                                href={"/api/files/" + k}
-                                download={f.name}
-                              >
-                                {f.name}
-                              </a>
-                            ) : (
-                              <small key={k}>
-                                {t("File removed", "فایل حذف شده")}
-                              </small>
-                            );
-                          })}
-                          {rows.filter((x) => x.parent === r.parent).length >
-                            1 &&
-                            rows
-                              .filter((x) => x.parent === r.parent)
-                              .map((x, i) => (
-                                <B
-                                  key={x.key}
-                                  variant={
-                                    x.key === r.key ? "outline" : "ghost"
-                                  }
-                                  onClick={() => {
-                                    let leaf = x.key;
-                                    for (const child of rows)
-                                      if (child.parent === leaf)
-                                        leaf = child.key;
-                                    go("chat", chat, leaf);
-                                  }}
+                    {visible.map((r) => {
+                      const canRetry = !running && r.status !== "review";
+                      const hasAnswer = !!r.output.trim();
+                      return (
+                        <article key={r.key} id={r.key}>
+                          <time className="turn-time">{date(r.created)}</time>
+                          <Message from="user">
+                            <MessageContent>
+                              <div className="question" dir="auto">
+                                {r.config.mentions && (
+                                  <MentionTags
+                                    groups={r.config.mentions}
+                                    servers={servers}
+                                  />
+                                )}
+                                {r.input}
+                              </div>
+                            </MessageContent>
+                          </Message>
+                          <div className="row meta">
+                            {r.config.files?.map((k) => {
+                              const f = state.files.find((x) => x.key === k);
+                              return f ? (
+                                <a
+                                  key={k}
+                                  href={"/api/files/" + k}
+                                  download={f.name}
                                 >
-                                  {i + 1}
-                                </B>
-                              ))}
-                          <B
-                            variant="ghost"
-                            aria-label={t("Edit and branch", "ویرایش و انشعاب")}
-                            onClick={() => {
-                              draftText(r.input);
-                              chooseSkill(r.config.skill?.id ?? "");
-                              updateMentions(r.config.mentions ?? []);
-                              go("chat", chat, r.parent || "root");
-                              focus();
-                            }}
-                          >
-                            <PenLine />
-                          </B>
-                        </div>
-                        <Message from="assistant">
-                          <MessageContent>
-                            <div className="row">
-                              <Peer id={chat} />
-                              <strong>Relay</strong>
-                              <B
-                                variant="ghost"
-                                className="inspect-run"
-                                onClick={() => inspectRun(r.key)}
-                              >
-                                <PanelsTopLeft />
-                                {t("Inspect run", "بررسی اجرا")}
-                              </B>
-                              <small role="status">
-                                {!["done", "running"].includes(r.status) &&
-                                  statusName(r.status)}
-                              </small>
-                            </div>
-                            {r.config.skill && (
-                              <div>
-                                <span className="skill-used">
-                                  <Blocks />
-                                  {t("Skill used", "مهارت استفاده‌شده")} ·{" "}
-                                  {t(r.config.skill.name, r.config.skill.fa)} ·
-                                  v{r.config.skill.version}
-                                </span>
-                              </div>
-                            )}
-                            <Trace
-                              row={r}
-                              progress={progress}
-                              expanded={display.steps}
-                            />
-                            <EvidenceCharts
-                              items={r.evidence}
-                              hiddenTools={display.hiddenCharts}
-                            />
-                            <StreamingResponse
-                              status={
-                                r.status === "running"
-                                  ? "streaming"
-                                  : r.status === "failed"
-                                    ? "error"
-                                    : "complete"
-                              }
-                              showActions={false}
-                            >
-                              <div className="answer" dir="auto">
-                                <Answer>{r.output}</Answer>
-                              </div>
-                            </StreamingResponse>
-                            {allowNotes &&
-                              r.status === "done" &&
-                              servers.length > 0 && (
-                                <MemoryActions row={r} open={setMemo} />
+                                  {f.name}
+                                </a>
+                              ) : (
+                                <small key={k}>
+                                  {t("File removed", "فایل حذف شده")}
+                                </small>
+                              );
+                            })}
+                            {rows.filter((x) => x.parent === r.parent).length >
+                              1 &&
+                              rows
+                                .filter((x) => x.parent === r.parent)
+                                .map((x, i) => (
+                                  <B
+                                    key={x.key}
+                                    variant={
+                                      x.key === r.key ? "outline" : "ghost"
+                                    }
+                                    onClick={() => {
+                                      let leaf = x.key;
+                                      for (const child of rows)
+                                        if (child.parent === leaf)
+                                          leaf = child.key;
+                                      go("chat", chat, leaf);
+                                    }}
+                                  >
+                                    {i + 1}
+                                  </B>
+                                ))}
+                            <B
+                              variant="ghost"
+                              aria-label={t(
+                                "Edit and branch",
+                                "ویرایش و انشعاب",
                               )}
-                            {r.status !== "running" && (
-                              <MessageActions
-                                text={r.output}
-                                label={t("Response actions", "عملیات پاسخ")}
-                                actions={[
-                                  ...(r.output ? ["copy" as const] : []),
-                                  ...(!running && r.status !== "review"
-                                    ? ["regenerate" as const]
-                                    : []),
-                                ]}
-                                onRegenerate={() =>
-                                  void send(
-                                    r.input,
-                                    r.parent,
-                                    false,
-                                    undefined,
-                                    undefined,
-                                    r.config.mentions ??
-                                      (r.config.skill && r.config.mcp
-                                        ? [
-                                            {
-                                              mcp: r.config.mcp,
-                                              devices: r.config.devices,
-                                              revision:
-                                                servers.find(
-                                                  (p) => p.key === r.config.mcp,
-                                                )?.revision ?? "",
-                                              tools: [],
-                                            },
-                                          ]
-                                        : []),
-                                    r.config.skill?.id ?? "",
-                                  )
-                                }
+                              onClick={() => {
+                                draftText(r.input);
+                                chooseSkill(r.config.skill?.id ?? "");
+                                updateMentions(r.config.mentions ?? []);
+                                go("chat", chat, r.parent || "root");
+                                focus();
+                              }}
+                            >
+                              <PenLine />
+                            </B>
+                          </div>
+                          <Message from="assistant">
+                            <MessageContent>
+                              <div className="row">
+                                <Peer id={chat} />
+                                <strong>Relay</strong>
+                                <B
+                                  variant="ghost"
+                                  className="inspect-run"
+                                  onClick={() => inspectRun(r.key)}
+                                >
+                                  <PanelsTopLeft />
+                                  {t("Inspect run", "بررسی اجرا")}
+                                </B>
+                                <small role="status">
+                                  {!["done", "running"].includes(r.status) &&
+                                    statusName(r.status)}
+                                </small>
+                              </div>
+                              {r.config.skill && (
+                                <div>
+                                  <span className="skill-used">
+                                    <Blocks />
+                                    {t(
+                                      "Skill used",
+                                      "مهارت استفاده‌شده",
+                                    )} ·{" "}
+                                    {t(r.config.skill.name, r.config.skill.fa)}{" "}
+                                    · v{r.config.skill.version}
+                                  </span>
+                                </div>
+                              )}
+                              <Trace
+                                row={r}
+                                progress={progress}
+                                expanded={display.steps}
                               />
-                            )}
-                            {state.approvals
-                              .filter((a) => a.run === r.key)
-                              .map(review)}
-                          </MessageContent>
-                        </Message>
-                      </article>
-                    ))}
+                              <EvidenceCharts
+                                items={r.evidence}
+                                hiddenTools={display.hiddenCharts}
+                              />
+                              {hasAnswer && (
+                                <StreamingResponse
+                                  status={
+                                    r.status === "running"
+                                      ? "streaming"
+                                      : r.status === "failed"
+                                        ? "error"
+                                        : "complete"
+                                  }
+                                  showActions={false}
+                                >
+                                  <div className="answer" dir="auto">
+                                    <Answer>{r.output}</Answer>
+                                  </div>
+                                </StreamingResponse>
+                              )}
+                              {allowNotes &&
+                                r.status === "done" &&
+                                servers.length > 0 && (
+                                  <MemoryActions row={r} open={setMemo} />
+                                )}
+                              {r.status !== "running" &&
+                                (hasAnswer || canRetry) && (
+                                  <MessageActions
+                                    text={r.output}
+                                    label={t("Response actions", "عملیات پاسخ")}
+                                    actions={[
+                                      ...(hasAnswer ? ["copy" as const] : []),
+                                      ...(canRetry
+                                        ? ["regenerate" as const]
+                                        : []),
+                                    ]}
+                                    onRegenerate={() =>
+                                      void send(
+                                        r.input,
+                                        r.parent,
+                                        false,
+                                        undefined,
+                                        undefined,
+                                        r.config.mentions ??
+                                          (r.config.skill && r.config.mcp
+                                            ? [
+                                                {
+                                                  mcp: r.config.mcp,
+                                                  devices: r.config.devices,
+                                                  revision:
+                                                    servers.find(
+                                                      (p) =>
+                                                        p.key === r.config.mcp,
+                                                    )?.revision ?? "",
+                                                  tools: [],
+                                                },
+                                              ]
+                                            : []),
+                                        r.config.skill?.id ?? "",
+                                      )
+                                    }
+                                  />
+                                )}
+                              {state.approvals
+                                .filter((a) => a.run === r.key)
+                                .map(review)}
+                            </MessageContent>
+                          </Message>
+                        </article>
+                      );
+                    })}
                   </MessageScroller>
                   <div
                     className="composer"
