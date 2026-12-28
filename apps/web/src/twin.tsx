@@ -255,7 +255,7 @@ export default function MapPanel({
     };
   }, [base, revision, version, refresh, until]);
   const router = twin?.devices.find((d) => d.device === device);
-  if (!router || !twin)
+  if (!router || !twin || (until && twin.at !== until))
     return (
       <p role="status">
         {error

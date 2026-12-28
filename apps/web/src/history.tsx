@@ -4,6 +4,7 @@ import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button, useLang, download } from "./ui";
 import {
   units,
+  trend,
   hour,
   type Measure,
   type Sample,
@@ -31,7 +32,7 @@ export type Series = {
   failed: number;
   ports: string[];
 };
-const names: Record<Measure, [string, string]> = {
+export const names: Record<Measure, [string, string]> = {
   cpu: ["CPU", "پردازنده"],
   memory: ["Memory", "حافظه"],
   uptime: ["Uptime", "زمان روشن بودن"],
@@ -360,11 +361,13 @@ export default function Network({
       <div className="nt-row">
         <div>
           <h1>
-            {view === "health"
-              ? t("Health & alerts", "سلامت و هشدارها")
-              : view === "map"
-                ? t("Network map", "نقشهٔ شبکه")
-                : t("Network history", "تاریخچهٔ شبکه")}
+            {view === "replay"
+              ? t("Network replay", "بازپخش شبکه")
+              : view === "health"
+                ? t("Health & alerts", "سلامت و هشدارها")
+                : view === "map"
+                  ? t("Network map", "نقشهٔ شبکه")
+                  : t("Network history", "تاریخچهٔ شبکه")}
           </h1>
           <small>
             {t(
@@ -384,7 +387,7 @@ export default function Network({
         >
           <RefreshCw size={15} />
         </Button>
-        {role !== "viewer" && (
+        {view !== "replay" && role !== "viewer" && (
           <Button disabled={busy || !device || !config} onClick={sample}>
             <Activity size={16} />
             {busy
@@ -432,8 +435,30 @@ export default function Network({
             >
               {t("Health & alerts", "سلامت و هشدارها")}
             </button>
+            <button
+              aria-pressed={view === "replay"}
+              onClick={() => setView("replay")}
+            >
+              {t("Replay", "بازپخش")}
+            </button>
           </nav>
-          {view === "health" ? (
+          {view === "replay" ? (
+            <Replay
+              key={[base, config.revision, device, version].join("/")}
+              {...{ base, device, version }}
+              revision={config.revision}
+              devices={config.devices}
+              pick={(d) => {
+                pick(d);
+                onPort("");
+              }}
+              inspect={(name) => {
+                choose("rx");
+                onPort(name);
+                setView("history");
+              }}
+            />
+          ) : view === "health" ? (
             <Signals
               {...{ base, device, pick, version, providers }}
               revision={config.revision}
@@ -580,5 +605,256 @@ export default function Network({
         </>
       )}
     </div>
+  );
+}
+
+function Replay({
+  devices,
+  ...props
+}: Omit<React.ComponentProps<typeof MapPanel>, "readonly" | "until"> & {
+  devices: string[];
+}) {
+  const t = useLang(),
+    fa = t("en", "fa") === "fa";
+  const { device, revision, base, pick } = props;
+  const [hours, windowSize] = useState("24"),
+    [frames, load] = useState<Sample[]>(),
+    [cursor, seek] = useState(0),
+    [speed, rate] = useState("1"),
+    [playing, play] = useState(false),
+    [pin, save] = useState<Sample>(),
+    [field, choose] = useState<Measure>("cpu"),
+    [older, more] = useState<number>(),
+    [before, page] = useState<number>(),
+    [error, fail] = useState(false);
+  const length = frames?.length ?? 0;
+  useEffect(() => {
+    let active = true;
+    play(false);
+    load(undefined);
+    fail(false);
+    more(undefined);
+    const query = new URLSearchParams({ device, revision, hours });
+    if (before) query.set("before", String(before));
+    api(base + "/frames?" + query)
+      .then((r: { frames: Sample[]; older?: number }) => {
+        if (active) {
+          load(r.frames);
+          seek(Math.max(0, r.frames.length - 1));
+          more(r.older);
+          save((prev) => prev ?? r.frames[0]);
+        }
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [device, revision, hours, before, base]);
+  useEffect(() => {
+    if (!playing) return;
+    if (cursor >= length - 1) {
+      play(false);
+      return;
+    }
+    const timer = setTimeout(() => seek(cursor + 1), 1800 / Number(speed));
+    return () => clearTimeout(timer);
+  }, [playing, speed, cursor, length]);
+  const current = frames?.[cursor];
+  const stamp = (s: Sample) =>
+    new Date(s.at).toLocaleString(fa ? "fa-IR" : "en-GB");
+  function move(n: number) {
+    play(false);
+    seek(n);
+  }
+  const visible = frames?.slice(0, cursor + 1) ?? [];
+  return (
+    <>
+      <div className="nt-filters">
+        <FieldSelect
+          label={t("Replay router", "روتر بازپخش")}
+          options={devices.map((d) => [d, d])}
+          value={device}
+          onChange={pick}
+        />
+        <FieldSelect
+          label={t("Time window", "بازهٔ زمانی")}
+          options={[
+            ["1", "1h"],
+            ["24", "24h"],
+            ["168", "7d"],
+            ["720", "30d"],
+          ]}
+          value={hours}
+          onChange={(n) => {
+            page(undefined);
+            save(undefined);
+            windowSize(n);
+          }}
+        />
+        <FieldSelect
+          label={t("Playback speed", "سرعت پخش")}
+          options={["0.5", "1", "2", "4"].map((v) => [v, v + "×"])}
+          value={speed}
+          onChange={rate}
+        />
+        {older && (
+          <Button onClick={() => page(older)}>
+            {t("Earlier", "قدیمی‌تر")}
+          </Button>
+        )}
+        {before && (
+          <Button onClick={() => page(undefined)}>
+            {t("Latest", "جدیدترین")}
+          </Button>
+        )}
+      </div>
+      {!current || !frames || !pin ? (
+        <p role="status">
+          {error
+            ? t("Replay unavailable", "بازپخش در دسترس نیست")
+            : frames
+              ? t("No samples in this window", "نمونه‌ای در این بازه ثبت نشده")
+              : t("Loading…", "در حال بارگیری…")}
+        </p>
+      ) : (
+        <>
+          <section className="nt-watch">
+            <div className="nt-detail">
+              <time dateTime={new Date(current.at).toISOString()}>
+                <Clock3 size={15} />
+                {stamp(current)}
+              </time>
+              <b dir="ltr">
+                {cursor + 1} / {length}
+              </b>
+              {current.errors.length > 0 && (
+                <small>
+                  {t("Missing", "دادهٔ ناموجود")} · {current.errors.join(", ")}
+                </small>
+              )}
+            </div>
+            <input
+              type="range"
+              dir="ltr"
+              style={{ width: "100%", accentColor: "var(--accent)" }}
+              min={0}
+              max={length - 1}
+              aria-label={t("Recorded frame", "لحظهٔ ثبت")}
+              aria-valuetext={stamp(current)}
+              value={cursor}
+              onChange={(e) => move(Number(e.currentTarget.value))}
+            />
+            <div className="nt-filters">
+              <Button disabled={!cursor} onClick={() => move(cursor - 1)}>
+                {t("Previous", "قبلی")}
+              </Button>
+              <Button
+                disabled={length < 2}
+                onClick={() => {
+                  if (!playing && cursor === length - 1) seek(0);
+                  play(!playing);
+                }}
+              >
+                {playing ? t("Pause", "مکث") : t("Play", "پخش")}
+              </Button>
+              <Button
+                disabled={cursor === length - 1}
+                onClick={() => move(cursor + 1)}
+              >
+                {t("Next", "بعدی")}
+              </Button>
+              <Button
+                onClick={() => {
+                  save(current);
+                  play(false);
+                }}
+              >
+                {t("Pin baseline", "ثبت مبنای مقایسه")}
+              </Button>
+              <FieldSelect
+                label={t("Replay metric", "شاخص بازپخش")}
+                options={Object.entries(names).map(([v, label]) => [
+                  v,
+                  t(...label),
+                ])}
+                value={field}
+                onChange={(v) => choose(v as Measure)}
+              />
+            </div>
+            <small>
+              {t(
+                "One step per recorded sample. Gaps are not interpolated.",
+                "هر گام یک نمونهٔ ثبت‌شده است. فاصله‌های زمانی با دادهٔ تخمینی پر نمی‌شوند.",
+              )}
+            </small>
+          </section>
+          <div className="nt-row">
+            <b>
+              {t(...names[field])} · {t("At frame", "در این لحظه")}
+            </b>
+            <output dir="ltr">
+              {metricValue(current.values[field], field, fa)}
+            </output>
+          </div>
+          <Trace
+            key={current.id + field}
+            field={field}
+            series={{
+              start: Math.min(frames[0].at, current.at - 1),
+              end: current.at,
+              count: visible.length,
+              failed: visible.filter((s) => s.errors.length).length,
+              latest: current,
+              ports: [],
+              points: trend(visible, field, frames[0].at, current.at),
+            }}
+          />
+          <MapPanel {...props} readonly until={current.at} />
+          <div className="nt-table" dir="ltr">
+            <table>
+              <thead>
+                <tr>
+                  <th>{device}</th>
+                  <th>
+                    {t("Baseline", "مبنا")} · {stamp(pin)}
+                  </th>
+                  <th>{stamp(current)}</th>
+                  <th>Δ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(Object.keys(names) as Measure[]).map((k) => {
+                  const a = pin.values[k],
+                    b = current.values[k],
+                    diff =
+                      a === undefined || b === undefined ? undefined : b - a;
+                  return (
+                    <tr key={k} data-current={field === k}>
+                      <td>
+                        <button onClick={() => choose(k)}>
+                          {t(...names[k])}
+                        </button>
+                      </td>
+                      <td>{metricValue(a, k, fa)}</td>
+                      <td>{metricValue(b, k, fa)}</td>
+                      <td>
+                        {diff === undefined
+                          ? "—"
+                          : (diff > 0 ? "+" : diff < 0 ? "−" : "") +
+                            (units[k] === "%"
+                              ? +Math.abs(diff).toFixed(2) + " pp"
+                              : metricValue(Math.abs(diff), k, fa))}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
   );
 }

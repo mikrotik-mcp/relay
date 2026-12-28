@@ -46,3 +46,9 @@ Open Studio from the chat toolbar or a response. Context shows the recorded requ
 Create builds a trend or hourly UTC heatmap from English and Persian metric names, a time window and an unambiguous router alias. Check the editable selectors before saving. Charts read stored history every 30 seconds. Canvas holds up to 48 resizable charts, notes, messages and tool results per login. Messages link back to accessible runs. Drag the title, select a widget for resize handles and use Save layout. NOC opens a full-screen display. A widget can also open in document picture-in-picture or a popup where supported. Devices opens a split view with chat. Command-Shift-P or Control-Shift-P opens global search.
 
 Validated CPU trends and traffic heatmaps for all three real routers without requesting new tool calls. The isolated suite exercises branching, dashboard persistence, layout conflicts, NOC, floating widgets and two metered fixture models with a third synthesis call. Real report content was not submitted to external providers for council testing.
+
+## 5. Replay
+
+Network → Replay reads completed samples from the selected connection revision. Pick a router, time window and speed. Play steps through up to 240 actual samples at a time. Earlier loads the preceding page. Pin a baseline before changing pages to keep it for comparison. The map uses only samples available at the cursor within the previous 24 hours. Previously removed manual links are not reconstructed. A missing measurement has no delta. Percentage changes are in percentage points.
+
+The boundary test verifies that a sample cannot appear before it finishes. Playback, pinning and the narrow layout passed in Chromium. Real data from all three routers was compared to the map and per-frame CPU readings, including gaps during MCP timeouts. Playback issued GET requests only.

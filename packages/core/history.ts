@@ -32,6 +32,7 @@ export const units = {
 export type Measure = keyof typeof units;
 export type Sample = {
   at: number;
+  finished?: number;
   id: string;
   source: "manual" | "watch";
   values: Partial<Record<Measure, number>>;
@@ -41,6 +42,9 @@ export type Sample = {
   errors: SampleTool[];
   times: Partial<Record<SampleTool, number>>;
 };
+export function frameTime(s: Sample) {
+  return Math.max(s.at, s.finished ?? 0, ...Object.values(s.times));
+}
 export const hour = 3600000;
 export const retention = 30 * 24 * hour;
 

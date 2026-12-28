@@ -15,6 +15,7 @@ import {
   units,
   trend,
   hourlyTrend,
+  frameTime,
   type Measure,
 } from "../../packages/core/history";
 
@@ -133,6 +134,37 @@ const endPoint = z.strictObject({
   device: alias,
   port: z.string().regex(/^[\w.-][\w. -]{0,62}$/),
 });
+metrics.get("/:mcp/frames", async (c) => {
+  const { revision, device, hours, before } = z
+    .strictObject({
+      revision: id,
+      device: alias,
+      hours: z.coerce.number().int().min(1).max(720),
+      before: z.coerce.number().int().positive().optional(),
+    })
+    .parse(c.req.query());
+  const now = Date.now(),
+    end = Math.min(now, (before ?? now + 1) - 1);
+  const rows = (
+    await history(
+      c.get("scope"),
+      id.parse(c.req.param("mcp")),
+      revision,
+      device,
+      now - hours * hour,
+      end,
+      false,
+    )
+  )
+    .map((s) => ({ ...s, at: frameTime(s) }))
+    .filter((s) => s.at <= end)
+    .sort((a, b) => a.at - b.at);
+  const frames = rows.slice(-240);
+  return c.json({
+    frames,
+    older: rows.length > frames.length ? frames[0].at : undefined,
+  });
+});
 metrics.get("/:mcp/twin", async (c) => {
   const scope = c.get("scope"),
     key = id.parse(c.req.param("mcp"));
@@ -159,7 +191,12 @@ metrics.get("/:mcp/twin", async (c) => {
       at - 24 * hour,
       at,
     );
-    devices.push(describeDevice(device, rows));
+    devices.push(
+      describeDevice(
+        device,
+        rows.filter((s) => frameTime(s) <= at),
+      ),
+    );
   }
   const stored = await get(scope, "map-links", key + "/" + revision);
   const links: Link[] = stored?.data.links ?? [];

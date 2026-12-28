@@ -196,6 +196,7 @@ export async function capture(
     }
     await allowed(scope, mcp, revision, [device]);
     if (version) await checkWatch(scope, mcp, version);
+    sample.finished = Date.now();
     await recordSample(scope, mcp, revision, device, sample);
     await evaluateAlerts(scope, mcp, revision, device, () =>
       history(scope, mcp, revision, device, at - 24 * hour, at, false),
