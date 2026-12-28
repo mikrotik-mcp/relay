@@ -1,6 +1,6 @@
 import { Answer } from "../answer";
 import { readableDurations } from "../duration";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Download,
   FileText,
@@ -40,8 +40,82 @@ import {
 import { Button as B, useLang, download } from "../ui";
 import { localTime, type Run } from "./index";
 
-// The canvas is generated from recorded values. Model text never becomes executable markup.
-function summary(title: string, row: Run["row"], fa: boolean) {
+// Match dir="auto" for canvas text and quotes with independently directed paragraphs.
+function direction(text: string) {
+  const span = document.createElement("span");
+  span.dir = "auto";
+  span.textContent = text;
+  return span.matches(":dir(rtl)") ? "rtl" : "ltr";
+}
+
+// Copy only text and document structure. Never export live controls, URLs or event attributes.
+function printable(source: Element) {
+  const copy = document.createElement("article");
+  function append(node: Node, parent: Element) {
+    if (node instanceof Text) return parent.append(node.data);
+    if (!(node instanceof HTMLElement) || node.hidden) return;
+    if (node.classList.contains("katex")) {
+      parent.append(
+        node.querySelector("annotation")?.textContent ?? node.innerText,
+      );
+      return;
+    }
+    if (node instanceof HTMLInputElement && node.type === "checkbox") {
+      parent.append(node.checked ? "☑ " : "☐ ");
+      return;
+    }
+    const tag = node.localName;
+    if (
+      /^(p|h[1-6]|blockquote|strong|em|del|ul|ol|li|pre|code|br|hr|table|thead|tbody|tr|th|td|time|bdi|footer)$/.test(
+        tag,
+      )
+    ) {
+      const el = document.createElement(tag);
+      if (/^(p|h[1-6]|li|th|td)$/.test(tag)) el.dir = "auto";
+      if (tag === "blockquote") el.dir = direction(node.textContent ?? "");
+      if (el instanceof HTMLOListElement && node instanceof HTMLOListElement)
+        el.start = node.start;
+      if (tag === "time") parent.append(" ");
+      parent.append(el);
+      parent = el;
+    }
+    node.childNodes.forEach((child) => append(child, parent));
+  }
+  source.childNodes.forEach((child) => append(child, copy));
+  return copy;
+}
+
+// Use the browser's bidi and inline layout for the five-line Markdown snapshot.
+async function drawBrief(c: CanvasRenderingContext2D, brief: HTMLElement) {
+  const body = new XMLSerializer().serializeToString(brief);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="912" height="360">
+    <foreignObject width="912" height="360"><div xmlns="http://www.w3.org/1999/xhtml">
+    <style>
+    article{font:26px/72px system-ui,sans-serif;color:white;overflow-wrap:anywhere}
+    *{margin:0;padding:0;font-size:inherit;line-height:inherit}
+    li{list-style-position:inside}li::marker,strong,h1,h2,h3{color:#8ce5ce}
+    code,time,pre{direction:ltr;unicode-bidi:isolate}code{background:#243c49;padding:3px 8px;border-radius:6px;font-size:23px}
+    table{width:100%;table-layout:fixed}th,td{text-align:start}
+    </style>${body}</div></foreignObject></svg>`;
+  const img = new window.Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  try {
+    await img.decode();
+    c.drawImage(img, 44, 157);
+    return c.canvas.toDataURL();
+  } catch {
+    // A browser can decode foreignObject but still block reading the canvas.
+    return null;
+  }
+}
+
+async function summary(
+  title: string,
+  row: Run["row"],
+  fa: boolean,
+  brief: HTMLElement,
+  plain = false,
+): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = 1000;
   canvas.height = 550;
@@ -65,24 +139,44 @@ function summary(title: string, row: Run["row"], fa: boolean) {
   c.fillText(localTime(row.created), x(192), 60, 670);
   c.fillStyle = "white";
   c.font = "600 40px Inter, Estedad, sans-serif";
-  c.fillText(title.slice(0, 100), x(44), 128, 904);
-  const lines = row.evidence.length
-    ? row.evidence.slice(0, 5).map((e) => [e.device, e.tool, e.value])
-    : ((row.output || row.input)
-        .match(/.{1,55}/gu)
-        ?.slice(0, 5)
-        .map((v) => ["", "", v]) ?? []);
-  lines.forEach(([name, tool, value], i) => {
+  c.direction = direction(title);
+  c.textAlign = "start";
+  c.fillText(title.slice(0, 100), c.direction === "rtl" ? 956 : 44, 128, 904);
+  if (!row.evidence.length) {
+    if (!plain) {
+      const rich = await drawBrief(c, brief);
+      if (rich) return rich;
+      return summary(title, row, fa, brief, true);
+    }
+    c.font = "24px Estedad, sans-serif";
+    Array.from(
+      brief.querySelectorAll("p:not(li p),h1,h2,h3,h4,h5,h6,li,pre,tr"),
+    )
+      .slice(0, 5)
+      .forEach((el, i) => {
+        c.direction = direction(el.textContent ?? "");
+        c.fillText(
+          el.textContent ?? "",
+          c.direction === "rtl" ? 956 : 44,
+          201 + i * 72,
+          912,
+        );
+      });
+  }
+  c.textAlign = fa ? "right" : "left";
+  row.evidence.slice(0, 5).forEach(({ device: name, tool, value }, i) => {
     const y = 157 + i * 72;
     c.fillStyle = "#ffffff24";
     c.fillRect(44, y, 912, 1);
     c.fillStyle = "#8ce5ce";
+    c.direction = "ltr";
     c.font = "600 21px Inter, Estedad, sans-serif";
     c.fillText(name, x(44), y + 31, 257);
     c.font = "16px monospace";
     c.fillStyle = "#afc7dc";
     c.fillText(tool, x(44), y + 54, 257);
     c.fillStyle = "#ffffff";
+    c.direction = direction(value);
     c.font = "22px Inter, Estedad, sans-serif";
     c.fillText(
       readableDurations(value, fa),
@@ -107,10 +201,30 @@ export default function Report({ row, state, visit, draft }: Run) {
     [selection, select] = useState(""),
     [confirm, ask] = useState(false);
   const fa = t("en", "fa") === "fa";
-  const image = useMemo(
-    () => summary(style.title, row, fa),
-    [style.title, row, fa],
-  );
+  const report = useRef<HTMLDivElement>(null);
+  const brief = useRef<HTMLDivElement>(null);
+  const [image, setImage] = useState("");
+  const [html, setHtml] = useState("");
+  useLayoutEffect(() => {
+    let active = true;
+    setImage("");
+    summary(style.title, row, fa, printable(brief.current!)).then((src) => {
+      if (active) setImage(src);
+    });
+    return () => {
+      active = false;
+    };
+  }, [style.title, row, fa]);
+  useLayoutEffect(() => {
+    if (file !== "print.html") return;
+    const article = printable(report.current!);
+    setHtml(`<!doctype html><meta charset="utf-8"><style>
+      body{font:${style.size}px/1.8 system-ui;padding:20px;overflow-wrap:anywhere}
+      code,pre,time{direction:ltr;unicode-bidi:isolate}pre,footer{white-space:pre-wrap}
+      table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px;text-align:start}
+      ul,ol{padding-inline:1.75em}blockquote{margin:0;padding-inline-start:1em;border-inline-start:3px solid #aaa}
+    </style><body>${article.outerHTML}</body>`);
+  }, [file, style, row, fa]);
   const md = [
     "# " + style.title,
     localTime(row.created),
@@ -140,16 +254,10 @@ export default function Report({ row, state, visit, draft }: Run) {
     ["summary.png", ImageIcon, t("Snapshot", "تصویر خلاصه")],
     ["print.html", Printer, t("Print view", "نسخهٔ چاپی")],
   ] as const;
-  const plain = document.createElement("div");
-  plain.textContent = readableDurations(md, fa);
-  const html =
-    '<!doctype html><meta charset="utf-8"><style>body{font:' +
-    style.size +
-    'px/1.8 system-ui;padding:20px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}</style><body dir="auto">' +
-    plain.innerHTML +
-    "</body>";
   const body =
     file === "report.md" ? md : file === "observations.json" ? json : html;
+  const captureSelection = () =>
+    select(getSelection()?.toString().slice(0, 1600) ?? "");
   function save() {
     if (file === "summary.png") {
       const a = document.createElement("a");
@@ -194,7 +302,9 @@ export default function Report({ row, state, visit, draft }: Run) {
               </ArtifactTitle>
               <B
                 className="rw-primary"
-                disabled={row.status === "running"}
+                disabled={
+                  row.status === "running" || (file === "summary.png" && !image)
+                }
                 variant="outline"
                 onClick={() => ask(!confirm)}
               >
@@ -217,7 +327,10 @@ export default function Report({ row, state, visit, draft }: Run) {
                 onDecline={() => ask(false)}
               />
             )}
-            <ArtifactContent>
+            <ArtifactContent
+              onMouseUp={captureSelection}
+              onTouchEnd={captureSelection}
+            >
               {file === "print.html" ? (
                 <WebPreview className="kit-preview">
                   <WebPreviewBody
@@ -227,7 +340,7 @@ export default function Report({ row, state, visit, draft }: Run) {
                     title={style.title}
                   />
                 </WebPreview>
-              ) : file === "summary.png" ? (
+              ) : file === "summary.png" && image ? (
                 <ImageGeneration
                   status="complete"
                   label={style.title}
@@ -244,37 +357,33 @@ export default function Report({ row, state, visit, draft }: Run) {
                     )}
                   />
                 </ImageGeneration>
-              ) : (
+              ) : file === "observations.json" ? (
+                <pre dir="ltr">{body}</pre>
+              ) : null}
+              {(file === "report.md" || file === "print.html") && (
                 <div
+                  ref={report}
+                  hidden={file === "print.html"}
                   style={{ fontSize: style.size }}
-                  onMouseUp={() =>
-                    select(getSelection()?.toString().slice(0, 1600) ?? "")
-                  }
-                  onTouchEnd={() =>
-                    select(getSelection()?.toString().slice(0, 1600) ?? "")
-                  }
                 >
-                  {file === "report.md" ? (
-                    <JSXPreview
-                      jsx="<article><p>{date}</p><h2>{title}</h2><blockquote>{question}</blockquote><div>{answer}</div><footer>{observations}</footer></article>"
-                      bindings={{
-                        title: style.title,
-                        date: localTime(row.created),
-                        question: row.input,
-                        answer: <Answer>{row.output}</Answer>,
-                        observations: row.evidence
-                          .map(
-                            (e) =>
-                              e.device + " · " + readableDurations(e.value, fa),
-                          )
-                          .join("\n"),
-                      }}
-                    >
-                      <JSXPreviewContent className="kit-print" />
-                    </JSXPreview>
-                  ) : (
-                    <pre dir="ltr">{body}</pre>
-                  )}
+                  <JSXPreview
+                    jsx='<article><p dir="auto">{date}</p><h2 dir="auto">{title}</h2><blockquote dir={questionDir}>{question}</blockquote><div>{answer}</div><footer>{observations}</footer></article>'
+                    bindings={{
+                      title: style.title,
+                      date: localTime(row.created),
+                      questionDir: direction(row.input),
+                      question: <Answer breaks>{row.input}</Answer>,
+                      answer: <Answer breaks>{row.output}</Answer>,
+                      observations: row.evidence.map((e, i) => (
+                        <p key={i} dir="auto">
+                          <bdi>{e.device}</bdi> ·{" "}
+                          <bdi>{readableDurations(e.value, fa)}</bdi>
+                        </p>
+                      )),
+                    }}
+                  >
+                    <JSXPreviewContent className="kit-print answer" />
+                  </JSXPreview>
                 </div>
               )}
             </ArtifactContent>
@@ -300,8 +409,11 @@ export default function Report({ row, state, visit, draft }: Run) {
             content={{
               type: "source-brief",
               title: style.title,
-              summary:
-                readableDurations(row.output.slice(0, 190), fa) || row.input,
+              summary: (
+                <div className="answer rw-brief" ref={brief}>
+                  <Answer breaks>{row.output || row.input}</Answer>
+                </div>
+              ),
               sources: row.evidence.map((e, i) => ({
                 id: String(i),
                 title: e.device,
@@ -358,7 +470,7 @@ export default function Report({ row, state, visit, draft }: Run) {
               }}
             />
           </div>
-          {file !== "summary.png" && (
+          {file !== "summary.png" && image && (
             <AgentScreen
               title={t("Summary image", "تصویر خلاصه")}
               description={t(

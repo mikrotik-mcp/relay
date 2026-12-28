@@ -173,8 +173,16 @@ html.dark .run-workspace {
 .rw-formats small{display:block;font-weight:400;text-align:start;line-height:1.55}
 .rw-report .rw-artifact{border-color:var(--rw-rule);border-radius:16px;box-shadow:none;background:var(--rw-card)}
 .rw-artifact>div:first-child{background:var(--rw-soft);border-color:var(--edge)}
-.rw-artifact .kit-print{white-space:normal;line-height:1.65;padding:clamp(0px,1vw,16px)}
-.rw-artifact .kit-print h2{color:var(--ink);font-size:1.6em;line-height:1.3}
+.rw-artifact .kit-print{white-space:normal;font-size:inherit;line-height:1.65;padding:clamp(0px,1vw,16px)}
+.rw-artifact .kit-print article>h2{color:var(--ink);font-size:1.6em;line-height:1.3}
+.rw-report .generated-result header{height:auto;flex-wrap:wrap;gap:8px;padding:0 0 10px;background:transparent}
+.rw-report .generated-result h3{margin:0;overflow-wrap:anywhere}
+.rw-report .rw-brief{font-size:inherit;line-height:1.75;max-height:14em;overflow:auto;padding:0}
+.rw-report .answer{overflow-wrap:anywhere;text-align:start}
+.rw-report .answer :is(h1,h2,h3,h4,h5,h6){unicode-bidi:plaintext}
+.rw-report .answer :not(pre)>code{background:var(--rw-soft);padding:.1em .35em;border-radius:4px}
+.rw-report .answer :is(p,ul,ol)+p{margin-top:.65em}
+.rw-report .kit-print footer:empty{display:none}
 .rw-artifact .kit-print article>p:first-child{font-size:.8em;color:var(--sub)}
 .rw-artifact .kit-print blockquote{font-size:.9em;padding:11px 16px;border-inline-start:3px solid var(--rw-blue);color:var(--sub);background:var(--rw-base)}
 .rw-artifact .kit-print footer{font-size:.82em;line-height:1.7;white-space:pre-line;color:var(--sub);border-top:1px solid var(--edge);padding:16px 0 0}

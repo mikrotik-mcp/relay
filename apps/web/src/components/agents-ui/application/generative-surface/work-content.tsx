@@ -73,7 +73,7 @@ export type GeneratedWorkContent =
   | {
       type: "source-brief"
       title: string
-      summary: string
+      summary: React.ReactNode
       sources: GeneratedBriefSource[]
     }
 
@@ -357,12 +357,12 @@ function SourceBriefContent({
     <div>
       <header>
         <p className="text-text-secondary text-xs font-medium">{document.documentElement.lang==="fa"?"خلاصهٔ منابع":"Source brief"}</p>
-        <h3 className="mt-1 text-sm font-medium tracking-tight">
+        <h3 dir="auto" className="mt-1 text-sm font-medium tracking-tight">
           {content.title}
         </h3>
       </header>
-      <p className="mt-4 text-[13px] leading-[1.55]">{content.summary}</p>
-      <div className="divide-separator-border border-separator-border mt-5 divide-y border-y">
+      <div className="mt-4 text-[13px] leading-[1.55]">{content.summary}</div>
+      <div className="divide-separator-border border-separator-border mt-5 divide-y border-y empty:hidden">
         {content.sources.map((source, index) => (
           <button
             key={source.id}

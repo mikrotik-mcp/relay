@@ -69,6 +69,88 @@ test("compose surfaces keep a shared draft and submit through the conversation",
   expect(errors).toEqual([]);
 });
 
+test("the report, source brief and exports keep mixed-direction Markdown readable", async ({
+  page,
+}) => {
+  await page.locator("textarea").fill("CPU and uptime for lab-edge");
+  await page.locator("textarea").press("Enter");
+  await expect(page.locator(".answer")).toContainText("17");
+  const chat = new URL(page.url()).pathname.split("/").at(-1);
+  const output = [
+    "**پیش‌نویس یادداشت MCP**",
+    "",
+    "- دستگاه: `home-ax3`",
+    "- نوع: `preference`",
+    "- گزارش ترافیک بر حسب Mbps",
+    "",
+    "Awaiting confirmation.",
+    "",
+    "جزئیات ".repeat(30) + "**پایان**",
+    "![external](https://example.invalid/a.png) <script>alert(1)</script>",
+  ].join("\n");
+  await page.route("**/api/chats/" + chat, async (route) => {
+    const response = await route.fetch();
+    const [row] = await response.json();
+    await route.fulfill({
+      response,
+      json: [
+        {
+          ...row,
+          input: "برای روتر یک یادداشت MCP بنویس.",
+          output,
+          evidence: [],
+        },
+      ],
+    });
+  });
+  await page.reload();
+  await page.locator(".inspect-run").first().click();
+  const run = page.locator(".run-workspace");
+  await run.locator("[data-view=report]").click();
+  await expect(run.locator(".kit-print blockquote")).toHaveCSS(
+    "direction",
+    "rtl",
+  );
+  for (const section of [run.locator(".kit-print"), run.locator(".rw-brief")]) {
+    await expect(section.locator("li")).toHaveCount(3);
+    await expect(section.locator("li").first()).toHaveCSS("direction", "rtl");
+    await expect(section.locator("code").first()).toHaveCSS("direction", "ltr");
+    await expect(section.getByText("Awaiting confirmation.")).toHaveCSS(
+      "direction",
+      "ltr",
+    );
+    await expect(section.locator("strong").last()).toHaveText("پایان");
+    await expect(section.locator("img,script")).toHaveCount(0);
+  }
+  const thumbnail = run.locator(".rw-report img").first();
+  await expect(thumbnail).toHaveJSProperty("naturalWidth", 1000);
+  // The short Persian heading starts at the right, independent of the English UI.
+  const ink = await thumbnail.evaluate((img: HTMLImageElement) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1000;
+    canvas.height = 550;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    return [44, 656].map((x) =>
+      ctx
+        .getImageData(x, 157, 300, 72)
+        .data.some((v, i) => i % 4 === 1 && v > 150),
+    );
+  });
+  expect(ink).toEqual([false, true]);
+  const preview = await thumbnail.getAttribute("src");
+  await run.getByText("summary.png", { exact: true }).click();
+  await expect(run.locator(".rw-artifact img").first()).toHaveAttribute(
+    "src",
+    preview!,
+  );
+  await run.getByText("print.html", { exact: true }).click();
+  const print = run.frameLocator("iframe");
+  await expect(print.locator("blockquote p")).toHaveCSS("direction", "rtl");
+  await expect(print.locator("li code").first()).toHaveText("home-ax3");
+  await expect(print.locator("script,img")).toHaveCount(0);
+});
+
 test("mobile composer attaches a file once and retains the draft on close", async ({
   page,
 }) => {
