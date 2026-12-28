@@ -7,6 +7,33 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/settings\/providers$/);
   await expect(page.locator(".providers")).toBeVisible();
 });
+test("provider hover reaches both edges in either direction", async ({
+  page,
+}) => {
+  for (const [width, dir] of [
+    [1166, "ltr"],
+    [360, "rtl"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page
+      .locator("html")
+      .evaluate((el, d) => el.setAttribute("dir", d), dir);
+    const rows = page.locator(".provider-row");
+    for (const row of [rows.first(), rows.nth(1), rows.last()]) {
+      await row.hover();
+      const bounds = await row.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const group = el.parentElement!.getBoundingClientRect();
+        return [rect.left - group.left, group.right - rect.right];
+      });
+      expect(bounds).toEqual([1, 1]);
+      await expect(row).toHaveCSS("background-color", "rgba(20, 20, 20, 0.05)");
+      await expect(row).toHaveCSS("transition-duration", "0s");
+      await expect(row).toHaveCSS("border-radius", "8px");
+    }
+  }
+});
+
 test("provider catalog, custom endpoints and MCP settings are separate", async ({
   page,
 }) => {

@@ -1,3 +1,4 @@
+.settings,.provider-dialog{--row-hover:light-dark(rgb(20 20 20/.05),rgb(255 255 255/.06))}
 .settings {
   display:grid;
   height:100%;
@@ -5,7 +6,8 @@
   font-size:14px;
   line-height:1.48;
   --control:light-dark(#fff,#242424);
-  --rule:light-dark(#00000010,#ffffff0a);
+  --rule:light-dark(rgb(20 20 20/.07),rgb(255 255 255/.035));
+  --row-inset:16px;
   --blue:light-dark(#0669dc,#087efa);
 }
 .pref-menu{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--rule);padding:14px 8px 0}
@@ -19,12 +21,12 @@
 .pref-list,.pref-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--wash) transparent}
 .pref-list{flex:1;padding-block:16px}
 .pref-list small{display:block;color:var(--sub);margin:16px 8px 6px;font-size:12px}
-.shell .page .pref-menu button{display:flex;align-items:center;gap:8px;min-height:28px;padding:4px 8px;line-height:20px;text-align:start;width:100%;margin-bottom:2px;color:var(--ink);font-size:13px;border-radius:8px}
+.shell .page .pref-menu button{display:flex;align-items:center;gap:8px;min-height:28px;padding:4px 8px;line-height:20px;text-align:start;width:100%;margin-bottom:2px;color:var(--ink);font-size:13px;border-radius:8px;transition:none}
 .shell .page .pref-search button{padding:0;width:20px;justify-content:center;margin:0}
-.shell .page .pref-menu button:hover{background:var(--edge)}
+.shell .page .pref-menu button:hover{background:var(--row-hover)}
 .shell .page .pref-menu button[aria-current=page]{background:var(--raised);font-weight:500}
 .pref-menu button[aria-current=page] svg{color:inherit}
-.shell .page button.pref-server{border-top:1px solid var(--rule);margin:0 -8px;width:auto;min-height:50px;border-radius:0;padding:10px 16px}
+.shell .page button.pref-server{border-top:1px solid var(--rule);margin:0 -8px;width:auto;max-width:none;min-height:50px;border-radius:0;padding:10px 16px}
 .pref-server svg:last-child{margin-inline-start:auto}
 [dir=rtl] .pref-server svg:last-child{transform:scaleX(-1)}
 .pref-scroll{padding:22px clamp(16px,3vw,44px) 60px;scroll-padding:20px;container-type:inline-size}
@@ -37,6 +39,12 @@
 .pref-content .sheet h2{font-size:16px}
 .pref-content .plan-link,.pref-content .profile-form{background:var(--surface)}
 .pref-row{min-width:0;display:flex;gap:20px;justify-content:space-between;align-items:center;min-height:56px;padding-block:10px}
+.pref-group>div:has(>.provider-row,>.pref-row,>.connection){padding-inline:0}
+.pref-group>div:not(.registry-results):has(>.provider-row,>.connection,>.pref-row){overflow:hidden}
+.pref-group :is(.pref-row,.connection,.extra-urls){padding-inline:var(--row-inset)}
+@media (hover:hover){
+ .pref-group :is(.connection,.pref-row:has(button:enabled)):hover,.file-items[data-grid=false]>div:hover{background:var(--row-hover)}
+}
 .pref-row+.pref-row{border-block-start:1px solid var(--rule)}
 .pref-row p,.pref-content .sheet p{color:var(--sub);font-size:13px;margin:2px 0 0;line-height:1.55}
 .pref-row select{flex:none;padding-inline:9px 5px;width:168px;max-width:100%;height:32px;background:var(--control);border:1px solid var(--edge);border-radius:8px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
@@ -75,7 +83,7 @@
 @container(max-width:450px){
  .pref-row:has(select,.swatches,.voice-rate){flex-direction:column;align-items:start}
  .pref-row select{width:100%}
- .pref-group>div{padding-inline:12px}
+ .pref-group>div{--row-inset:12px;padding-inline:var(--row-inset)}
  .pref-content>h2{font-size:21px}
  .pref-row kbd{padding-inline:4px}
 }
@@ -107,6 +115,7 @@
 .file-items[data-grid=true]{grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:12px}
 .file-items>div,.file-items a{display:flex;gap:10px;align-items:center;min-width:0}
 .file-items>div{justify-content:space-between;border-block-end:1px solid var(--edge);padding-block:6px;position:relative}
+.file-items[data-grid=false]>div{padding-inline:10px;border-radius:8px}
 .file-items a{color:inherit;flex:1}
 .file-items bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .file-items[data-grid=true]>div{padding:26px 12px 12px;background:var(--surface);border:0;border-radius:12px}
