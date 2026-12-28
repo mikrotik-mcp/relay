@@ -18,7 +18,8 @@ import { MentionTags, readCount } from "./mentions";
 import { neonModel } from "../../../packages/core/live";
 import type { Mention } from "../../../packages/core/contracts";
 import { Direction } from "radix-ui";
-import { motion, MotionConfig } from "motion/react";
+import { motion, MotionConfig, useReducedMotion } from "motion/react";
+import { peers, peerIndex, peerImage } from "./peers";
 import { Chassis, CpuReading } from "./visuals";
 import {
   Blocks,
@@ -120,13 +121,31 @@ import "../styles/shell.css";
 import "../styles/providers.css";
 import "../styles/chat-memory.css";
 
-function peerIndex(id: string) {
-  return (parseInt(id[0], 16) || 0) % 7;
-}
 function Peer({ id = "" }: { id?: string }) {
   const n = peerIndex(id);
+  return <img alt="" className="peer" data-peer={n % 7} src={peerImage(n)} />;
+}
+
+function ActivePeer({ id }: { id: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const host = ref.current;
+    if (!host || reduced) return;
+    const bot = document.createElement("mochi-bot");
+    for (const [name, value] of Object.entries(peers[peerIndex(id)]))
+      bot.setAttribute(name, value);
+    bot.setAttribute("size", "64");
+    bot.setAttribute("fps", "18");
+    host.append(bot);
+    // Keep the still visible until the first frame, including on devices without WebGL.
+    void import("mochiz-world").catch(() => bot.remove());
+    return () => bot.remove();
+  }, [id, reduced]);
   return (
-    <img alt="" className="peer" data-peer={n} src={"/peers/" + n + ".webp"} />
+    <span ref={ref} className="active-peer" aria-hidden inert>
+      <Peer id={id} />
+    </span>
   );
 }
 const Reports = lazy(async () => ({
@@ -1525,7 +1544,11 @@ function App() {
                                 if (!item) return null;
                                 return (
                                   <>
-                                    <Peer id={id} />
+                                    {id === chat && !display.reduce ? (
+                                      <ActivePeer id={id} />
+                                    ) : (
+                                      <Peer id={id} />
+                                    )}
                                     <time>
                                       {new Date(
                                         item.updated,
@@ -2110,7 +2133,7 @@ function App() {
                                       (p) => !prefs.disabled.includes(p.key),
                                     ),
                                   },
-                                  avatar: "/peers/" + peerIndex(chat) + ".webp",
+                                  avatar: peerImage(peerIndex(chat)),
                                   servers,
                                   mcp,
                                   device,

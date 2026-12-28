@@ -1,4 +1,5 @@
 import { Elapsed } from "./elapsed";
+import { peerImage } from "./peers";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -295,7 +296,7 @@ export function Welcome({
     <div className="welcome network-start">
       <div className="team" aria-hidden>
         {[1, 0, 3].map((n) => (
-          <img key={n} alt="" src={"/peers/" + n + ".webp"} />
+          <img key={n} alt="" src={peerImage(n)} />
         ))}
       </div>
       <button className="open-desk" onClick={open}>

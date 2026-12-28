@@ -458,6 +458,12 @@ test("conversation previews, the navigation rail and the history toggle keep the
     "src",
     (await page.locator("header .peer").getAttribute("src")) as string,
   );
+  await expect(active.locator(".peer")).toHaveJSProperty("naturalWidth", 192);
+  await expect(active.locator("mochi-bot")).toHaveAttribute(
+    "render-style",
+    "plush",
+  );
+  await expect(page.locator("mochi-bot")).toHaveCount(1);
   await page.getByRole("button", { name: "Hide sidebar" }).click();
   await expect(page.locator("aside")).toHaveCount(0);
   const rail = page.getByRole("navigation", { name: "Workspace" });
@@ -476,4 +482,8 @@ test("conversation previews, the navigation rail and the history toggle keep the
   await expect(page.locator(".manage-chat")).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(active.locator(".preview")).toHaveText(input);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(active.locator(".peer")).toBeVisible();
+  await expect(page.locator("mochi-bot")).toHaveCount(0);
 });
