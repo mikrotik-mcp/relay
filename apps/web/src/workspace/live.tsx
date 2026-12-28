@@ -1,3 +1,4 @@
+import { FieldSelect } from "@/components/ui/field-select";
 import { neonCall } from "./neon";
 import { languageFor } from "../asr";
 import { useState, useRef, useEffect } from "react";
@@ -629,19 +630,19 @@ export default function Live({
                 <label>
                   <Router />
                   <bdi>{server?.name}</bdi>
-                  <select
-                    aria-label={t("Router", "روتر")}
+                  <FieldSelect
+                    label={t("Router", "روتر")}
                     disabled={open}
                     value={selected}
-                    onChange={(e) => select(e.target.value)}
-                  >
-                    <option value="">
-                      {t("Select router", "انتخاب روتر")}
-                    </option>
-                    {server?.devices.map((d) => (
-                      <option key={d}>{d}</option>
-                    ))}
-                  </select>
+                    onChange={select}
+                    options={[
+                      ["", t("Select router", "انتخاب روتر")],
+                      ...(server?.devices ?? []).map((d): [string, string] => [
+                        d,
+                        d,
+                      ]),
+                    ]}
+                  />
                 </label>
               )}
             </div>
@@ -685,42 +686,37 @@ export default function Live({
               ) : (
                 !open && (
                   <div className="live-options">
-                    <select
-                      aria-label={t("Language", "زبان")}
+                    <FieldSelect
+                      label={t("Language", "زبان")}
                       value={lang}
-                      onChange={(e) => language(e.target.value)}
-                    >
-                      {neon && (
-                        <option value="detect">
-                          {t("Auto-detect", "تشخیص خودکار")}
-                        </option>
-                      )}
-                      <option value="fa">فارسی</option>
-                      <option value="en">English</option>
-                    </select>
+                      onChange={language}
+                      options={Object.entries({
+                        ...(neon
+                          ? { detect: t("Auto-detect", "تشخیص خودکار") }
+                          : {}),
+                        fa: "فارسی",
+                        en: "English",
+                      })}
+                    />
                     {provider && (
-                      <select
-                        aria-label={t("Voice provider", "سرویس تماس")}
+                      <FieldSelect
+                        label={t("Voice provider", "سرویس تماس")}
                         value={provider.key}
-                        onChange={(e) => {
-                          if (
-                            lang === "detect" &&
-                            !e.target.value.startsWith("neon:")
-                          )
+                        onChange={(v) => {
+                          if (lang === "detect" && !v.startsWith("neon:"))
                             language("fa");
-                          selectProvider(e.target.value);
+                          selectProvider(v);
                           warn("");
                         }}
-                      >
-                        {providers.map((p) => (
-                          <option key={p.key} value={p.key}>
-                            {p.name} ·{" "}
-                            {p.key.startsWith("neon:")
+                        options={providers.map((p) => [
+                          p.key,
+                          p.name +
+                            " · " +
+                            (p.key.startsWith("neon:")
                               ? "Gemini Neon"
-                              : liveModel}
-                          </option>
-                        ))}
-                      </select>
+                              : liveModel),
+                        ])}
+                      />
                     )}
                   </div>
                 )

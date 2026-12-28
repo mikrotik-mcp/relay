@@ -398,13 +398,15 @@ test("Sotoon Live reports a rejected upgrade before microphone access and never 
   await page.getByRole("button", { name: "Voice Agent", exact: true }).click();
   const room = page.locator(".live-room"),
     provider = room.getByLabel("Voice provider");
-  await provider.selectOption("gateway");
+  await provider.click();
+  await page.getByRole("option", { name: "Workspace · gpt-live-1.2" }).click();
   await room.getByText("Start call").click();
   await expect(room.getByRole("alert")).toContainText(
     "Sotoon rejected WebSocket /v1/live/sessions (HTTP 403)",
   );
-  await expect(provider).toHaveValue("gateway");
-  await provider.selectOption("owner-live");
+  await expect(provider).toHaveText("Workspace · gpt-live-1.2");
+  await provider.click();
+  await page.getByRole("option", { name: "OpenAI · gpt-live-1.2" }).click();
   await expect(room.getByRole("alert")).toHaveCount(0);
   expect(calls).toEqual(["gateway"]);
   expect(await page.locator("body").getAttribute("data-mic")).toBeNull();
@@ -491,7 +493,9 @@ test("Neon Voice Agent keeps its scope across turns, streams tools and stops pla
   await page.locator(".live-start").click();
   const room = page.locator(".live-room"),
     status = room.getByRole("status");
-  await expect(room.getByLabel("Voice provider")).toHaveValue("neon:sotoon");
+  await expect(room.getByLabel("Voice provider")).toHaveText(
+    "Sotoon · Gemini Neon",
+  );
   await room.getByText("Start call").click();
   await expect(status).toContainText("Listening", { timeout: 12000 });
   const say = (detail: object) =>

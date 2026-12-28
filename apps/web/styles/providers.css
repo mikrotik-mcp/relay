@@ -25,7 +25,7 @@
 [data-brand=claude] svg:first-child{color:#dc795b}
 [data-brand=gemini] svg:first-child{fill:#9382ce;color:#9382ce}
 [data-brand=opencode] svg:first-child{stroke-width:4}
-.providers input,.provider-dialog :is(input:not([type=checkbox]),select){width:100%;height:32px;min-width:0;padding:4px 10px;color:var(--ink);background:light-dark(#fff,#222);border:1px solid var(--edge);border-radius:8px;font:400 14px var(--font-inter)}
+.providers input,.provider-dialog :is(input:not([type=checkbox]),.field-select){width:100%;height:32px;min-width:0;padding:4px 10px;color:var(--ink);background:light-dark(#fff,#222);border:1px solid var(--edge);border-radius:8px;font:400 14px var(--font-inter)}
 .providers .provider-search{width:min(188px,55%);display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding-inline:10px;color:var(--sub)}
 .providers .provider-search input{font-size:13px;padding:0;background:none;border:0;outline:none;height:26px}
 .providers .provider-search:focus-within{box-shadow:0 0 0 1px var(--accent)}
@@ -59,7 +59,8 @@
 .provider-scroll{padding:14px 16px;overflow:auto;overscroll-behavior:contain}
 .provider-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .provider-fields label,.provider-spec label{display:block;min-width:0}
-.provider-fields input:not([type=checkbox]),.provider-fields select,.provider-spec input,.provider-spec select{display:block;margin-top:6px}
+.provider-fields input:not([type=checkbox]),.provider-spec input{display:block;margin-top:6px}
+.provider-dialog .field-select{margin-top:6px}
 .provider-dialog input[type=checkbox]{vertical-align:middle}
 .provider-spec,.header-spec{display:grid;grid-template-columns:1.5fr 1.1fr .72fr .72fr 1fr .8fr 32px;gap:8px;align-items:end;margin:6px 0}
 .header-spec{grid-template-columns:1fr 1fr 32px}
@@ -76,4 +77,4 @@
 :is(.provider-choices,.found-models) button{transition:none}
 @container(max-width:700px){.providers .pref-row{gap:6px;flex-wrap:wrap}.providers .default-model>div,.providers .endpoint>div{width:100%}.providers .default-model .model-trigger{max-width:100%}.providers .pref-row bdi{overflow-wrap:anywhere;min-width:0}}
 @media(max-width:880px){.provider-spec{grid-template-columns:1fr 1fr 1fr;align-items:end;border-bottom:1px solid var(--edge);padding-block:10px}}
-@media(max-width:580px){.provider-fields{grid-template-columns:minmax(0,1fr)}.provider-spec{grid-template-columns:1fr 1fr}.provider-dialog header{padding:10px;min-height:60px}.provider-dialog footer{padding:10px}.provider-scroll{padding:10px}.provider-dialog :is(input:not([type=checkbox]),select){font-size:16px}}
+@media(max-width:580px){.provider-fields{grid-template-columns:minmax(0,1fr)}.provider-spec{grid-template-columns:1fr 1fr}.provider-dialog header{padding:10px;min-height:60px}.provider-dialog footer{padding:10px}.provider-scroll{padding:10px}.provider-dialog :is(input:not([type=checkbox]),.field-select){font-size:16px}}

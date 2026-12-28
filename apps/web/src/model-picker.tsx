@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
-import { Popover, Tooltip, Select } from "radix-ui";
+import { Popover, Tooltip } from "radix-ui";
+import { FieldSelect } from "@/components/ui/field-select";
 import { Command } from "@/components/ai-elements/_ui/command";
 import {
   ModelSelectorInput,
@@ -352,47 +353,15 @@ function Setting<T extends string>({
   return (
     <div>
       <span>{label}</span>
-      <Select.Root
-        dir={t("en", "fa") === "fa" ? "rtl" : "ltr"}
+      <FieldSelect
+        label={label}
         value={value}
-        onValueChange={(v) => {
+        options={items.map((id) => [id, names[id] ?? id, hints[id]])}
+        onChange={(v) => {
           const item = items.find((id) => id === v);
           if (item) change(item);
         }}
-      >
-        <Select.Trigger aria-label={label}>
-          <Select.Value />
-          <ChevronDown />
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Content
-            className="picker-options"
-            position="popper"
-            sideOffset={4}
-            align="end"
-            collisionPadding={10}
-          >
-            <Select.Viewport>
-              {items.map((id) => (
-                <Select.Item
-                  key={id}
-                  value={id}
-                  textValue={names[id]}
-                  className="picker-option"
-                >
-                  <span>
-                    <Select.ItemText>{names[id]}</Select.ItemText>
-                    {hints[id] && <small>{hints[id]}</small>}
-                  </span>
-                  <Select.ItemIndicator>
-                    <Check />
-                  </Select.ItemIndicator>
-                </Select.Item>
-              ))}
-            </Select.Viewport>
-          </Select.Content>
-        </Select.Portal>
-      </Select.Root>
+      />
     </div>
   );
 }

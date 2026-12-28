@@ -51,9 +51,27 @@ test("provider catalog, custom endpoints and MCP settings are separate", async (
     .getByRole("button", { name: /OpenAI-compatible endpoint/ })
     .click();
   const form = page.locator(".provider-dialog");
+  const effort = form.getByRole("combobox", { name: /Effort/ });
+  await effort.click();
+  await page.getByRole("option", { name: "High", exact: true }).click();
+  await expect(effort).toHaveText("High");
+  await effort.click();
+  await page.getByRole("option", { name: "Default" }).click();
+  await expect(effort).toHaveText("Default");
+  await form.getByRole("combobox", { name: /Runs on/ }).click();
+  await page.getByRole("option", { name: "Anthropic" }).click();
+  await expect(effort).toBeDisabled();
   await form.getByText("Add model").click();
   await expect(form.getByPlaceholder("model-id")).toHaveCount(2);
+  await form.getByPlaceholder("model-id").first().fill("first");
+  await form.getByPlaceholder("model-id").last().fill("second");
+  await form.getByText("Advanced", { exact: true }).click();
+  const primary = form.getByRole("combobox", { name: /Primary model/ });
+  await primary.click();
+  await page.getByRole("option", { name: "second" }).click();
+  await expect(primary).toHaveText("second");
   await form.getByLabel("Remove model 2").click();
+  await expect(primary).toHaveText("first");
   await form.getByText("Add header").click();
   await form.getByLabel("Header 2 name").fill("X-Project");
   await page.setViewportSize({ width: 390, height: 844 });

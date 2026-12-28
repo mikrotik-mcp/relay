@@ -1,3 +1,4 @@
+import { FieldSelect } from "@/components/ui/field-select";
 import { useState, useRef, useEffect } from "react";
 import { Plus, Trash2, Plug, LoaderCircle } from "lucide-react";
 import { TagInput } from "@/components/affect/tag-input";
@@ -295,17 +296,17 @@ export function AppEditor({
           {!!state.launches?.length && (
             <label>
               {t("Approved launches", "فرمان‌های مجاز")}
-              <select
-                value={preset}
-                onChange={(e) => pick(Number(e.target.value))}
-              >
-                <option value="-1">{t("Custom", "سفارشی")}</option>
-                {state.launches.map((l, i) => (
-                  <option key={i} value={i}>
-                    {[l.command, ...l.args].join(" ")}
-                  </option>
-                ))}
-              </select>
+              <FieldSelect
+                value={String(preset)}
+                onChange={(v) => pick(Number(v))}
+                options={[
+                  ["-1", t("Custom", "سفارشی")],
+                  ...state.launches.map((l, i): [string, string] => [
+                    String(i),
+                    [l.command, ...l.args].join(" "),
+                  ]),
+                ]}
+              />
             </label>
           )}
           <fieldset key={preset} disabled={!stdio}>

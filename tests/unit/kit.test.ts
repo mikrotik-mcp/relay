@@ -35,3 +35,12 @@ test("all documented Agents Kit families are imported from Relay's client entry"
   for (const [, family, path] of entries)
     expect(reachable.has(resolve(root, path)), family).toBe(true);
 });
+
+test("Relay uses shared select components instead of native dropdowns", () => {
+  const root = resolve(import.meta.dir, "../../apps/web/src");
+  const files = new Bun.Glob("**/*.{tsx,jsx,html}");
+  const native = [...files.scanSync(root)].filter((file) =>
+    /<select(?=[\s/>])/.test(readFileSync(resolve(root, file), "utf8")),
+  );
+  expect(native).toEqual([]);
+});

@@ -22,17 +22,20 @@ test("settings preserve the chat draft and apply saved preferences to a new turn
   await input.fill("CPU and uptime for lab-edge");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.locator(".pref-menu h1")).toHaveText("Your settings");
+  await page.getByLabel("Send shortcut", { exact: true }).click();
   await page
-    .getByLabel("Send shortcut", { exact: true })
-    .selectOption("modifier");
+    .getByRole("option", { name: "Ctrl / ⌘ + Enter", exact: true })
+    .click();
   await page.getByRole("switch", { name: "Show agent steps" }).click();
   const search = page.getByLabel("Search settings");
   await search.fill("theme");
   await search.press("Enter");
   await expect(page).toHaveURL(/settings\/appearance$/);
-  await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+  await page.getByRole("combobox", { name: "Theme" }).click();
+  await page.getByRole("option", { name: "Dark", exact: true }).click();
   await page.getByRole("button", { name: "Purple" }).click();
-  await page.getByLabel("Chat text size").selectOption("large");
+  await page.getByLabel("Chat text size").click();
+  await page.getByRole("option", { name: "Large", exact: true }).click();
   await page.getByLabel("Close settings").click();
   await expect(input).toHaveValue("CPU and uptime for lab-edge");
   await input.press("Enter");
@@ -65,7 +68,8 @@ test("Persian settings search opens the keyboard page on mobile", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/settings/appearance");
-  await page.getByLabel("Language", { exact: true }).selectOption("fa");
+  await page.getByLabel("Language", { exact: true }).click();
+  await page.getByRole("option", { name: "فارسی", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const search = page.getByLabel("جست‌وجو در تنظیمات");
   await search.fill("صفحه‌کلید");

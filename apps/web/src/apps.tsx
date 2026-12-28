@@ -1,3 +1,4 @@
+import { FieldSelect } from "@/components/ui/field-select";
 import { useEffect, useState } from "react";
 import {
   LayoutGrid,
@@ -388,21 +389,18 @@ function Details({
               {t("Agents that can use ", "عامل‌های مجاز برای ")}
               <bdi>{app.name}</bdi>
             </span>
-            <select
-              aria-label={t("Choose agents", "انتخاب عامل‌ها")}
+            <FieldSelect
+              label={t("Choose agents", "انتخاب عامل‌ها")}
               disabled={busy}
               value={access.allowed ? "selected" : "all"}
-              onChange={(e) =>
-                perform(() =>
-                  patch({ agents: e.target.value === "all" ? null : [] }),
-                )
+              onChange={(v) =>
+                perform(() => patch({ agents: v === "all" ? null : [] }))
               }
-            >
-              <option value="all">{t("All agents", "تمام عامل‌ها")}</option>
-              <option value="selected">
-                {t("Selected agents", "عامل‌های منتخب")}
-              </option>
-            </select>
+              options={[
+                ["all", t("All agents", "تمام عامل‌ها")],
+                ["selected", t("Selected agents", "عامل‌های منتخب")],
+              ]}
+            />
             {access.allowed && (
               <div className="app-checks">
                 {!access.agents.length &&
@@ -446,13 +444,13 @@ function Details({
                   <Users />
                   {m.login} · {m.role}
                 </span>
-                <select
-                  aria-label={t("Access for ", "دسترسی ") + m.login}
+                <FieldSelect
+                  label={t("Access for ", "دسترسی ") + m.login}
                   disabled={busy}
                   value={m.devices ? "yes" : "no"}
-                  onChange={(e) =>
+                  onChange={(v) =>
                     perform(async () => {
-                      const grant = e.target.value === "yes";
+                      const grant = v === "yes";
                       await api("admin/members/" + m.login, {
                         action: grant ? "grant" : "revoke",
                         profile: app.key,
@@ -461,14 +459,16 @@ function Details({
                       setAccess(await api(base + "/access"));
                     })
                   }
-                >
-                  <option value="no">{t("No access", "بدون دسترسی")}</option>
-                  <option value="yes">
-                    {m.devices && m.devices.length < app.devices.length
-                      ? t("Limited access", "محدود")
-                      : t("Can use", "مجاز")}
-                  </option>
-                </select>
+                  options={[
+                    ["no", t("No access", "بدون دسترسی")],
+                    [
+                      "yes",
+                      m.devices && m.devices.length < app.devices.length
+                        ? t("Limited access", "محدود")
+                        : t("Can use", "مجاز"),
+                    ],
+                  ]}
+                />
               </div>
             ))}
         </>

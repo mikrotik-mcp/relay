@@ -1,5 +1,6 @@
 "use client"
 
+import { FieldSelect } from "@/components/ui/field-select"
 import { Button } from "@/components/boardui/base/buttons/button"
 import { cx } from "@/components/boardui/utils/cx"
 
@@ -42,15 +43,12 @@ export function FineTuneCard({
           <label key={field.id} className="text-text-secondary block text-xs">
             {field.label}
             {field.options ? (
-              <select
+              <FieldSelect
                 value={String(field.value)}
-                onChange={(e) => onChange?.(field.id, e.target.value)}
+                onChange={(v) => onChange?.(field.id, v)}
                 className="border-separator-border bg-background-primary-default text-text-primary mt-1 h-9 w-full rounded-lg border px-3 text-[13px]"
-              >
-                {field.options.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
+                options={field.options.map((option) => [option, option])}
+              />
             ) : (
               <input
                 type={typeof field.value === "number" ? "number" : "text"}

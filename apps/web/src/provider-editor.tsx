@@ -1,3 +1,4 @@
+import { FieldSelect } from "@/components/ui/field-select";
 import { useState, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import {
@@ -52,6 +53,8 @@ export function Editor({
           },
         ],
   );
+  const [primary, setPrimary] = useState(p?.model ?? "");
+  const modelIds = [...new Set(models.map((m) => m.id.trim()).filter(Boolean))];
   const [headers, setHeaders] = useState(
     p?.headerNames?.length
       ? p.headerNames.map((name) => ({ name, value: "" }))
@@ -124,7 +127,7 @@ export function Editor({
       return;
     setBusy(true);
     try {
-      const current = rows.find((m) => m.id === fields.primary) ?? rows[0];
+      const current = rows.find((m) => m.id === primary) ?? rows[0];
       const value = await api(find ? "provider-models" : "profiles", {
         key: p?.key,
         name: fields.name || draft.name || "Provider",
@@ -318,15 +321,16 @@ export function Editor({
                   )}
                   {field(
                     t("Runs on", "پروتکل اجرا"),
-                    <select
+                    <FieldSelect
                       value={adapter}
-                      onChange={(e) => setAdapter(e.target.value)}
-                    >
-                      <option value="openai">OpenAI-compatible</option>
-                      <option value="responses">OpenAI Responses</option>
-                      <option value="anthropic">Anthropic</option>
-                      <option value="google">Google</option>
-                    </select>,
+                      onChange={setAdapter}
+                      options={[
+                        ["openai", "OpenAI-compatible"],
+                        ["responses", "OpenAI Responses"],
+                        ["anthropic", "Anthropic"],
+                        ["google", "Google"],
+                      ]}
+                    />,
                     t(
                       "The adapter Relay uses to send requests.",
                       "رابطی که Relay برای ارسال درخواست استفاده می‌کند.",
@@ -409,6 +413,12 @@ export function Editor({
                 )}
                 {models.map((m, i) => {
                   function patch(value: Partial<ModelSpec>) {
+                    if (
+                      value.id !== undefined &&
+                      primary &&
+                      primary === m.id.trim()
+                    )
+                      setPrimary(value.id.trim());
                     setModels(
                       models.map((r, j) => (i === j ? { ...r, ...value } : r)),
                     );
@@ -465,17 +475,15 @@ export function Editor({
                       )}
                       {field(
                         t("Effort", "استدلال"),
-                        <select
+                        <FieldSelect
                           disabled={!["openai", "responses"].includes(adapter)}
                           value={m.effort ?? ""}
-                          onChange={(e) =>
+                          onChange={(v) =>
                             patch({
-                              effort: (e.target.value ||
-                                undefined) as ModelSpec["effort"],
+                              effort: (v || undefined) as ModelSpec["effort"],
                             })
                           }
-                        >
-                          {Object.entries({
+                          options={Object.entries({
                             "": "Default",
                             off: "No reasoning",
                             none: "None",
@@ -485,24 +493,19 @@ export function Editor({
                             high: "High",
                             xhigh: "Extra high",
                             max: "Max",
-                          }).map(([v, n]) => (
-                            <option value={v} key={v}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>,
+                          })}
+                        />,
                       )}
                       {field(
                         t("Accepts", "ورودی"),
-                        <select
+                        <FieldSelect
                           value={m.images ? "images" : "text"}
-                          onChange={(e) =>
-                            patch({ images: e.target.value === "images" })
-                          }
-                        >
-                          <option value="images">{t("Images", "تصویر")}</option>
-                          <option value="text">{t("Text", "متن")}</option>
-                        </select>,
+                          onChange={(v) => patch({ images: v === "images" })}
+                          options={[
+                            ["images", t("Images", "تصویر")],
+                            ["text", t("Text", "متن")],
+                          ]}
+                        />,
                       )}
                       <button
                         type="button"
@@ -594,13 +597,15 @@ export function Editor({
                     </label>
                     {field(
                       t("Primary model", "مدل اصلی"),
-                      <select name="primary" defaultValue={p?.model}>
-                        {models.map((m, i) => (
-                          <option key={i} value={m.id}>
-                            {m.id}
-                          </option>
-                        ))}
-                      </select>,
+                      <FieldSelect
+                        value={
+                          modelIds.includes(primary)
+                            ? primary
+                            : (modelIds[0] ?? "")
+                        }
+                        onChange={setPrimary}
+                        options={modelIds.map((id) => [id, id])}
+                      />,
                     )}
                     {field(
                       t("Timeout (ms)", "مهلت (میلی‌ثانیه)"),

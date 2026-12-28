@@ -1,5 +1,6 @@
 "use client"
 
+import { FieldSelect } from "@/components/ui/field-select"
 import { Button } from "@/components/boardui/base/buttons/button"
 import { cx } from "@/components/boardui/utils/cx"
 import { ArrowUp, AtSign, Command, Mic, Paperclip, Square } from "lucide-react"
@@ -243,22 +244,15 @@ export function PromptBar({
           className="placeholder:text-text-tertiary min-w-0 flex-1 bg-transparent px-1 text-[13px] outline-none disabled:cursor-not-allowed"
         />
         {models.length > 0 && (
-          <select
-            aria-label="Model"
-            value={selectedModel}
+          <FieldSelect
+            label="Model"
+            placeholder="Model"
+            value={selectedModel ?? ""}
             disabled={disabled || isRunning}
-            onChange={(event) => onModelChange?.(event.target.value)}
+            onChange={(id) => onModelChange?.(id)}
             className="bg-background-secondary-default h-8 max-w-28 rounded-lg px-2 text-xs outline-none"
-          >
-            <option value="" disabled>
-              Model
-            </option>
-            {models.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
-            ))}
-          </select>
+            options={models.map((model) => [model.id, model.label])}
+          />
         )}
         {onDictationToggle && (
           <Button

@@ -1,3 +1,4 @@
+import { FieldSelect } from "@/components/ui/field-select";
 import { useEffect, useState } from "react";
 import { Dialog } from "radix-ui";
 import { BookMarked, BookmarkPlus, Check, X } from "lucide-react";
@@ -189,43 +190,36 @@ export function MemoryDialog({
               <div className="note-target">
                 <label>
                   {t("Server & device", "سرور و دستگاه")}
-                  <select
+                  <FieldSelect
                     dir="ltr"
                     disabled={busy}
                     value={target?.key ?? ""}
-                    onChange={(e) => select(e.target.value)}
-                  >
-                    <option disabled value="">
-                      {targets.length
+                    onChange={select}
+                    placeholder={
+                      targets.length
                         ? t("Choose device", "انتخاب دستگاه")
-                        : t("No matching device", "دستگاه منطبق یافت نشد")}
-                    </option>
-                    {targets.map((x) => (
-                      <option value={x.key} key={x.key}>
-                        {x.name} · {x.device}
-                      </option>
-                    ))}
-                  </select>
+                        : t("No matching device", "دستگاه منطبق یافت نشد")
+                    }
+                    options={targets.map((x) => [
+                      x.key,
+                      x.name + " · " + x.device,
+                    ])}
+                  />
                 </label>
                 <label>
                   {t("Type", "نوع")}
-                  <select
+                  <FieldSelect
                     disabled={busy}
                     value={kind}
-                    onChange={(e) => choose(e.target.value)}
-                  >
-                    {Object.entries({
+                    onChange={choose}
+                    options={Object.entries({
                       fact: t("Fact", "اطلاعات"),
                       lesson: t("Lesson", "تجربه"),
                       preference: t("Preference", "ترجیح"),
                       constraint: t("Constraint", "محدودیت"),
                       procedure: t("Procedure", "روش اجرا"),
-                    }).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                    })}
+                  />
                 </label>
               </div>
               <label>

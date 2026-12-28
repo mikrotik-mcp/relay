@@ -67,7 +67,14 @@
 .model-picker .picker-settings button {width:128px;max-width:60%;padding:5px 10px;min-height:32px;background:var(--item-hover);color:var(--ink);font:inherit}
 .model-picker .picker-settings button:is(:hover,[data-state=open]) {background:color-mix(in srgb,var(--ink) 14%,transparent)}
 .picker-settings svg,.picker-option svg {width:14px;height:14px;flex-shrink:0}
-.picker-options {z-index:220;min-width:var(--radix-select-trigger-width);max-width:calc(100vw - 24px);max-height:var(--radix-select-content-available-height);padding:5px;font-size:13px}
+button.field-select[role=combobox] {display:inline-flex;min-width:0;align-items:center;justify-content:space-between;gap:8px;text-align:start;cursor:pointer}
+.field-select>span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field-select>svg {width:14px;height:14px;flex:none;opacity:.72}
+.field-select[data-state=open]>svg {transform:rotate(180deg)}
+.field-select:disabled {cursor:default;opacity:.55}
+.field-select:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+.picker-option>span {min-width:0;overflow-wrap:anywhere}
+.picker-options {z-index:520;min-width:var(--radix-select-trigger-width);max-width:calc(100vw - 24px);max-height:var(--radix-select-content-available-height);padding:5px;font-size:13px}
 .picker-options:has(small) {width:300px}
 .picker-option {min-height:30px;padding:6px 10px;border-radius:9px;cursor:pointer;outline:none}
 .picker-option[data-highlighted] {background:var(--item-hover)}

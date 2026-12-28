@@ -51,6 +51,10 @@ test("a model suggestion waits for review in a visible chat dialog", async ({
     const dialog = page.getByRole("dialog", { name: "MCP Memory" });
     await expect(dialog).toBeInViewport({ ratio: 0.98 });
     await expect(dialog.locator("textarea")).toHaveValue("Main rack");
+    const type = dialog.getByRole("combobox", { name: /Type/ });
+    await type.click();
+    await page.getByRole("option", { name: "Constraint" }).click();
+    await expect(type).toHaveText("Constraint");
     await dialog.locator("textarea").fill("رک اصلی");
     expect(writes).toEqual([]);
     await dialog.getByText("Confirm & save").click();

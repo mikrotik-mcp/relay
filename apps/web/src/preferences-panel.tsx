@@ -1,3 +1,4 @@
+import { FieldSelect } from "@/components/ui/field-select";
 import { useRef, useLayoutEffect, useState, type ReactNode } from "react";
 import {
   ChartColumn,
@@ -129,17 +130,12 @@ function Display({ prefs, tab }: { prefs: Preferences; tab: string }) {
   ) {
     return (
       <Option title={title} hint={hint}>
-        <select
-          aria-label={title}
+        <FieldSelect
+          label={title}
           value={value}
-          onChange={(e) => set(e.target.value)}
-        >
-          {Object.entries(items).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+          onChange={set}
+          options={Object.entries(items)}
+        />
       </Option>
     );
   }

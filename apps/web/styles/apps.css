@@ -7,14 +7,14 @@
 .app-content{width:min(100%,960px);margin-inline:auto;padding:40px 40px 80px}
 .app-logo{width:20px;height:20px;flex-shrink:0;object-fit:contain}
 .mention-source .app-logo,.mention-row .app-logo{width:16px;height:16px}
-.apps-crumb,.market .app-panel,.app-tools,.app-actions,.app-actions label,.app-head,.app-head h2,.app-field-row,.app-section,.app-buttons,.app-form-head,.app-test,.app-checks,.app-panel span,.app-panel label{display:flex;align-items:center;gap:8px;min-width:0}
+.apps-crumb,.market .app-panel,.app-tools,.app-actions,.app-actions label,.app-head,.app-head h2,.app-field-row,.app-section,.app-buttons,.app-form-head,.app-test,.app-checks,.app-panel>span,.app-panel label{display:flex;align-items:center;gap:8px;min-width:0}
 .apps-crumb{font-size:14px;overflow:hidden}
 .apps-crumb bdi,.market nav bdi,.app-tile :is(bdi,small){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shell header .apps-crumb button{font-size:14px}
 .apps-crumb svg{width:14px;color:var(--sub);flex-shrink:0}
 [dir=rtl] :is(.apps-crumb,.app-tile) .lucide-chevron-right{transform:rotate(180deg)}
 .market svg,.app-list svg{width:16px;height:16px;flex:none}
-.market button,.app-list button,.market select{font:inherit;cursor:pointer;min-height:32px;padding:4px 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;color:inherit;background:var(--control);border:1px solid var(--edge);transition:background .13s ease}
+.market button,.app-list button{font:inherit;cursor:pointer;min-height:32px;padding:4px 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;color:inherit;background:var(--control);border:1px solid var(--edge);transition:background .13s ease}
 .market button:disabled,.app-list button:disabled,.market :disabled{opacity:.55;cursor:default}
 .market button:enabled:hover,.app-list button:enabled:hover{background:var(--wash)}
 .market nav button{width:100%;gap:10px;justify-content:flex-start;background:none;border:none;padding:5px 8px;margin-bottom:4px;color:light-dark(#323232,#ddd)}
@@ -26,7 +26,7 @@
 .app-list>p{font-size:14px}
 .app-actions{margin-block:26px 32px}
 .pref-content .app-actions{margin:16px 0 22px}
-.app-actions label,.app-form input:not([type=checkbox],[type=hidden],.ui-tagc__input),.app-form select{min-width:0;width:100%;height:32px;border:1px solid var(--edge);border-radius:8px;padding:4px 11px;background:var(--control);font:400 14px/1.4 var(--font-inter);color:var(--ink)}
+.app-actions label,.app-form input:not([type=checkbox],[type=hidden],.ui-tagc__input),.app-form .field-select{min-width:0;width:100%;height:32px;border:1px solid var(--edge);border-radius:8px;padding:4px 11px;background:var(--control);font:400 14px/1.4 var(--font-inter);color:var(--ink)}
 .app-actions label:focus-within,.app-form input:focus-visible,.market button:focus-visible,.app-list button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .app-actions label{gap:16px;color:var(--quiet)}
 .app-actions input{flex:1;background:none;min-width:0;outline:none;color:var(--ink)}
@@ -60,7 +60,7 @@
 .app-panel>div>div{margin-top:8px}
 .app-tools,.app-checks{flex-wrap:wrap}
 .app-checks{width:100%}
-.market .app-panel button,.market .app-panel select{font-size:13px;min-height:30px}
+.market .app-panel button{font-size:13px;min-height:30px}
 .market .app-panel button[role=switch]{background:var(--quiet);padding:2px;border-radius:20px;width:36px;height:20px;min-height:20px;border:0;justify-content:flex-start}
 .market .app-panel button[role=switch] i{border-radius:100%;background:var(--paper);width:16px;height:16px}
 .market .app-panel button[aria-checked=true]{background:var(--ink);justify-content:flex-end}
@@ -76,7 +76,7 @@
 .app-form-head [role=group] button{min-height:26px;border:none;padding:3px 12px;font-size:13px;color:var(--sub)}
 .app-form-head button[aria-pressed=true]{background:var(--wash);color:var(--ink)}
 .app-form label:not(.app-clear),.app-form .app-fields{display:grid;gap:6px;margin-top:10px;font-size:13px}
-.app-form :is(label,.app-fields)>:is(input,select){margin:0}
+.app-form :is(label,.app-fields)>:is(input,.field-select){margin:0}
 .app-form .app-field-row button,.app-fields>button{padding:4px 7px;background:transparent;border:0;color:var(--sub)}
 .app-field-row{direction:ltr}
 .app-fields>button{justify-self:center;font-size:14px}
