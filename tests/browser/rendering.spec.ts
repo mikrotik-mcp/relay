@@ -30,7 +30,13 @@ test("a saved answer renders RTL math and interactive durations without altering
     "| روتر | RAM | زمان روشن بودن (Uptime) |",
     "|---|---|---|",
     "| **lab-edge** | 76.7% (785 / 1024 MiB) | 2w1d19h30m55s |",
-    "| lab-west | 13% | `3w6d1h13m41s` |",
+    "| lab-west | ۱۳٪ | `3w6d1h13m41s` |",
+    "",
+    "| VPN | Status |",
+    "|---|---|",
+    "| WireGuard | 11 peers |",
+    "| PPP | 3 active sessions |",
+    "| IPsec | 0 sessions |",
     "",
     "**فرمول محاسبه:**",
     String.raw`$$\text{RAM (\%)} = \left(\frac{\text{Used RAM}}{\text{Total RAM}}\right) \times 100$$`,
@@ -98,6 +104,13 @@ test("a saved answer renders RTL math and interactive durations without altering
     expect(markers.every((m) => m.inside)).toBe(true);
   }
   await checkLists();
+  await expect(answer.locator(".reply-percent")).toHaveText(["76.7%", "۱۳٪"]);
+  await expect(answer.locator(".reply-percent i").last()).toHaveAttribute(
+    "style",
+    /width: 13%/,
+  );
+  await expect(answer.locator(".reply-table td > bdi > svg")).toHaveCount(5);
+  await expect(answer.locator(".reply-number")).toHaveText(["11", "3", "0"]);
   await expect(answer.locator(".katex math mfrac")).toHaveCount(2);
   await expect(answer.locator(".katex math msup")).toHaveCount(1);
   await expect(answer.locator(".katex-display .mfrac")).toHaveCount(2);
@@ -118,6 +131,10 @@ test("a saved answer renders RTL math and interactive durations without altering
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await checkLists();
+  await expect(answer.locator('[data-symbol="wireguard"] > bdi')).toHaveCSS(
+    "white-space",
+    "nowrap",
+  );
   await expect(answer.locator("tbody tr").first()).toHaveCSS("display", "grid");
   await expect(answer.locator("td:nth-child(2) bdi").first()).toHaveCSS(
     "direction",

@@ -61,7 +61,14 @@ test("a model suggestion waits for review in a visible chat dialog", async ({
     await expect(dialog.getByRole("status")).toContainText("lab-edge #5");
     expect(writes).toEqual(["رک اصلی"]);
     await dialog.getByText("Done", { exact: true }).click();
-    await page.getByText("Save answer to MCP").click();
+    const toolbar = page.getByRole("group", { name: "Response actions" });
+    const save = toolbar.getByRole("button", { name: "Save answer to MCP" });
+    const copy = toolbar.getByRole("button", { name: "Copy message" });
+    const retry = toolbar.getByRole("button", { name: "Regenerate response" });
+    await expect(save).toBeVisible();
+    expect((await save.boundingBox())?.y).toBe((await copy.boundingBox())?.y);
+    expect((await save.boundingBox())?.y).toBe((await retry.boundingBox())?.y);
+    await save.press("Enter");
     await expect(dialog.locator("textarea")).toHaveValue(
       "Review your note before saving.",
     );

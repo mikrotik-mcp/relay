@@ -109,7 +109,12 @@ import {
 import { Dashboard, Welcome } from "./dashboard";
 import { EvidenceCharts } from "./metrics";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { BookMarked, Store, ChevronRight as AppChevron } from "lucide-react";
+import {
+  BookmarkPlus,
+  BookMarked,
+  Store,
+  ChevronRight as AppChevron,
+} from "lucide-react";
 import { MemoryDialog, MemoryActions, type Memo } from "./chat-memory";
 import "./index.css";
 import "../styles/network.css";
@@ -1854,6 +1859,8 @@ function App() {
                     {visible.map((r) => {
                       const canRetry = !running && r.status !== "review";
                       const hasAnswer = !!r.output.trim();
+                      const canUseMemory =
+                        allowNotes && r.status === "done" && servers.length > 0;
                       return (
                         <article key={r.key} id={r.key}>
                           <time className="turn-time">{date(r.created)}</time>
@@ -1981,15 +1988,25 @@ function App() {
                                   </div>
                                 </StreamingResponse>
                               )}
-                              {allowNotes &&
-                                r.status === "done" &&
-                                servers.length > 0 && (
-                                  <MemoryActions row={r} open={setMemo} />
-                                )}
+                              {canUseMemory && (
+                                <MemoryActions row={r} open={setMemo} />
+                              )}
                               {r.status !== "running" &&
                                 (hasAnswer || canRetry) && (
                                   <MessageActions
                                     text={r.output}
+                                    extraAction={
+                                      canUseMemory && hasAnswer
+                                        ? {
+                                            label: t(
+                                              "Save answer to MCP",
+                                              "ذخیرهٔ پاسخ در MCP",
+                                            ),
+                                            icon: <BookmarkPlus size={16} />,
+                                            onClick: () => setMemo({ row: r }),
+                                          }
+                                        : undefined
+                                    }
                                     label={t("Response actions", "عملیات پاسخ")}
                                     actions={[
                                       ...(hasAnswer ? ["copy" as const] : []),

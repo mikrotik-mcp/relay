@@ -1,4 +1,11 @@
 import { lazy, memo, Suspense } from "react";
+import {
+  KeyRound,
+  LockKeyhole,
+  RadioTower,
+  Router,
+  ShieldCheck,
+} from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -13,6 +20,53 @@ import { Elapsed } from "./elapsed";
 import { durationTokens, parseDuration, durationContext } from "./duration";
 
 const Formula = lazy(() => import("./formula"));
+
+function rowIcon(column: string, value: string) {
+  if (/^(router|device|روتر|دستگاه)$/i.test(column)) return "router";
+  if (/^wireguard$/i.test(value)) return "wireguard";
+  if (/^ppp(oe)?$/i.test(value)) return "ppp";
+  if (/^ipsec$/i.test(value)) return "ipsec";
+  if (/^vpn$/i.test(column)) return "vpn";
+}
+
+const rowIcons = {
+  router: Router,
+  wireguard: KeyRound,
+  ppp: RadioTower,
+  ipsec: LockKeyhole,
+  vpn: ShieldCheck,
+};
+
+// Decorate only plain values. Preserve links, code, math and duration controls.
+function tableValue(value: string) {
+  const percent = /^(\d{1,3}(?:[.٫]\d+)?[%٪])(?=\s|$)/.exec(
+    value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))),
+  )?.[1];
+  if (percent) {
+    const level = Number(percent.slice(0, -1).replace("٫", "."));
+    if (level <= 100)
+      return (
+        <>
+          <span className="reply-percent">
+            {value.slice(0, percent.length)}
+            <span aria-hidden="true">
+              <i style={{ width: level + "%" }} />
+            </span>
+          </span>
+          {value.slice(percent.length)}
+        </>
+      );
+  }
+  const number = /^[\d۰-۹]+(?=\s+\p{L}|$)/u.exec(value)?.[0];
+  return number ? (
+    <>
+      <strong className="reply-number">{number}</strong>
+      {value.slice(number.length)}
+    </>
+  ) : (
+    value
+  );
+}
 
 function heading(items: PhrasingContent[]): string {
   return items
@@ -48,7 +102,12 @@ function readings() {
               { type: "inlineCode", value, data: { hName: "time" } },
             ];
           }
-          cell.data = { hProperties: { "data-column": title } };
+          cell.data = {
+            hProperties: {
+              "data-column": title,
+              "data-symbol": i === 0 ? rowIcon(title.trim(), value) : undefined,
+            },
+          };
         });
     }
     findAndReplace(
@@ -75,14 +134,21 @@ const components: Components = {
       </div>
     </li>
   ),
-  td: ({ node: _node, children, ...props }) => (
-    <td {...props} dir="auto">
-      <bdi>{children}</bdi>
-    </td>
-  ),
+  td: ({ node, children, ...props }) => {
+    const Icon =
+      rowIcons[node?.properties["data-symbol"] as keyof typeof rowIcons];
+    return (
+      <td {...props}>
+        <bdi>
+          {Icon && <Icon aria-hidden="true" size={16} />}
+          {typeof children === "string" ? tableValue(children) : children}
+        </bdi>
+      </td>
+    );
+  },
   th: ({ children }) => (
-    <th scope="col" dir="auto">
-      {children}
+    <th scope="col">
+      <bdi>{children}</bdi>
     </th>
   ),
   time: ({ children }) => <Elapsed raw={String(children)} context />,

@@ -137,9 +137,22 @@
   font-size: 1.15em;
   text-align: center;
 }
+/* Inline size containment keeps wide Markdown tables scrolled inside the reply. */
+.shell .answer:has(.reply-table) {
+  width: 100%;
+}
 .reply-table {
   container-type: inline-size;
   margin-block: 14px 17px;
+  --table-body: color-mix(in srgb, var(--surface) 92%, var(--bubble));
+  --table-head: color-mix(in srgb, var(--table-body) 90%, var(--accent));
+  --table-line: color-mix(in srgb, var(--ink) 10%, transparent);
+  --table-key: var(--rx);
+}
+html.dark .reply-table {
+  --table-body: color-mix(in srgb, var(--paper) 66%, #174954);
+  --table-head: color-mix(in srgb, var(--table-body) 88%, #73e5d6);
+  --table-key: #82e2d4;
 }
 .reply-table.reply-table table {
   width: 100%;
@@ -149,57 +162,117 @@
   border-spacing: 0;
   border-collapse: separate;
   color: var(--ink);
-  border: 1px solid var(--edge);
-  border-radius: 12px;
+  background: var(--table-body);
+  border: 1px solid var(--table-line);
+  border-radius: 14px;
   overflow: hidden;
 }
 .reply-table.reply-table :is(td, th) {
   border: 0;
-  padding: 10px 9px;
+  padding: 11px 15px;
   text-align: start;
   vertical-align: middle;
-  line-height: 1.65;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .reply-table.reply-table th {
-  color: var(--sub);
-  background: var(--wash);
-  font-size: 0.875rem;
-  white-space: nowrap;
+  color: color-mix(in srgb, var(--ink) 74%, var(--table-key));
+  background: var(--table-head);
+  font-size: 0.81rem;
+  font-weight: 600;
+  padding-block: 9px;
 }
 .reply-table.reply-table td {
-  border-block-start: 1px solid var(--edge);
+  border-block-start: 1px solid var(--table-line);
 }
-.reply-table.reply-table td:has(.elapsed:only-child) {
-  text-align: center;
+.reply-table td:first-child {
+  font-weight: 600;
 }
-.reply-table tbody tr:hover {
-  background: color-mix(in srgb, var(--tint) 42%, transparent);
+.reply-table td[data-symbol] > bdi {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  vertical-align: middle;
+}
+.reply-table td:is([data-symbol="wireguard"], [data-symbol="ppp"], [data-symbol="ipsec"]) > bdi {
+  white-space: nowrap;
+}
+.reply-table table:not(:has(.elapsed)) td[data-symbol]:first-child:nth-last-child(2) {
+  width: 25%;
+}
+.reply-table td[data-symbol] > bdi > svg {
+  color: var(--table-key);
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.reply-table td[data-symbol="ppp"] > bdi > svg { color: var(--rx); }
+.reply-table td[data-symbol="ipsec"] > bdi > svg { color: var(--tx); }
+.reply-table tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, var(--ink) 2.5%, transparent);
+}
+.reply-table tbody tr:hover, .reply-table tbody tr:focus-within {
+  background-color: color-mix(in srgb, var(--table-key) 9%, transparent);
+}
+.reply-number, .reply-percent {
+  font-weight: 650;
+  color: var(--table-key);
+}
+.reply-percent {
+  display: inline-flex;
+  gap: 8px;
+  justify-content: space-between;
+  min-width: calc(4em + clamp(32px, 8cqi, 60px));
+  align-items: center;
+  white-space: nowrap;
+}
+.reply-percent > span {
+  width: clamp(32px, 8cqi, 60px);
+  height: 5px;
+  background: var(--table-line);
+  border-radius: 5px;
+}
+.reply-percent i {
+  display: block;
+  background: currentColor;
+  border-radius: inherit;
+  height: 100%;
+}
+@container (max-width: 425px) {
+  .reply-table.reply-table :is(td, th) { padding: 9px; }
+  .reply-table td[data-symbol] > bdi { gap: 5px; }
+  .reply-table td[data-symbol] > bdi > svg { width: 17px; height: 17px; background: none; padding: 0; }
 }
 @container (max-width: 655px) {
-  .reply-table table:has(.elapsed) {
+  .reply-table table:has(.elapsed, th:nth-child(4)) {
     border: 0;
+    background: none;
     display: block;
     overflow: visible;
   }
-  .reply-table table:has(.elapsed) thead {
+  .reply-table table:has(.elapsed, th:nth-child(4)) thead {
     position: absolute;
     clip-path: inset(50%);
     height: 1px;
     width: 1px;
     overflow: hidden;
   }
-  .reply-table tbody:has(.elapsed) {
+  .reply-table table:has(.elapsed, th:nth-child(4)) tbody {
     display: grid;
     gap: 12px;
   }
-  .reply-table tbody:has(.elapsed) tr {
+  .reply-table table:has(.elapsed, th:nth-child(4)) tbody tr {
     display: grid;
     border-radius: 12px;
+    background: var(--table-body);
     border: 1px solid var(--edge);
     overflow: hidden;
     grid-template-columns: minmax(0, 1fr);
   }
-  .reply-table.reply-table tbody:has(.elapsed) td {
+  .reply-table.reply-table table:has(.elapsed, th:nth-child(4)) tbody td {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -209,23 +282,24 @@
     unicode-bidi: isolate;
     padding: 9px 12px;
   }
-  .reply-table tbody:has(.elapsed) td > bdi {
+  .reply-table table:has(.elapsed, th:nth-child(4)) tbody td > bdi {
     max-width: 100%;
     overflow-wrap: anywhere;
   }
-  .reply-table tbody:has(.elapsed) td::before {
+  .reply-table table:has(.elapsed, th:nth-child(4)) tbody td::before {
     content: attr(data-column);
     color: var(--sub);
     font-size: 0.85rem;
   }
-  .reply-table.reply-table tbody:has(.elapsed) td:first-child {
-    background: var(--wash);
+  .reply-table.reply-table table:has(.elapsed, th:nth-child(4)) tbody td:first-child {
+    background: var(--table-head);
     border: 0;
     font-weight: 650;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .reply-table tbody tr { transition: background-color 140ms ease; }
   .elapsed .dial-progress {
     animation: elapsed-sweep 0.55s cubic-bezier(0.22, 0.85, 0.25, 1) both;
   }

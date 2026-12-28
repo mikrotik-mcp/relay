@@ -1,7 +1,7 @@
 import { FieldSelect } from "@/components/ui/field-select";
 import { useEffect, useState } from "react";
 import { Dialog } from "radix-ui";
-import { BookMarked, BookmarkPlus, Check, X } from "lucide-react";
+import { BookMarked, Check, X } from "lucide-react";
 import { api, useLang, type State, type Row, type MemoryReceipt } from "./ui";
 
 export type Memo = { row?: Row; suggestion?: boolean };
@@ -16,8 +16,7 @@ export function MemoryActions({
 }) {
   const t = useLang();
   const draft = row.config.memoryDraft;
-  const hasAnswer = !!row.output.trim();
-  if (!draft && !row.config.memoryReceipts?.length && !hasAnswer) return null;
+  if (!draft && !row.config.memoryReceipts?.length) return null;
   return (
     <div className="memory-actions">
       {draft && !row.config.memoryReceipts?.some((x) => x.suggestion) && (
@@ -44,12 +43,6 @@ export function MemoryActions({
             t(" · Check previous notes", " · یادداشت‌های قبلی را بررسی کنید")}
         </span>
       ))}
-      {hasAnswer && (
-        <button onClick={() => open({ row })}>
-          <BookmarkPlus />
-          {t("Save answer to MCP", "ذخیرهٔ پاسخ در MCP")}
-        </button>
-      )}
     </div>
   );
 }
