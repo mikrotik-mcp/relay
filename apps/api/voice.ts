@@ -12,7 +12,7 @@ export const voice = upgradeWebSocket((c) => {
   let upstream: WebSocket | undefined,
     timer: ReturnType<typeof setTimeout>,
     sent = 0,
-    last = 0;
+    nextFrame = 0;
   return {
     onOpen(_, ws) {
       timer = setTimeout(() => ws.close(1000), 600000);
@@ -57,12 +57,13 @@ export const voice = upgradeWebSocket((c) => {
         !(e.data instanceof ArrayBuffer || ArrayBuffer.isView(e.data)) ||
         e.data.byteLength !== 6400 ||
         ++sent > 3200 ||
-        now - last < 40
+        // A stalled browser can deliver one second of 200 ms frames together.
+        nextFrame > now + 4 * 40
       ) {
         ws.close(1008);
         return;
       }
-      last = now;
+      nextFrame = Math.max(now, nextFrame) + 40;
       if (sent % 50 === 1)
         try {
           await active(scope);

@@ -48,6 +48,7 @@ export function Voice({
     audio: AudioContext;
     stream: MediaStream;
     close: () => void;
+    discard: () => void;
     finish?: () => void;
     timeout?: ReturnType<typeof setTimeout>;
   } | null>(null);
@@ -77,6 +78,7 @@ export function Voice({
     callbacks.current.send(item.text, item.key, item.session);
   }, [queue, busy, on]);
   function mute(v: boolean) {
+    if (v) session.current?.discard();
     session.current?.stream.getAudioTracks().forEach((x) => (x.enabled = !v));
     M(v);
   }
@@ -258,10 +260,24 @@ export function Voice({
         : new WebSocket(
             location.origin.replace(/^http/, "ws") + "/api/voice/" + lang,
           );
+      // AudioWorklet keeps producing frames while rendering blocks the UI thread.
+      const frames: Int16Array<ArrayBuffer>[] = [];
+      let pacing: ReturnType<typeof setTimeout> | undefined;
+      function flush() {
+        pacing = undefined;
+        if (!ws || !frames.length || ws.readyState !== WebSocket.OPEN) return;
+        if (ws.bufferedAmount <= 64000) ws.send(frames.shift()!);
+        pacing = setTimeout(flush, 75);
+      }
       const current: NonNullable<typeof session.current> = {
         stream,
         audio,
+        discard() {
+          frames.length = 0;
+        },
         close() {
+          clearTimeout(pacing);
+          frames.length = 0;
           worker?.terminate();
           ws?.close();
         },
@@ -304,7 +320,11 @@ export function Voice({
           )
             stopPlayback();
           if (worker) worker.postMessage(e.data);
-          else ws?.send(e.data);
+          else if (ws) {
+            if (frames.length >= 20) return failed();
+            frames.push(e.data);
+            if (!pacing) flush();
+          }
         };
         audio
           .createMediaStreamSource(stream!)

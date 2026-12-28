@@ -62,6 +62,34 @@ test("microphone fixture submits one final utterance", async ({ page }) => {
   await page.getByRole("button", { name: "End voice" }).click();
   expect(await page.locator(".answer").count()).toBe(1);
 });
+test("voice allows short frame bursts and rejects sustained flooding", async ({
+  page,
+}) => {
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.locator(".kit-open").waitFor();
+  const result = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const ws = new WebSocket(
+          location.origin.replace(/^http/, "ws") + "/api/voice/en",
+        );
+        let partial = false;
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          if (data.ready)
+            for (let i = 0; i < 5; i++) ws.send(new Int16Array(3200));
+          if (data.partial) {
+            partial = true;
+            for (let i = 0; i < 24; i++) ws.send(new Int16Array(3200));
+          }
+        };
+        ws.onclose = (e) => resolve({ partial, code: e.code });
+      }),
+  );
+  expect(result).toEqual({ partial: true, code: 1008 });
+});
 test("a change needs a separate visual decision", async ({ page }) => {
   await page.goto("/chat");
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
@@ -234,7 +262,10 @@ test("spoken yes and a duplicate final transcript cannot approve a mutation", as
     )
     .toBeGreaterThan(before);
   speak!({ text: "yes", utterance: crypto.randomUUID() });
-  await expect(page.locator(".answer")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Inspect run", exact: true }),
+  ).toHaveCount(2);
+  await expect(page.locator(".answer")).toContainText("Hello! How can I help?");
   await expect(page.locator(".plan")).toContainText("proposed");
   await page.getByRole("button", { name: "End voice" }).click();
 });
