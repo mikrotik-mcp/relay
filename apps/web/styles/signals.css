@@ -1,0 +1,15 @@
+.nt-signals{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;overflow-wrap:anywhere}
+.nt-signals .nt-watch{gap:12px}
+.nt-signals .nt-watch .nt-row{margin-top:0}
+.nt-signals form{display:grid;gap:12px}
+.nt-signals input[type=number]{background:var(--paper);border:1px solid var(--edge);padding:7px 10px;width:125px;border-radius:10px;color:inherit}
+.nt-signals meter{display:block;width:100%;margin-block:8px}
+.nt-signals summary{padding:5px 0}
+.nt-signals .nt-filter{white-space:nowrap;font-size:13px;margin:0}
+.nt-signals .nt-devices button{padding:14px}
+.nt-signals .nt-devices small{font-size:12px}
+.nt-signals .nt-row:has(.nt-filter){gap:6px}
+.nt-signals form>.nt-row button[type=button]:not(.field-select){color:var(--accent)}
+.nt-signals details bdi{overflow-wrap:anywhere}
+.nt-signals .nt-row .field-select{min-width:min(165px,100%);overflow:hidden}
+.nt .nt-nav{min-width:0}

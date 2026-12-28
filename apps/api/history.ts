@@ -200,3 +200,178 @@ metrics.put("/:mcp/link", async (c) => {
   await save(scope, "map-links", bucket, { links });
   return c.json({ ok: true });
 });
+
+import { entries, entry, uid } from "../../packages/db";
+import { health } from "../../packages/core/health";
+import { diagnose } from "../../packages/core/analysis";
+const target = { revision: id, device: alias };
+const condition = z.strictObject({
+  field: z.enum(Object.keys(units) as [Measure, ...Measure[]]),
+  op: z.enum(["above", "below", "drop", "missing", "unusual"]),
+  value: z.number().min(0).max(Number.MAX_SAFE_INTEGER),
+});
+metrics.get("/:mcp/health", async (c) => {
+  const scope = c.get("scope"),
+    mcp = id.parse(c.req.param("mcp"));
+  const { revision } = z.strictObject({ revision: id }).parse(c.req.query());
+  const profile = await allowed(scope, mcp, revision, []);
+  const devices = [];
+  const now = Date.now();
+  for (const device of profile.devices) {
+    const rows = await history(
+      scope,
+      mcp,
+      revision,
+      device,
+      now - 24 * hour,
+      now,
+      false,
+    );
+    devices.push({ device, ...health(rows) });
+  }
+  const where = {
+    scope,
+    "data.mcp": mcp,
+    "data.revision": revision,
+    "data.device": { $in: profile.devices },
+  };
+  const rules = (
+    await entries
+      .find({ ...where, kind: "metric-rule" })
+      .limit(64)
+      .toArray()
+  ).map((r) => ({ ...r.data, key: r.key }));
+  const alerts = (
+    await entries
+      .find({ ...where, kind: "metric-alert" })
+      .sort({ created: -1 })
+      .limit(80)
+      .toArray()
+  ).map((r) => r.data);
+  const scores = devices.flatMap((d) => (d.score === null ? [] : [d.score]));
+  return c.json({
+    devices,
+    rules,
+    alerts,
+    score: scores.length
+      ? Math.round(scores.reduce((a, b) => a + b) / scores.length)
+      : null,
+    covered: scores.length,
+  });
+});
+metrics.post("/:mcp/rule", async (c) => {
+  if (c.get("role") === "viewer") return c.body(null, 403);
+  const scope = c.get("scope"),
+    mcp = id.parse(c.req.param("mcp"));
+  const rule = z
+    .strictObject({
+      ...target,
+      watcher: z
+        .strictObject({
+          provider: id,
+          priceRevision: id,
+          lang: z.enum(["en", "fa"]),
+        })
+        .optional(),
+      conditions: z.array(condition).min(1).max(4),
+      match: z.enum(["any", "all"]),
+      repeat: z.number().int().min(1).max(12),
+    })
+    .parse(await c.req.json());
+  await allowed(scope, mcp, rule.revision, [rule.device]);
+  if (rule.watcher) {
+    const provider = await connection(scope, rule.watcher.provider);
+    if (
+      provider.key === "local-codex" ||
+      provider.adapter === "mcp" ||
+      provider.revision !== rule.watcher.priceRevision
+    )
+      return c.body(null, 400);
+  }
+  if (
+    (await entries.countDocuments({
+      scope,
+      kind: "metric-rule",
+      "data.mcp": mcp,
+      "data.revision": rule.revision,
+    })) >= 64
+  )
+    return c.body(null, 409);
+  const key = uid();
+  await entries.insertOne(
+    entry(scope, "metric-rule", key, {
+      ...rule,
+      mcp,
+      enabled: true,
+      version: uid(),
+    }),
+  );
+  return c.json({ key });
+});
+metrics.put("/:mcp/rule", async (c) => {
+  if (c.get("role") === "viewer") return c.body(null, 403);
+  const scope = c.get("scope"),
+    mcp = id.parse(c.req.param("mcp"));
+  const { revision, device, key, action } = z
+    .strictObject({
+      ...target,
+      key: id,
+      action: z.enum(["pause", "resume", "remove", "seen"]),
+    })
+    .parse(await c.req.json());
+  await allowed(scope, mcp, revision, [device]);
+  const where = {
+    scope,
+    kind: action === "seen" ? "metric-alert" : "metric-rule",
+    key,
+    "data.mcp": mcp,
+    "data.device": device,
+    "data.revision": revision,
+  };
+  const count =
+    action === "remove"
+      ? (await entries.deleteOne(where)).deletedCount
+      : (
+          await entries.updateOne(where, {
+            $set:
+              action === "seen"
+                ? { "data.seen": true }
+                : {
+                    "data.enabled": action === "resume",
+                    "data.version": uid(),
+                    "data.active": false,
+                    "data.hits": 0,
+                    "data.since": null,
+                  },
+          })
+        ).matchedCount;
+  return count ? c.json({ ok: true }) : c.body(null, 404);
+});
+metrics.post("/:mcp/diagnose", async (c) => {
+  if (c.get("role") === "viewer") return c.body(null, 403);
+  const scope = c.get("scope"),
+    mcp = id.parse(c.req.param("mcp"));
+  const { revision, device, provider, priceRevision, sample, lang } = z
+    .strictObject({
+      ...target,
+      provider: id,
+      priceRevision: id,
+      sample: id,
+      lang: z.enum(["en", "fa"]),
+    })
+    .parse(await c.req.json());
+  const now = Date.now();
+  const rows = await history(
+    scope,
+    mcp,
+    revision,
+    device,
+    now - 24 * hour,
+    now,
+    false,
+  );
+  if (rows.at(-1)?.id !== sample) return c.body(null, 409);
+  const result = await diagnose(scope, rows, provider, priceRevision, lang);
+  await allowed(scope, mcp, revision, [device]);
+  return c.json({ ...result, sample });
+});

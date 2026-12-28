@@ -2434,6 +2434,7 @@ function App() {
                   <Network
                     key={mcp}
                     mcp={mcp}
+                    providers={models.filter((p) => p.key !== "local-codex")}
                     role={state.role}
                     initial={device}
                   />

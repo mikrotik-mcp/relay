@@ -47,7 +47,7 @@ export function selectModel(profile: Profile, id = profile.model) {
     vision: spec?.images ?? base.vision,
   };
 }
-function generationSettings(p: Profile, limit: number, neon: boolean) {
+export function generationSettings(p: Profile, limit: number, neon: boolean) {
   const spec = p.models?.find((m) => m.id === p.model);
   const effort = spec?.effort ?? (neon ? "low" : undefined);
   return {

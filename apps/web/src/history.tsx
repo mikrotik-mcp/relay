@@ -12,6 +12,8 @@ import {
 import { metricValue } from "./metric-value";
 import "../styles/history.css";
 import MapPanel from "./twin";
+import Signals from "./signals";
+import type { Provider } from "./provider-choice";
 
 type Config = {
   revision: string;
@@ -248,9 +250,11 @@ function Trace({ series, field }: { series: Series; field: Measure }) {
 export default function Network({
   mcp,
   role,
+  providers,
   initial,
 }: {
   mcp: string;
+  providers: Provider[];
   role: string;
   initial: string;
 }) {
@@ -356,9 +360,11 @@ export default function Network({
       <div className="nt-row">
         <div>
           <h1>
-            {view === "map"
-              ? t("Network map", "نقشهٔ شبکه")
-              : t("Network history", "تاریخچهٔ شبکه")}
+            {view === "health"
+              ? t("Health & alerts", "سلامت و هشدارها")
+              : view === "map"
+                ? t("Network map", "نقشهٔ شبکه")
+                : t("Network history", "تاریخچهٔ شبکه")}
           </h1>
           <small>
             {t(
@@ -420,8 +426,25 @@ export default function Network({
             >
               {t("Network map", "نقشهٔ شبکه")}
             </button>
+            <button
+              aria-pressed={view === "health"}
+              onClick={() => setView("health")}
+            >
+              {t("Health & alerts", "سلامت و هشدارها")}
+            </button>
           </nav>
-          {view === "map" ? (
+          {view === "health" ? (
+            <Signals
+              {...{ base, device, pick, version, providers }}
+              revision={config.revision}
+              readonly={role === "viewer"}
+              inspect={(key) => {
+                choose(key);
+                onPort("");
+                setView("history");
+              }}
+            />
+          ) : view === "map" ? (
             <MapPanel
               base={base}
               revision={config.revision}

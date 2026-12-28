@@ -28,3 +28,13 @@ Use Network map inside /network. The map refreshes from stored measurements ever
 Remote peers require a manual link between two observed ports. These notes are scoped to the Relay login and connection revision. Simulate outage highlights the measured rates at risk on the selected interface and the mapped endpoint. This does not predict alternate routing. No action is dispatched to RouterOS.
 
 Verified tunnel filtering and simulation on 32, 12 and 18 interfaces across the three real routers. Repeated observations covered 9, 9 and 12 tunnel interfaces respectively. No passive RTT was returned. Local lab tests also cover permission denial, invalid endpoints, link management and missing data.
+
+## 3. Health and alerts
+
+Health & alerts shows the most recent sample within 24 hours for each router. The fleet mean excludes unscored routers. Scores require CPU, memory and interface data. They start at 100 and deduct points for CPU at 80/95 percent, memory at 85/95 percent, falling uptime, fewer running interfaces and loss of all observed IPv4 routes. Review timestamps and coverage before interpreting this as service health.
+
+Rules combine up to four conditions with any or all, requiring 1 to 12 consecutive samples. Drop compares adjacent readings. Unusual requires eight prior readings and compares the absolute deviation to the largest of 4.5 median absolute deviations, 15 percent of the baseline median and a floor of five percentage points for CPU and memory or one unit otherwise. An unknown value cannot resolve an incident. Rules run on new samples only. Automatic sampling remains opt-in.
+
+Forecasts require six observations over at least 30 minutes and R² of 0.6 or higher. Linear extrapolation is bounded by the observation span or one hour, whichever is shorter. Analyze causes sends only a numeric summary, tool errors, timestamps and up to eight samples to the API provider selected here. The optional watcher uses the same budget controls and runs once on opening an incident. It can provide hypotheses and has no access to router tools. A provider revision change requires recreating its watcher.
+
+Verified threshold transitions, unknown values, deduplication, pause, recovery, forecasts, spend accounting and concurrent watcher claims with fixtures. Checked the scores against saved real observations from all three routers and tested the mobile layout. No automatic watcher or model billing was enabled on the live account.

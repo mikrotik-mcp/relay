@@ -4,6 +4,7 @@ import { connect } from "./mcp";
 import { sampleTools, measure, hour, retention, type Sample } from "./history";
 import { z } from "zod";
 import { alias, id } from "./contracts";
+import { evaluateAlerts } from "./alerts";
 
 export const watchSpec = z.strictObject({
   minutes: z.union([z.literal(0), z.literal(5), z.literal(15), z.literal(60)]),
@@ -196,6 +197,9 @@ export async function capture(
     await allowed(scope, mcp, revision, [device]);
     if (version) await checkWatch(scope, mcp, version);
     await recordSample(scope, mcp, revision, device, sample);
+    await evaluateAlerts(scope, mcp, revision, device, () =>
+      history(scope, mcp, revision, device, at - 24 * hour, at, false),
+    );
     return sample;
   } finally {
     await entries.updateOne(
