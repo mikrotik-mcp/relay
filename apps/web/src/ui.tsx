@@ -251,6 +251,7 @@ export type Plan = {
   expires: number;
 };
 export type State = {
+  directLive: boolean;
   skills: (Skill & { enabled: boolean | null })[];
   subscription?: { online: boolean; enabled: boolean };
   notifications: { key: string; chat: string; seen: boolean; status: string }[];

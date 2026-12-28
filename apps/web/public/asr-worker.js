@@ -10,7 +10,7 @@ async function tiny(lang) {
   }
   const [wasm, model, vad] = await Promise.all([
     asset("runtime.wasm", false),
-    asset("en-fa.bin"),
+    asset(lang === "fa" ? "fa.bin" : "en-fa.bin"),
     asset("vad.bin"),
   ]);
   const { instance } = await WebAssembly.instantiate(wasm, {
@@ -107,15 +107,21 @@ function remote(url, model, lang) {
 }
 
 let push;
+let loading;
 self.onmessage = async ({ data }) => {
   try {
     if (data.init) {
       if (data.url) push = remote(data.url, data.model, data.lang);
       else {
-        push = await tiny(data.lang);
+        loading = tiny(data.lang);
+        push = await loading;
         postMessage({ ready: true });
       }
-    } else push(data);
+    } else {
+      // Preserve the first words while the local recognizer loads.
+      if (!push) await loading;
+      push(data);
+    }
   } catch {
     postMessage({ error: true });
   }

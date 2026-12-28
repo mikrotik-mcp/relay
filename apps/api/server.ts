@@ -16,6 +16,7 @@ import {
 } from "../../packages/core/operations";
 import { answer, inbox, secondReview } from "../../packages/core/review";
 import { admin } from "./admin";
+import { live } from "./live";
 import { voice } from "./voice";
 import { websocket } from "@hono/bun";
 import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
@@ -151,6 +152,14 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
     return c.body(null, 429);
   await next();
 });
+app.get(
+  "/api/live",
+  async (c, next) => {
+    if (c.req.header("origin") !== origin) return c.body(null, 403);
+    await next();
+  },
+  live(),
+);
 app.get(
   "/api/voice/:lang",
   async (c, next) => {
@@ -294,6 +303,10 @@ app.get("/api/state", async (c) => {
   )?.data;
   return c.json({
     policy,
+    directLive:
+      !!process.env.OPENAI_API_KEY &&
+      scope.endsWith("/owner") &&
+      c.get("role") === "admin",
     skills: [
       ...personal,
       ...skills.map((skill) => ({

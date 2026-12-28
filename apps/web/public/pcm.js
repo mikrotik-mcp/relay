@@ -1,8 +1,8 @@
 class PCM extends AudioWorkletProcessor {
-  buffer = new Int16Array(3200);
   i = 0;
-  constructor() {
+  constructor(options) {
     super();
+    this.buffer = new Int16Array(options.processorOptions?.live ? 800 : 3200);
     this.port.onmessage = () => {
       this.finished = true;
       if (this.i) this.port.postMessage(this.buffer.slice(0, this.i));

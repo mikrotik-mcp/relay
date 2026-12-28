@@ -19,7 +19,7 @@ test("TinyASR runs in-browser by default without opening a speech socket or post
   await page.locator("input[type=password]").press("Enter");
   const draft = page.locator("textarea");
   await draft.fill("Existing draft");
-  const model = page.waitForResponse("**/tinyasr/en-fa.bin");
+  const model = page.waitForResponse("**/tinyasr/fa.bin");
   page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Voice", exact: true }).click();
   expect((await model).ok()).toBe(true);
@@ -104,4 +104,115 @@ test("the microphone sample plays from a local blob without a file upload", asyn
     .poll(() => sample.evaluate((audio: HTMLAudioElement) => audio.currentTime))
     .toBeGreaterThan(0);
   expect(uploads).toEqual([]);
+});
+
+test("Voice Agent streams Persian captions and PCM, reports MCP activity and releases the mic", async ({
+  page,
+}) => {
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), directLive: true },
+    });
+  });
+  let frames = 0,
+    ended = false,
+    config;
+  await page.routeWebSocket("**/api/live", (socket) => {
+    socket.onClose(() => {
+      ended = true;
+    });
+    socket.onMessage((data) => {
+      if (typeof data === "string") {
+        config = JSON.parse(data);
+        socket.send(JSON.stringify({ ready: true }));
+      } else if (data.length === 1600 && ++frames === 2) {
+        socket.send(JSON.stringify({ role: "user", text: "وضعیت روتر" }));
+        socket.send(
+          JSON.stringify({
+            key: "a",
+            source: "Lab MCP",
+            device: "lab-edge",
+            operation: "get_system_resources",
+            status: "running",
+          }),
+        );
+        socket.send(
+          JSON.stringify({
+            key: "a",
+            source: "Lab MCP",
+            device: "lab-edge",
+            operation: "get_system_resources",
+            status: "done",
+            value: "CPU 17%",
+          }),
+        );
+        socket.send(
+          JSON.stringify({
+            role: "agent",
+            text: "مصرف پردازنده هفده درصد است.",
+          }),
+        );
+        socket.send(Buffer.alloc(32000));
+      }
+    });
+  });
+  await page.addInitScript(() => {
+    const streams: MediaStream[] = [];
+    const request = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      const stream = await request(constraints);
+      streams.push(stream);
+      return stream;
+    };
+    Object.assign(window, { streams });
+  });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.locator("textarea").fill("Keep my draft");
+  await page.getByRole("button", { name: "Voice Agent", exact: true }).click();
+  const room = page.locator(".live-room");
+  await expect(room).toBeVisible();
+  expect(config).toBeUndefined();
+  await room.getByText("Start call").click();
+  await expect(room.getByRole("status")).toContainText("speaking");
+  expect(config).toMatchObject({
+    lang: "fa",
+    change: false,
+    groups: [{ devices: ["lab-edge"], mcp: "lab" }],
+  });
+  await expect(room).toContainText("هفده");
+  await expect(room).toContainText("get_system_resources");
+  await room.getByLabel("Mute microphone").click();
+  await expect(room.getByLabel("Mute microphone")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await room.getByLabel("Mute speaker").click();
+  await room.getByLabel("Call activity").click();
+  await expect(room.locator(".live-history")).toContainText("وضعیت روتر");
+  await room.locator("summary").click();
+  await expect(room.locator("details")).toContainText("CPU 17%");
+  await page.setViewportSize({ width: 375, height: 720 });
+  await room.getByLabel("Hide activity").click();
+  expect(await room.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await room.getByText("End call").click();
+  await expect(room).toHaveCount(0);
+  await expect.poll(() => ended).toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as Window & typeof globalThis & { streams: MediaStream[] }
+        ).streams
+          .at(-1)
+          ?.getTracks()[0].readyState,
+    ),
+  ).toBe("ended");
+  await expect(page.locator("textarea")).toHaveValue("Keep my draft");
 });

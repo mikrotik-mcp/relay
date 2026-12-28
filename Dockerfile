@@ -13,7 +13,7 @@ COPY scripts/tinyasr.ts scripts/
 COPY apps/web/public/tinyasr apps/web/public/tinyasr
 RUN bun scripts/tinyasr.ts
 COPY apps/web apps/web
-COPY packages/core/catalog.ts packages/core/catalog.ts
+COPY packages/core/catalog.ts packages/core/live.ts packages/core/
 COPY tsconfig.json .
 RUN bun run build
 

@@ -64,6 +64,7 @@ services:
     environment:
       <<: *common
       BIND: 0.0.0.0
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       VOSK_EN: ${VOSK_EN:-}
       VOSK_FA: ${VOSK_FA:-}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?run setup}

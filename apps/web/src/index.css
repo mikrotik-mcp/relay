@@ -1666,3 +1666,15 @@ article [aria-busy="true"] .answer p:last-child::after {
 .voice-expand{display:flex;align-items:center;gap:8px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);z-index:3}
 .voice-expand small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .voice-expand:hover{border-color:var(--accent)}
+
+.composer-actions .live-start {
+  background:var(--tint);
+  color:var(--accent);
+  font-size:12px;
+  flex:none;
+  padding-inline:10px;
+}
+@media (max-width: 950px) {
+  .composer-actions .live-start {width:32px;padding:0}
+  .composer-actions .live-start span {display:none}
+}

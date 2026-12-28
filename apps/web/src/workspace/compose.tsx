@@ -52,7 +52,7 @@ type Props = {
   skill: string;
   activate: (s: string) => void;
   target: string;
-  voice: () => void;
+  voice: (live: boolean) => void;
   files: { name: string; key: string }[];
   upload: (file: File) => Promise<void>;
   remove: (key: string) => void;
@@ -169,7 +169,7 @@ export default function Compose(p: Props) {
   );
   const start = () => {
     p.close();
-    requestAnimationFrame(p.voice);
+    requestAnimationFrame(() => p.voice(false));
   };
   const mic = (
     <SpeechInput
@@ -300,6 +300,17 @@ export default function Compose(p: Props) {
                       )
                     }
                   />
+                  <B
+                    type="button"
+                    disabled={p.busy}
+                    onClick={() => {
+                      p.close();
+                      requestAnimationFrame(() => p.voice(true));
+                    }}
+                  >
+                    <AudioLines />
+                    Voice Agent
+                  </B>
                   <p>
                     {t(
                       "The microphone returns you to chat and starts your saved speech mode after confirmation.",

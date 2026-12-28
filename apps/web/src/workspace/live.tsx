@@ -1,0 +1,606 @@
+import { useState, useRef, useEffect } from "react";
+import { Dialog } from "radix-ui";
+import {
+  AudioLines,
+  Mic,
+  MicOff,
+  PhoneOff,
+  Volume2,
+  VolumeX,
+  Router,
+  ShieldCheck,
+  X,
+  Activity,
+  ShieldAlert,
+  Check,
+  LoaderCircle,
+} from "lucide-react";
+import { useLang, type State } from "../ui";
+import { preferences } from "../speech";
+import {
+  livePrefix,
+  directLive,
+  liveModel,
+} from "../../../../packages/core/live";
+import type { Mention } from "../../../../packages/core/contracts";
+import { VoiceOrb } from "./voice-orb";
+import "../../styles/live.css";
+
+export type LiveProps = {
+  state: State;
+  servers: State["profiles"];
+  mcp: string;
+  device: string;
+  mentions: Mention[];
+  change: boolean;
+  review: () => void;
+};
+type Connection = {
+  audio: AudioContext;
+  socket: WebSocket;
+  stream?: MediaStream;
+  output: GainNode;
+};
+type Line = { role: "user" | "agent"; text: string };
+type Trace = {
+  key: string;
+  device: string;
+  operation: string;
+  source: string;
+  value?: string;
+  status: "running" | "done" | "review" | "failed";
+};
+export default function Live({
+  state,
+  servers,
+  mcp,
+  device,
+  mentions,
+  change,
+  review,
+  close,
+}: LiveProps & { close: () => void }) {
+  const t = useLang(),
+    prefs = preferences(state.login, state.demo);
+  const providers = [
+    ...(state.directLive
+      ? [{ key: directLive, revision: "owner", name: "OpenAI" }]
+      : []),
+    ...state.profiles
+      .filter((p) => livePrefix(p) !== undefined)
+      .sort((a, b) => a.url.localeCompare(b.url)),
+  ];
+  const [providerId, selectProvider] = useState(providers[0]?.key);
+  const provider = providers.find((p) => p.key === providerId);
+  const [selected, select] = useState(device);
+  const server = servers.find((p) => p.key === mcp);
+  const groups = mentions.length
+    ? mentions
+    : server && selected
+      ? [{ mcp, revision: server.revision, devices: [selected], tools: [] }]
+      : [];
+  const [lang, language] = useState(
+    prefs.lang === "interface" ? document.documentElement.lang : prefs.lang,
+  );
+  const [status, set] = useState<"idle" | "connecting" | "active" | "ended">(
+    "idle",
+  );
+  const [error, warn] = useState(""),
+    [muted, mute] = useState(false),
+    [quiet, silence] = useState(false),
+    [speaking, speak] = useState(false);
+  const [seconds, time] = useState(0),
+    [lines, caption] = useState<Line[]>([]),
+    [traces, log] = useState<Trace[]>([]);
+  const [history, show] = useState(false);
+  const level = useRef(0),
+    transcript = useRef<HTMLDivElement>(null);
+  const call = useRef<Connection | null>(null);
+  const active = status === "active",
+    open = active || status === "connecting";
+  const last = traces.at(-1),
+    running = traces.some((x) => x.status === "running");
+  function stop() {
+    const s = call.current;
+    call.current = null;
+    s?.socket.close();
+    s?.stream?.getTracks().forEach((x) => x.stop());
+    void s?.audio.close();
+    level.current = 0;
+  }
+  useEffect(() => {
+    window.addEventListener("pagehide", stop);
+    return () => {
+      stop();
+      window.removeEventListener("pagehide", stop);
+    };
+  }, []);
+  useEffect(() => {
+    if (!active) return;
+    const start = Date.now();
+    const timer = setInterval(
+      () => time(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [active]);
+  useEffect(() => {
+    const el = transcript.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lines, history]);
+  async function start() {
+    if (!provider || !groups.length || call.current) return;
+    warn("");
+    set("connecting");
+    mute(false);
+    silence(false);
+    speak(false);
+    time(0);
+    log([]);
+    caption([]);
+    const disconnected = t(
+      "GPT Live could not connect. Check Live WebSocket access and the API key.",
+      "ارتباط با GPT Live برقرار نشد. دسترسی WebSocket و کلید سرویس را بررسی کنید.",
+    );
+    function end(message: string) {
+      stop();
+      set("ended");
+      warn(message);
+      speak(false);
+    }
+    try {
+      const audio = new AudioContext({ sampleRate: 16000 });
+      const output = audio.createGain();
+      output.connect(audio.destination);
+      const socket = new WebSocket(
+        location.origin.replace(/^http/, "ws") + "/api/live",
+      );
+      socket.binaryType = "arraybuffer";
+      const s: Connection = { audio, socket, output };
+      call.current = s;
+      const current = () => call.current === s;
+      const fail = (message: string) => {
+        if (current()) end(message);
+      };
+      let next = 0;
+      socket.onclose = (e) =>
+        fail(
+          e.code === 1000 ? t("Call ended", "تماس پایان یافت") : disconnected,
+        );
+      socket.onmessage = async ({ data }) => {
+        if (!current()) return;
+        if (data instanceof ArrayBuffer) {
+          if (
+            !data.byteLength ||
+            data.byteLength % 2 ||
+            next - audio.currentTime > 4
+          )
+            return fail(disconnected);
+          const pcm = new Int16Array(data),
+            buffer = audio.createBuffer(1, pcm.length, 16000);
+          const samples = buffer.getChannelData(0);
+          for (let i = 0; i < pcm.length; i++) samples[i] = pcm[i] / 32768;
+          const player = audio.createBufferSource();
+          player.buffer = buffer;
+          player.connect(output);
+          next = Math.max(next, audio.currentTime);
+          player.start(next);
+          next += buffer.duration;
+          speak(true);
+          player.onended = () => {
+            player.disconnect();
+            if (current() && audio.currentTime >= next - 0.002) speak(false);
+          };
+          return;
+        }
+        const msg = JSON.parse(data);
+        if (msg.error) {
+          if (msg.error === "response") {
+            warn(t("Tool request interrupted.", "درخواست ابزار متوقف شد."));
+            return;
+          }
+          fail(
+            msg.error === "denied"
+              ? t(
+                  "The provider denied GPT Live access. Use an OpenAI API connection with Live enabled.",
+                  "سرویس اجازهٔ اتصال به GPT Live نداد. از اتصال OpenAI با دسترسی Live استفاده کنید.",
+                )
+              : msg.error === "scope"
+                ? t(
+                    "Check the selected devices and connection.",
+                    "انتخاب دستگاه‌ها و اتصال را بررسی کنید.",
+                  )
+                : msg.error === "budget"
+                  ? t(
+                      "Check workspace request and spending limits.",
+                      "سقف درخواست و هزینهٔ فضای کاری را بررسی کنید.",
+                    )
+                  : disconnected,
+          );
+          return;
+        }
+        if (msg.role) {
+          warn("");
+          caption((old) => {
+            const prev = old.at(-1);
+            return prev && prev.role === msg.role
+              ? [
+                  ...old.slice(0, -1),
+                  { role: msg.role, text: (prev.text + msg.text).slice(-6000) },
+                ]
+              : [...old.slice(-59), msg];
+          });
+          return;
+        }
+        if (msg.status) {
+          log((old) =>
+            old.some((x) => x.key === msg.key)
+              ? old.map((x) =>
+                  x.key === msg.key
+                    ? { ...x, ...msg, operation: x.operation }
+                    : x,
+                )
+              : [...old, msg],
+          );
+          return;
+        }
+        if (!msg.ready) return;
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              ...(prefs.mic && prefs.mic !== "default"
+                ? { deviceId: { exact: prefs.mic } }
+                : {}),
+              echoCancellation: true,
+              noiseSuppression: true,
+              channelCount: 1,
+            },
+          });
+          if (!current()) {
+            stream.getTracks().forEach((x) => x.stop());
+            return;
+          }
+          s.stream = stream;
+          stream.getAudioTracks()[0].onended = () =>
+            fail(t("Microphone disconnected", "اتصال میکروفون قطع شد"));
+          await audio.audioWorklet.addModule("/pcm.js");
+          if (!current()) return;
+          const node = new AudioWorkletNode(audio, "pcm", {
+            processorOptions: { live: true },
+          });
+          const meter = audio.createAnalyser();
+          meter.fftSize = 1024;
+          output.connect(meter);
+          const samples = new Float32Array(800);
+          node.port.onmessage = (e) => {
+            if (!current() || socket.readyState !== 1) return;
+            if (socket.bufferedAmount > 128000) return fail(disconnected);
+            const pcm = e.data as Int16Array<ArrayBuffer>;
+            if (next > audio.currentTime) meter.getFloatTimeDomainData(samples);
+            else
+              for (let i = 0; i < pcm.length; i++) samples[i] = pcm[i] / 32768;
+            level.current = Math.min(
+              1,
+              Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / 800) * 7,
+            );
+            socket.send(pcm);
+          };
+          audio
+            .createMediaStreamSource(stream)
+            .connect(node)
+            .connect(audio.destination);
+          set("active");
+        } catch {
+          fail(
+            t(
+              "Allow microphone access and try again.",
+              "اجازهٔ دسترسی به میکروفون را بدهید و دوباره تلاش کنید.",
+            ),
+          );
+        }
+      };
+      socket.onopen = () =>
+        socket.send(
+          JSON.stringify({
+            provider: provider.key,
+            revision: provider.revision,
+            groups,
+            lang,
+            change,
+          }),
+        );
+      await audio.resume();
+    } catch {
+      end(disconnected);
+    }
+  }
+  const title =
+    status === "connecting"
+      ? t("Connecting…", "در حال اتصال…")
+      : active
+        ? speaking
+          ? t("Relay is speaking", "در حال پاسخ")
+          : running
+            ? t("Checking your router", "در حال بررسی روتر")
+            : muted
+              ? t("Microphone muted", "میکروفون خاموش است")
+              : t("Listening", "گوش می‌دهم")
+        : status === "ended"
+          ? t("Disconnected", "تماس قطع شد")
+          : t("Talk to your network", "با شبکه‌ات حرف بزن");
+  const clock = [Math.floor(seconds / 60), seconds % 60]
+    .map((x) => String(x).padStart(2, "0"))
+    .join(":");
+  const action = (x: Trace) => (
+    <span className="live-action" data-status={x.status}>
+      {x.status === "running" ? (
+        <LoaderCircle className="animate-spin" />
+      ) : x.status === "failed" ? (
+        <X />
+      ) : x.status === "review" ? (
+        <ShieldAlert />
+      ) : (
+        <Check />
+      )}
+      <bdi>
+        {x.device} · {x.operation}
+      </bdi>
+      <span>
+        {
+          {
+            running: t("Running", "در حال اجرا"),
+            done: t("Done", "انجام شد"),
+            failed: t("Failed", "ناموفق"),
+            review: t("Needs review", "نیاز به تأیید"),
+          }[x.status]
+        }
+      </span>
+    </span>
+  );
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Content
+          className="live-room"
+          dir={t("ltr", "rtl")}
+          aria-describedby="live-disclosure"
+        >
+          <header>
+            <Dialog.Title>
+              <AudioLines />
+              Voice Agent
+            </Dialog.Title>
+            <span dir="ltr">GPT Live</span>
+            <div>
+              {change ? <ShieldAlert /> : <ShieldCheck />}
+              {change
+                ? t("Preview only", "پیش‌نمایش تغییر")
+                : t("Read only", "فقط خواندن")}
+            </div>
+            <Dialog.Close aria-label={t("Close", "بستن")}>
+              <X />
+            </Dialog.Close>
+          </header>
+          <section className="live-stage" data-speaking={speaking}>
+            <div className="live-targets">
+              {mentions.length ? (
+                mentions.map((g) => (
+                  <span key={g.mcp}>
+                    <Router />
+                    <bdi>
+                      {servers.find((p) => p.key === g.mcp)?.name} ·{" "}
+                      {g.devices.join(" · ")}
+                    </bdi>
+                  </span>
+                ))
+              ) : (
+                <label>
+                  <Router />
+                  <bdi>{server?.name}</bdi>
+                  <select
+                    aria-label={t("Router", "روتر")}
+                    disabled={open}
+                    value={selected}
+                    onChange={(e) => select(e.target.value)}
+                  >
+                    <option value="">
+                      {t("Select router", "انتخاب روتر")}
+                    </option>
+                    {server?.devices.map((d) => (
+                      <option key={d}>{d}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            <div className="live-signal">
+              <VoiceOrb
+                state={
+                  speaking
+                    ? "speaking"
+                    : running || status === "connecting"
+                      ? "thinking"
+                      : active && !muted
+                        ? "listening"
+                        : "idle"
+                }
+                level={level}
+              />
+              <svg aria-hidden="true" viewBox="0 0 400 400">
+                <circle cx="200" cy="200" r="155" strokeDasharray="1 9.145" />
+                <circle cx="200" cy="200" r="173" opacity=".32" />
+                <g className="live-orbit">
+                  {[0, 120, 240].map((a) => (
+                    <g key={a} transform={"rotate(" + a + " 200 200)"}>
+                      <path d="M200 27a173 173 0 0 1 74 16.65" />
+                      <circle cx="274" cy="43.65" r="3" fill="currentColor" />
+                    </g>
+                  ))}
+                </g>
+              </svg>
+            </div>
+            <div className="live-caption">
+              <h2 role="status">
+                {title}
+                {active && (
+                  <time aria-hidden dir="ltr">
+                    {clock}
+                  </time>
+                )}
+              </h2>
+              {active && lines.length > 0 ? (
+                <p dir="auto">{lines.at(-1)!.text.slice(-170)}</p>
+              ) : (
+                !open && (
+                  <div className="live-options">
+                    <select
+                      aria-label={t("Language", "زبان")}
+                      value={lang}
+                      onChange={(e) => language(e.target.value)}
+                    >
+                      <option value="fa">فارسی</option>
+                      <option value="en">English</option>
+                    </select>
+                    {provider && (
+                      <select
+                        aria-label={t("Voice provider", "سرویس تماس")}
+                        value={provider.key}
+                        onChange={(e) => selectProvider(e.target.value)}
+                      >
+                        {providers.map((p) => (
+                          <option key={p.key} value={p.key}>
+                            {p.name} · {liveModel}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )
+              )}
+              <p id="live-disclosure" hidden={active || !!error}>
+                {!provider
+                  ? t(
+                      "Add an OpenAI connection with tools in Settings or configure OPENAI_API_KEY.",
+                      "در تنظیمات، اتصال OpenAI با ابزارها را اضافه کنید یا OPENAI_API_KEY را تنظیم کنید.",
+                    )
+                  : t(
+                      "Starting shares audio and selected router results with the provider. Usage is billed separately.",
+                      "با شروع تماس، صدا و نتیجهٔ ابزارهای روترهای انتخابی به سرویس ارسال می‌شود. تماس هزینهٔ جداگانه دارد.",
+                    )}
+              </p>
+              {error && <p role="alert">{error}</p>}
+              {last && (
+                <button className="last-action" onClick={() => show(true)}>
+                  {action(last)}
+                </button>
+              )}
+              {traces.some((x) => x.status === "review") && (
+                <button
+                  onClick={() => {
+                    stop();
+                    close();
+                    review();
+                  }}
+                >
+                  {t("End and review changes", "پایان و بررسی تغییرات")}
+                </button>
+              )}
+            </div>
+          </section>
+          <footer>
+            {active && (
+              <button
+                aria-label={t("Mute microphone", "قطع میکروفون")}
+                aria-pressed={muted}
+                onClick={() => {
+                  const track = call.current?.stream?.getAudioTracks()[0];
+                  if (track) {
+                    track.enabled = muted;
+                    mute(!muted);
+                  }
+                }}
+              >
+                {muted ? <MicOff /> : <Mic />}
+              </button>
+            )}
+            {open ? (
+              <button className="live-end" onClick={close}>
+                <PhoneOff />
+                {t("End call", "پایان تماس")}
+              </button>
+            ) : (
+              <button
+                className="live-connect"
+                disabled={!provider || !groups.length}
+                onClick={start}
+              >
+                <AudioLines />
+                {t("Start call", "شروع تماس")}
+              </button>
+            )}
+            {active && (
+              <button
+                aria-label={t("Mute speaker", "قطع بلندگو")}
+                aria-pressed={quiet}
+                onClick={() => {
+                  if (call.current) {
+                    call.current.output.gain.value = quiet ? 1 : 0;
+                    silence(!quiet);
+                  }
+                }}
+              >
+                {quiet ? <VolumeX /> : <Volume2 />}
+              </button>
+            )}
+            {(active || traces.length > 0 || lines.length > 0) && (
+              <button
+                aria-label={t("Call activity", "گزارش تماس")}
+                onClick={() => show(!history)}
+                aria-expanded={history}
+              >
+                <Activity />
+              </button>
+            )}
+          </footer>
+          {history && (
+            <section className="live-history">
+              <header>
+                <b>{t("Call activity", "گزارش تماس")}</b>
+                <button
+                  aria-label={t("Hide activity", "بستن گزارش")}
+                  onClick={() => show(false)}
+                >
+                  <X />
+                </button>
+              </header>
+              <div ref={transcript}>
+                {lines.map((l, i) => (
+                  <div key={i}>
+                    <small>
+                      {l.role === "user" ? t("You", "شما") : "Relay"}
+                    </small>
+                    <p dir="auto">{l.text}</p>
+                  </div>
+                ))}
+              </div>
+              <div>
+                {traces.map((x) => (
+                  <details key={x.key}>
+                    <summary>{action(x)}</summary>
+                    <bdi>{x.source}</bdi>
+                    <p dir="auto">{x.value}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

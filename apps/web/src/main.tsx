@@ -1636,6 +1636,22 @@ function App() {
                           leadingAction={
                             <>
                               <Voice
+                                call={{
+                                  state,
+                                  servers,
+                                  mcp,
+                                  device,
+                                  mentions,
+                                  change:
+                                    change &&
+                                    !skill &&
+                                    !mentions.length &&
+                                    provider !== "local-codex",
+                                  review: () => {
+                                    go("devices", "changes");
+                                    void reload().catch(fail);
+                                  },
+                                }}
                                 login={state.login}
                                 append={(v) => appendSpeech(v)}
                                 demo={state.demo}
@@ -2046,9 +2062,11 @@ function App() {
             stop={() =>
               running && void api("runs/" + running.key + "/cancel", {})
             }
-            voice={() =>
+            voice={(live) =>
               document
-                .querySelector<HTMLButtonElement>(".composer .voice-start")
+                .querySelector<HTMLButtonElement>(
+                  live ? ".composer .live-start" : ".composer .voice-start",
+                )
                 ?.click()
             }
           />

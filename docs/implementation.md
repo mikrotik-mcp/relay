@@ -41,6 +41,7 @@ The portal is a runnable self-hosted preview. The next release gate is an isolat
 
 ## 5. Voice and release
 
+- [x] Full-screen GPT Live sessions using server-side Responses function calls, spoken progress, captions, scoped reads and review-only identity proposals.
 - [x] On-device English and Persian TinyASR, editable drafts and custom local or cloud speech gateways.
 
 - [x] Authenticated microphone relay, final-only utterances, partial transcript display, local speech synthesis when installed, mute/end/reconnect and text fallback. Browser tests load the real TinyASR model and explicitly select the simulated engine for conversation fixtures.

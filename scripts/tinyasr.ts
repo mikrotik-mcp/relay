@@ -8,6 +8,11 @@ const assets = [
     "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
   ],
   [
+    "models/fa.tzf.gz",
+    "fa.bin",
+    "aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514",
+  ],
+  [
     "models/en-fa.tzf.gz",
     "en-fa.bin",
     "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411",

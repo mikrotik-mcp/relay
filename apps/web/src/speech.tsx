@@ -6,7 +6,7 @@ const defaults = {
   mic: "",
   voice: "",
   engine: "tiny",
-  lang: "auto",
+  lang: "fa",
   mode: "draft",
   model: "",
   url: "",
@@ -17,7 +17,7 @@ function valid(p: Speech, demo: boolean) {
     [p.mic, p.voice].some(
       (value) => typeof value !== "string" || value.length > 512,
     ) ||
-    !["auto", "en", "fa"].includes(p.lang) ||
+    !["interface", "en", "fa"].includes(p.lang) ||
     !["draft", "chat"].includes(p.mode)
   )
     return false;
@@ -50,6 +50,8 @@ export function preferences(login: string, demo: boolean) {
       localStorage.getItem("relay:" + login + ":speech") ?? "null",
     );
     const saved = { ...defaults, ...p };
+    if (saved.lang === "auto")
+      saved.lang = saved.engine === "tiny" ? "fa" : "interface";
     if (p && valid(saved, demo)) return saved as Speech;
   } catch {
     /* Corrupt preferences must never route audio off-device. */
@@ -143,7 +145,7 @@ export function SpeechSettings({
         value={p.lang}
         set={(lang) => edit({ lang })}
         options={[
-          ["auto", t("Match interface", "همان زبان رابط")],
+          ["interface", t("Match interface", "همان زبان رابط")],
           ["fa", "فارسی"],
           ["en", "English"],
         ]}
@@ -167,7 +169,7 @@ export function SpeechSettings({
         <Devices
           mic={p.mic}
           voice={p.voice}
-          lang={p.lang === "auto" ? document.documentElement.lang : p.lang}
+          lang={p.lang === "interface" ? document.documentElement.lang : p.lang}
           change={edit}
         />
       </Suspense>

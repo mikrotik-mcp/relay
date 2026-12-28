@@ -1,10 +1,13 @@
 import { preferences } from "./speech";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { AudioLines, MicOff, Square } from "lucide-react";
+import { Mic, AudioLines, MicOff, Square } from "lucide-react";
 import { Button as B, useLang, type Row } from "./ui";
 import type { Segment } from "./workspace/session";
+import type { LiveProps } from "./workspace/live";
+const Live = lazy(() => import("./workspace/live"));
 const Session = lazy(() => import("./workspace/session"));
 export function Voice({
+  call,
   rows,
   send,
   interrupt,
@@ -13,6 +16,7 @@ export function Voice({
   demo,
   busy,
 }: {
+  call: LiveProps;
   rows: Row[];
   busy: boolean;
   send: (text: string, key: string, session: string) => void;
@@ -22,6 +26,7 @@ export function Voice({
   demo: boolean;
 }) {
   const t = useLang();
+  const [live, setLive] = useState(false);
   const [expanded, expand] = useState(false),
     [speaker, setSpeaker] = useState(true),
     [segments, setSegments] = useState<Segment[]>([]);
@@ -108,7 +113,7 @@ export function Voice({
     spoken.current = stop;
     if (!speaker) return;
     const synth = window.speechSynthesis,
-      lang = p.lang === "auto" ? document.documentElement.lang : p.lang;
+      lang = p.lang === "interface" ? document.documentElement.lang : p.lang;
     const voices =
       synth
         ?.getVoices()
@@ -128,7 +133,8 @@ export function Voice({
   async function begin() {
     const p = preferences(login, demo);
     prefs.current = p;
-    const lang = p.lang === "auto" ? document.documentElement.lang : p.lang;
+    const lang =
+      p.lang === "interface" ? document.documentElement.lang : p.lang;
     const direct = p.engine === "local" || p.engine === "cloud";
     const destination = direct
       ? p.model + " · " + new URL(p.url).href
@@ -140,6 +146,7 @@ export function Voice({
     if (
       !confirm(
         destination +
+          (lang === "fa" ? " · فارسی" : " · English") +
           "\n" +
           (direct || p.engine === "vosk"
             ? t(
@@ -180,6 +187,12 @@ export function Voice({
       }
       const audio = new AudioContext({ sampleRate: 16000 });
       recording = audio;
+      await audio.resume();
+      if (generation !== attempt.current) {
+        stream.getTracks().forEach((x) => x.stop());
+        void audio.close();
+        return;
+      }
       const worker =
         p.engine === "tiny" || direct ? new Worker("/asr-worker.js") : null;
       const ws = worker
@@ -211,6 +224,47 @@ export function Voice({
       let finishing = false;
       let start = performance.now(),
         from = 0;
+      async function capture() {
+        await audio.audioWorklet.addModule("/pcm.js");
+        if (session.current !== current) return;
+        const node = new AudioWorkletNode(audio, "pcm");
+        node.port.onmessage = (e) => {
+          if (session.current !== current) return;
+          if (finishing && worker) {
+            if (e.data === null) worker.postMessage("finish");
+            else worker.postMessage(e.data);
+            return;
+          }
+          if (
+            !stream?.getAudioTracks()[0]?.enabled ||
+            (ws && (ws.readyState !== 1 || ws.bufferedAmount > 64000))
+          )
+            return;
+          if (
+            (e.data as Int16Array).some((n) => Math.abs(n) > 4500) &&
+            window.speechSynthesis?.speaking
+          )
+            stopPlayback();
+          if (worker) worker.postMessage(e.data);
+          else ws?.send(e.data);
+        };
+        audio
+          .createMediaStreamSource(stream!)
+          .connect(node)
+          .connect(audio.destination);
+
+        if (worker && p.mode === "draft")
+          current.finish = () => {
+            if (finishing) return end();
+            finishing = true;
+            if (stream?.getAudioTracks()[0]?.enabled)
+              node.port.postMessage("flush");
+            else worker.postMessage("finish");
+            stream?.getTracks().forEach((x) => x.stop());
+            clearTimeout(current.timeout);
+            current.timeout = setTimeout(failed, 15000);
+          };
+      }
       async function receive(msg: {
         ready?: boolean;
         session?: string;
@@ -225,46 +279,11 @@ export function Voice({
         if (msg.finished) return end();
         if (msg.ready) {
           start = performance.now();
-          clearTimeout(current.timeout);
+          if (!finishing) clearTimeout(current.timeout);
           id = msg.session ?? id;
-          await audio.audioWorklet.addModule("/pcm.js");
-          if (session.current !== current) return;
-          const node = new AudioWorkletNode(audio, "pcm");
-          node.port.onmessage = (e) => {
-            if (session.current !== current) return;
-            if (finishing && worker) {
-              if (e.data === null) worker.postMessage("finish");
-              else worker.postMessage(e.data);
-              return;
-            }
-            if (
-              !stream?.getAudioTracks()[0]?.enabled ||
-              (ws && (ws.readyState !== 1 || ws.bufferedAmount > 64000))
-            )
-              return;
-            if (
-              (e.data as Int16Array).some((n) => Math.abs(n) > 4500) &&
-              window.speechSynthesis?.speaking
-            )
-              stopPlayback();
-            if (worker) worker.postMessage(e.data);
-            else ws?.send(e.data);
-          };
-          audio
-            .createMediaStreamSource(stream!)
-            .connect(node)
-            .connect(audio.destination);
-          S(t("Listening…", "در حال شنیدن…"));
-          if (worker && p.mode === "draft")
-            current.finish = () => {
-              if (finishing) return end();
-              finishing = true;
-              if (stream?.getAudioTracks()[0]?.enabled)
-                node.port.postMessage("flush");
-              else worker.postMessage("finish");
-              stream?.getTracks().forEach((x) => x.stop());
-              current.timeout = setTimeout(end, 3000);
-            };
+          if (p.engine !== "tiny") await capture();
+          if (session.current === current && !finishing)
+            S(t("Listening…", "در حال شنیدن…"));
         }
         if (!finishing && !stream?.getAudioTracks()[0]?.enabled) return;
         if (msg.partial?.trim()) {
@@ -304,6 +323,7 @@ export function Voice({
           url: direct ? p.url : "",
           model: direct ? p.model : "",
         });
+        if (p.engine === "tiny") await capture();
       } else if (ws) {
         ws.onclose = failed;
         ws.onmessage = (e) => void receive(JSON.parse(e.data)).catch(failed);
@@ -337,6 +357,7 @@ export function Voice({
       )}
       <B
         className="voice-start"
+        title={t("Dictate text", "تبدیل گفتار به متن")}
         type="button"
         size="icon"
         variant="ghost"
@@ -358,9 +379,28 @@ export function Voice({
             )}
           </>
         ) : (
-          <AudioLines />
+          <Mic />
         )}
       </B>
+      {!on && (
+        <B
+          type="button"
+          className="live-start"
+          variant="ghost"
+          aria-label="Voice Agent"
+          title="Voice Agent · GPT Live"
+          disabled={busy || live}
+          onClick={() => setLive(true)}
+        >
+          <AudioLines />
+          <span>Voice Agent</span>
+        </B>
+      )}
+      {live && (
+        <Suspense fallback={<small role="status">GPT Live…</small>}>
+          <Live {...call} close={() => setLive(false)} />
+        </Suspense>
+      )}
       {on && session.current ? (
         <button
           type="button"
