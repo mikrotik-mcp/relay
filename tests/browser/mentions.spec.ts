@@ -94,6 +94,59 @@ test("RTL mention selection, filtering, draft recovery, chart attribution and ed
   expect(errors).toEqual([]);
 });
 
+test("large tool selections open in place and can only be edited in drafts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/chat");
+  await page.getByText("فارسی").click();
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const input = page.locator(".draft-area textarea");
+  const tools = [
+    "get_system_resources",
+    "get_system_identity",
+    "get_device_capabilities",
+    "safe_mode_status",
+  ];
+  await input.fill("CPU lab-edge ");
+  for (const tool of tools) {
+    await input.pressSequentially("@" + tool);
+    await page
+      .locator(".mention-row [role=option]")
+      .filter({ hasText: tool })
+      .click();
+  }
+  const draft = page.locator(".composer .tool-stack");
+  const list = page.locator(".tool-stack-panel");
+  await expect(draft).toHaveText("۴ ابزار");
+  await expect(page.locator(".composer .mention-chip.tools")).toHaveCount(0);
+  await draft.press("Enter");
+  await expect(list.locator("code")).toHaveText(tools);
+  await expect(list).toBeInViewport({ ratio: 0.99 });
+  await page.keyboard.press("Escape");
+  await expect(draft).toBeFocused();
+  await input.press("Enter");
+  const sent = page.locator(".question .tool-stack");
+  await expect(sent).toHaveText("۴ ابزار");
+  await page.reload();
+  await sent.click();
+  await expect(list.locator("code")).toHaveText(tools);
+  await expect(list.getByRole("button")).toHaveCount(1);
+  await list.getByRole("button", { name: "بستن" }).click();
+  await page.getByRole("button", { name: "ویرایش و انشعاب" }).click();
+  await draft.click();
+  await list.getByRole("button", { name: /حذف get_system_identity/ }).click();
+  await expect(draft).toHaveText("۳ ابزار");
+  await list.getByRole("button", { name: /حذف safe_mode_status/ }).click();
+  await expect(list).toHaveCount(0);
+  await expect(page.locator(".composer .mention-chip.tools bdi")).toHaveText([
+    tools[0],
+    tools[2],
+  ]);
+  await expect(input).toHaveValue("CPU lab-edge");
+});
+
 test("AffectUI dates and MCP alias chips work in dark mode without saving changes", async ({
   page,
 }) => {

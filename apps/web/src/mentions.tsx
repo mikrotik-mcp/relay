@@ -1,4 +1,6 @@
 import { AppIcon } from "./app-icon";
+import { Popover } from "radix-ui";
+import { useReadTitles } from "./metrics";
 import { SegmentedControl } from "@/components/affect/segmented-control";
 import { IconButton } from "@/components/affect/icon-button";
 import { Tooltip } from "@/components/affect/tooltip";
@@ -15,8 +17,10 @@ import {
 } from "react";
 import {
   AtSign,
+  ChevronDown,
   ChevronRight,
   Check,
+  Layers,
   Router,
   Server,
   Wrench,
@@ -59,6 +63,79 @@ export const readCount = (groups: Mention[]) =>
     0,
   );
 
+function ToolStack({
+  tools,
+  label,
+  remove,
+}: {
+  tools: Tool[];
+  label: string;
+  remove?: (tool: Tool) => void;
+}) {
+  const t = useLang();
+  const titles = useReadTitles();
+  const count = t(
+    tools.length + " tools",
+    tools.length.toLocaleString("fa") + " ابزار",
+  );
+  const title = count + " · " + label;
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        type="button"
+        className="tool-stack"
+        aria-label={title}
+        dir={t("ltr", "rtl")}
+      >
+        <Layers />
+        {count}
+        <ChevronDown />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="tool-stack-panel"
+          aria-label={title}
+          dir={t("ltr", "rtl")}
+          side={remove ? "top" : "bottom"}
+          sideOffset={7}
+          collisionPadding={10}
+          hideWhenDetached
+        >
+          <div className="tool-stack-heading">
+            <Layers />
+            <strong>{count}</strong>
+            <bdi>{label}</bdi>
+            <Popover.Close aria-label={t("Close", "بستن")}>
+              <X />
+            </Popover.Close>
+          </div>
+          <ScrollArea>
+            <ul>
+              {tools.map((tool) => (
+                <li key={tool}>
+                  <div>
+                    {titles[tool] ?? tool}
+                    <code dir="ltr">{tool}</code>
+                  </div>
+                  {remove && (
+                    <button
+                      type="button"
+                      aria-label={t("Remove ", "حذف ") + tool + " · " + label}
+                      onClick={() => remove(tool)}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </ScrollArea>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 export function MentionTags({
   groups,
   servers,
@@ -93,8 +170,22 @@ export function MentionTags({
                 {profile ? <AppIcon server={profile} /> : <Server />}
                 <bdi>{label}</bdi>
               </span>
-              {(["devices", "tools"] as const).map((field) =>
-                g[field].map((name) => (
+              {(["devices", "tools"] as const).map((field) => {
+                const remove = (name: string) =>
+                  replace({
+                    ...g,
+                    [field]: g[field].filter((x) => x !== name),
+                  });
+                if (field === "tools" && g.tools.length >= 3)
+                  return (
+                    <ToolStack
+                      key={field}
+                      tools={g.tools}
+                      label={label}
+                      remove={update ? remove : undefined}
+                    />
+                  );
+                return g[field].map((name) => (
                   <span className={"mention-chip " + field} key={field + name}>
                     {field === "devices" ? <Router /> : <Wrench />}
                     <bdi>{name}</bdi>
@@ -102,19 +193,14 @@ export function MentionTags({
                       <button
                         type="button"
                         aria-label={t("Remove ", "حذف ") + name + " · " + label}
-                        onClick={() =>
-                          replace({
-                            ...g,
-                            [field]: g[field].filter((x) => x !== name),
-                          })
-                        }
+                        onClick={() => remove(name)}
                       >
                         <X />
                       </button>
                     )}
                   </span>
-                )),
-              )}
+                ));
+              })}
               {update && (
                 <button
                   type="button"
