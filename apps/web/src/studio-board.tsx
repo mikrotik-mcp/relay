@@ -319,7 +319,10 @@ function Layout({
               setNoc(true);
               void ref.current?.requestFullscreen?.().catch(() => {});
             }
-            setTimeout(() => void flow.fitView({ maxZoom: 1 }), 250);
+            setTimeout(
+              () => void flow.fitView({ maxZoom: 1, padding: 0.2 }),
+              250,
+            );
           }}
         >
           <Maximize2 size={14} />
@@ -346,7 +349,8 @@ function Layout({
             nodesConnectable={false}
             nodesDraggable={!noc}
             deleteKeyCode={null}
-            fitViewOptions={{ maxZoom: 1 }}
+            attributionPosition="top-right"
+            fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
             panOnScroll={false}
             panOnDrag
             selectionOnDrag={false}

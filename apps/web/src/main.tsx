@@ -2107,7 +2107,7 @@ function App() {
                                 </B>
                                 <B
                                   variant="ghost"
-                                  className="inspect-run"
+                                  className="open-studio"
                                   onClick={() => {
                                     setPanel(false);
                                     showStudio(r.key);

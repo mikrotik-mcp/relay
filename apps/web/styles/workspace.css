@@ -100,6 +100,7 @@
 .run-tabs svg,
 .kit-line svg,
 .inspect-run svg,
+.open-studio svg,
 .run-head svg {
   width: 17px;
   height: 17px;
@@ -254,6 +255,8 @@
 }
 .inspect-run {
   margin-inline-start: auto;
+}
+.inspect-run, .open-studio {
   font-size: 12px;
   color: var(--sub);
 }

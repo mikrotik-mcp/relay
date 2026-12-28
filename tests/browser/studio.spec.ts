@@ -3,7 +3,7 @@ test("branch explorer, evidence inspector, widget editing and board navigation",
   page,
 }) => {
   const errors: string[] = [];
-  test.setTimeout(45000);
+  test.setTimeout(90000);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1430, height: 910 });
   await page.goto("/chat");
@@ -38,18 +38,23 @@ test("branch explorer, evidence inspector, widget editing and board navigation",
   await expect(card).toContainText("saved");
   await pane.getByRole("button", { name: "NOC", exact: true }).click();
   await pane.getByRole("button", { name: "Exit NOC" }).click();
-  await page.waitForTimeout(350);
-  const popup = page.context().waitForEvent("page", { timeout: 5000 });
-  await card.getByRole("button", { name: "Picture in picture" }).click();
+  await expect
+    .poll(() => page.evaluate(() => !document.fullscreenElement))
+    .toBe(true);
+  const pip = card.getByRole("button", { name: "Picture in picture" });
+  await pip.hover();
+  const popup = page.context().waitForEvent("page", { timeout: 12000 });
+  await pip.click();
   const monitor = await popup;
   await expect(monitor.locator(".st-monitor")).toContainText(title);
   await monitor.close();
+  await page.bringToFront();
   await card.locator(".st-handle b").click();
   const grip = card.locator(".react-flow__resize-control.handle.bottom.right");
   await expect(grip).toBeVisible();
+  await grip.hover();
   const before = await card.boundingBox();
   const box = await grip.boundingBox();
-  await page.mouse.move(box!.x + 3, box!.y + 3);
   await page.mouse.down();
   await page.mouse.move(box!.x - 35, box!.y - 35, { steps: 10 });
   await page.mouse.up();

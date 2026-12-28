@@ -95,7 +95,7 @@ html:root.dark{
 .shell .question{max-width:90%;margin:0}
 .shell .answer{width:fit-content;max-width:100%;margin-block:5px}
 .shell .meta{justify-content:flex-end;gap:4px;margin:0}
-.shell .meta button,.shell .inspect-run{color:var(--sub);font-size:12px}
+.shell .meta button,.shell .inspect-run,.shell .open-studio{color:var(--sub);font-size:12px}
 article .row:has(>.peer){position:relative;font-size:13px;color:var(--sender);gap:8px;padding-inline:12px}
 article .row>.peer{width:39px;height:39px;position:absolute;inset-inline-start:-45px;top:27px}
 article[data-from=assistant]{padding-inline-start:45px}
