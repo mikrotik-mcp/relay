@@ -1,0 +1,391 @@
+import { useEffect, useState } from "react";
+import { FieldSelect as Select } from "@/components/ui/field-select";
+import { api, download, Button as B, Input, type State, useLang } from "./ui";
+import { Option } from "./preferences-panel";
+const types = {
+  prometheus: "Prometheus · Grafana",
+  telegram: "Telegram Bot · Mini App",
+  incoming: "Webhook → Relay",
+  outgoing: "Relay → Webhook",
+  netbox: "NetBox",
+  kuma: "Uptime Kuma",
+  ha: "Home Assistant",
+  push: "Web Push",
+};
+type Kind = keyof typeof types;
+type Data = {
+  destinations: string[];
+  channels: {
+    key: string;
+    kind: Kind;
+    name: string;
+    enabled: boolean;
+    devices: string[];
+    status: string;
+    last?: number;
+  }[];
+  flows: { key: string; name: string; mcp: string; device: string }[];
+};
+function dashboard() {
+  const panels = ["cpu", "memory", "rx", "tx", "ppp", "recent"].map((k, i) => ({
+    id: i + 1,
+    type: "timeseries",
+    title: k.toUpperCase(),
+    gridPos: { h: 8, w: 12, x: (i % 2) * 12, y: Math.floor(i / 2) * 8 },
+    datasource: { type: "prometheus", uid: "${DS_PROMETHEUS}" },
+    targets: [{ refId: "A", expr: "relay_" + k, legendFormat: "{{device}}" }],
+    fieldConfig: {
+      defaults: { unit: i < 2 ? "percent" : i < 4 ? "bps" : "short" },
+    },
+  }));
+  download(
+    "relay-grafana.json",
+    JSON.stringify(
+      {
+        title: "Relay",
+        schemaVersion: 39,
+        __inputs: [
+          {
+            name: "DS_PROMETHEUS",
+            label: "Prometheus",
+            type: "datasource",
+            pluginId: "prometheus",
+            pluginName: "Prometheus",
+          },
+        ],
+        panels,
+      },
+      null,
+      2,
+    ),
+  );
+}
+export default function Integrations({ state }: { state: State }) {
+  const t = useLang(),
+    sources = state.profiles.filter((p) => p.adapter === "mcp");
+  const [data, set] = useState<Data>(),
+    [mcp, M] = useState(sources[0]?.key),
+    [devices, pick] = useState<string[]>([]),
+    [name, N] = useState(""),
+    [kind, K] = useState<Kind>("prometheus"),
+    [target, T] = useState(""),
+    [token, S] = useState(""),
+    [user, U] = useState(""),
+    [flow, F] = useState(""),
+    [secret, reveal] = useState(""),
+    [message, show] = useState(""),
+    [busy, lock] = useState(false);
+  const p = sources.find((p) => p.key === mcp),
+    remote = ["ha", "netbox", "kuma", "outgoing"].includes(kind);
+  async function refresh() {
+    set(await api("integrations"));
+  }
+  useEffect(() => {
+    void refresh().catch(() => show("Unavailable"));
+  }, []);
+  async function act(fn: () => Promise<void>) {
+    show("");
+    lock(true);
+    try {
+      await fn();
+      await refresh();
+    } catch {
+      show(
+        t(
+          "Check access, destination and credentials.",
+          "دسترسی، مقصد و اعتبارنامه را بررسی کنید.",
+        ),
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  async function create() {
+    let subscription;
+    if (kind === "push") {
+      if ((await Notification.requestPermission()) !== "granted") throw Error();
+      await navigator.serviceWorker.register("/relay-sw.js");
+      const reg = await navigator.serviceWorker.ready;
+      const { publicKey } = await api("integrations/vapid", {});
+      subscription =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: publicKey,
+        }));
+    }
+    const r = await api("integrations", {
+      name,
+      kind,
+      mcp,
+      revision: p?.revision,
+      devices,
+      target,
+      token,
+      user,
+      flow: flow || undefined,
+      subscription,
+    });
+    reveal(r.secret ?? "");
+    N("");
+    S("");
+    show(t("Connected", "متصل شد"));
+  }
+  return (
+    <div className="stack">
+      {data?.channels.map((c) => {
+        const path = (
+          {
+            prometheus: "metrics",
+            incoming: "hook",
+            telegram: "telegram",
+          } as Partial<Record<Kind, string>>
+        )[c.kind];
+        return (
+          <section className="sheet stack" key={c.key}>
+            <Option
+              title={c.name}
+              hint={types[c.kind] + " · " + c.devices.join(", ")}
+            >
+              <B
+                disabled={busy}
+                onClick={() =>
+                  act(async () => {
+                    await api(
+                      "integrations/" + c.key,
+                      { enabled: !c.enabled },
+                      "PUT",
+                    );
+                  })
+                }
+              >
+                {c.enabled ? t("Pause", "مکث") : t("Resume", "ادامه")}
+              </B>
+            </Option>
+            {path && (
+              <code dir="ltr" style={{ overflowWrap: "anywhere" }}>
+                {location.origin + "/bridge/" + c.key + "/" + path}
+              </code>
+            )}
+            {c.kind === "telegram" && (
+              <small>
+                {t(
+                  "Register this HTTPS URL with setWebhook using the displayed secret_token. Send /start, /status or /devices in private.",
+                  "نشانی HTTPS را با setWebhook و secret_token ثبت کنید. در گفتگوی خصوصی /start یا /status یا /devices را بفرستید.",
+                )}
+                <B
+                  disabled={
+                    !c.enabled || busy || location.protocol !== "https:"
+                  }
+                  onClick={() =>
+                    act(async () => {
+                      if (
+                        confirm(
+                          t(
+                            "Replace the current Telegram webhook?",
+                            "وب‌هوک قبلی تلگرام جایگزین شود؟",
+                          ),
+                        )
+                      ) {
+                        await api("integrations/" + c.key + "/register", {});
+                        show(t("Registered", "ثبت شد"));
+                      }
+                    })
+                  }
+                >
+                  {t("Register webhook", "ثبت وب‌هوک")}
+                </B>
+              </small>
+            )}
+            {c.kind === "incoming" && (
+              <small dir="ltr">
+                POST · Authorization Bearer · {'{"event":"unique-id"}'}
+              </small>
+            )}
+            <div className="row flex-wrap">
+              {c.kind === "prometheus" ? (
+                <B onClick={dashboard}>Grafana JSON</B>
+              ) : (
+                c.kind !== "incoming" && (
+                  <B
+                    disabled={!c.enabled || busy}
+                    onClick={() =>
+                      act(async () => {
+                        const r = await api(
+                          "integrations/" + c.key + "/test",
+                          {},
+                        );
+                        show(
+                          r.rows
+                            ? r.rows
+                                .map(
+                                  (v: {
+                                    device: string;
+                                    site: string;
+                                    status: string;
+                                    matched: boolean;
+                                  }) =>
+                                    v.device +
+                                    " · " +
+                                    (v.matched ? v.site + " " + v.status : "—"),
+                                )
+                                .join(" / ")
+                            : t("Delivered", "تحویل شد"),
+                        );
+                      })
+                    }
+                  >
+                    {c.kind === "netbox"
+                      ? t("Compare inventory", "مقایسهٔ موجودی")
+                      : t("Send test", "ارسال آزمایشی")}
+                  </B>
+                )
+              )}
+              <small>
+                {c.status} {c.last && new Date(c.last).toLocaleString()}
+              </small>
+              <B
+                disabled={busy}
+                variant="ghost"
+                onClick={() =>
+                  act(async () => {
+                    if (confirm(t("Remove connection?", "اتصال حذف شود؟")))
+                      await api("integrations/" + c.key, undefined, "DELETE");
+                  })
+                }
+              >
+                {t("Remove", "حذف")}
+              </B>
+            </div>
+          </section>
+        );
+      })}
+      {secret && (
+        <div className="sheet stack">
+          <strong>
+            {t(
+              "Save this secret now. Shown once.",
+              "این کلید یک بار نمایش داده می‌شود. آن را ذخیره کنید.",
+            )}
+          </strong>
+          <code dir="ltr" style={{ overflowWrap: "anywhere" }}>
+            {secret}
+          </code>
+          <B onClick={() => reveal("")}>{t("Hide", "پنهان کردن")}</B>
+        </div>
+      )}
+      {message && <p role="status">{message}</p>}
+      <div className="sheet stack">
+        <Select
+          label={t("Integration", "یکپارچه‌سازی")}
+          options={Object.entries(types)}
+          value={kind}
+          onChange={(v) => {
+            K(v as Kind);
+            F("");
+            S("");
+            U("");
+            T("");
+            reveal("");
+          }}
+        />
+        <Input
+          label={t("Connection name", "نام اتصال")}
+          value={name}
+          onChange={N}
+        />
+        <Select
+          label="MCP"
+          options={sources.map((p) => [p.key, p.name])}
+          value={mcp ?? ""}
+          onChange={(v) => {
+            M(v);
+            pick([]);
+            F("");
+          }}
+        />
+        <div className="row flex-wrap">
+          {p?.devices.map((d) => (
+            <label key={d}>
+              <input
+                type="checkbox"
+                checked={devices.includes(d)}
+                onChange={(e) =>
+                  pick(
+                    e.target.checked
+                      ? [...devices, d]
+                      : devices.filter((v) => v !== d),
+                  )
+                }
+              />{" "}
+              {d}
+            </label>
+          ))}
+        </div>
+        {remote && (
+          <Select
+            label={t("Approved destination", "مقصد مجاز")}
+            placeholder="INTEGRATION_URLS"
+            value={target}
+            onChange={T}
+            options={(data?.destinations ?? []).map((d) => [d, d])}
+          />
+        )}
+        {kind === "telegram" && (
+          <Input label="Telegram user ID" value={user} onChange={U} />
+        )}
+        {(kind === "telegram" || remote) && (
+          <Input
+            type="password"
+            autoComplete="new-password"
+            label={kind === "kuma" ? "Push token" : "Token"}
+            value={token}
+            onChange={S}
+          />
+        )}
+        {kind === "incoming" && (
+          <Select
+            value={flow}
+            onChange={F}
+            label={t("Webhook workflow", "گردش‌کار وب‌هوک")}
+            placeholder={t(
+              "Enable a webhook workflow first",
+              "گردش‌کار وب‌هوک را فعال کنید",
+            )}
+            options={(data?.flows ?? [])
+              .filter((r) => r.mcp === mcp && devices.includes(r.device))
+              .map((r) => [r.key, r.name])}
+          />
+        )}
+        <small>
+          {["kuma", "ha"].includes(kind)
+            ? t(
+                "Sends device status every minute after connecting.",
+                "پس از اتصال، وضعیت هر دقیقه ارسال می‌شود.",
+              )
+            : ["push", "telegram", "outgoing"].includes(kind)
+              ? t(
+                  "Sends selected router alerts and recoveries.",
+                  "هشدارها و بازیابی روترهای منتخب ارسال می‌شود.",
+                )
+              : t(
+                  "Reads stored observations only.",
+                  "فقط مشاهدات ثبت‌شده را می‌خواند.",
+                )}
+        </small>
+        <B
+          disabled={
+            busy ||
+            !name ||
+            !devices.length ||
+            (remote && !target) ||
+            (kind === "incoming" && !flow)
+          }
+          onClick={() => act(create)}
+        >
+          {t("Connect integration", "اتصال سرویس")}
+        </B>
+      </div>
+    </div>
+  );
+}

@@ -51,6 +51,8 @@ services:
     image: relay-portal:${IMAGE_TAG:-local}
     build: .
     environment: &common
+      INTEGRATION_URLS: ${INTEGRATION_URLS:-}
+      PUSH_SUBJECT: ${PUSH_SUBJECT:-}
       DATABASE_URL: mongodb://portal:${MONGO_PASSWORD}@mongo:27017/relay?replicaSet=rs0
       REDIS_URL: redis://redis:6379
     command: ["bun","--bun","prisma","db","migrate"]
@@ -99,6 +101,7 @@ services:
     environment:
       <<: *common
       MASTER_KEY: ${MASTER_KEY}
+      ORIGIN: ${ORIGIN}
       DEMO: ${DEMO:-false}
       FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
       PROVIDER_URLS: ${PROVIDER_URLS:-}

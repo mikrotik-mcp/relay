@@ -10,6 +10,7 @@ import { ServerList } from "./apps";
 
 import { PlanCard, type Plan } from "./plan";
 import { Providers } from "./providers";
+import Integrations from "./integrations";
 import type { Selection } from "./provider-choice";
 import { CodeBlock } from "@/components/affect/code-block";
 import { Separator } from "@/components/affect/separator";
@@ -557,6 +558,9 @@ export function Settings({
       )}
       {tab === "mcp" && (
         <ServerList state={state} reload={reload} open={openApps} settings />
+      )}
+      {tab === "integrations" && state.role === "admin" && (
+        <Integrations state={state} />
       )}
       <section hidden={tab !== "instructions"}>
         <div className="stack sheet">

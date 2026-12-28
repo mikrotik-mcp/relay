@@ -7,6 +7,7 @@ import {
   Files,
   Keyboard,
   Network,
+  Plug,
   Sparkles,
   Palette,
   Search,
@@ -484,6 +485,12 @@ export function PreferencesPanel({
           "mcp server router devices روتر سرور میکروتیک",
         ],
         [
+          "integrations",
+          Plug,
+          t("Integrations", "یکپارچه‌سازی‌ها"),
+          "Telegram Grafana Prometheus webhook NetBox Home Assistant Kuma push",
+        ],
+        [
           "workspace",
           Users,
           t("Workspace", "فضای کاری"),
@@ -492,12 +499,15 @@ export function PreferencesPanel({
       ],
     },
   ] as const;
-  const allowed = (id: string) => id !== "workspace" || state.role === "admin";
+  const allowed = (id: string) =>
+    !["workspace", "integrations"].includes(id) || state.role === "admin";
   const pages = groups
     .flatMap((g) => [...g.items])
     .filter(([id]) => allowed(id));
   const active = pages.find(([id]) => id === tab) ?? pages[0];
-  const server = ["providers", "mcp", "workspace"].includes(active[0]);
+  const server = ["providers", "mcp", "integrations", "workspace"].includes(
+    active[0],
+  );
   const term = query.trim().toLowerCase();
   const found = pages.filter(([id, , name, words]) =>
     (id + " " + name + " " + words).toLowerCase().includes(term),

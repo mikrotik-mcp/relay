@@ -31,6 +31,7 @@ import { voice } from "./voice";
 import { websocket } from "@hono/bun";
 import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
 import { reports } from "./reports";
+import { bridge, integrations } from "./integrations";
 import { metrics } from "./history";
 import { studio } from "./studio";
 import { Hono } from "hono";
@@ -141,6 +142,14 @@ app.get("/health", async (c) => {
   await redis.send("PING", []);
   return c.json({ ready: true, demo });
 });
+app.use("/bridge/*", async (c, next) => {
+  const k = "bridge:" + Math.floor(Date.now() / 60000);
+  const count = await redis.incr(k);
+  if (count === 1) await redis.expire(k, 70);
+  if (count > 300) return c.body(null, 429);
+  await next();
+});
+app.route("/bridge", bridge);
 app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
   c.header("Cache-Control", "no-store");
   if (
@@ -1279,6 +1288,7 @@ app.post("/api/notifications/:id", async (c) => {
 app.route("/api/metrics", metrics);
 app.route("/api/studio", studio);
 app.route("/api/reports", reports);
+app.route("/api/integrations", integrations);
 app.route("/api/admin", admin);
 app.all("/api/*", (c) => c.body(null, 404));
 app.use("/*", serveStatic({ root: "./apps/web/dist" }));
