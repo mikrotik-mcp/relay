@@ -18,6 +18,7 @@ import {
 import { answer, inbox, secondReview } from "../../packages/core/review";
 import { admin } from "./admin";
 import { live } from "./live";
+import { synthesize } from "./speech";
 import { voice } from "./voice";
 import { websocket } from "@hono/bun";
 import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
@@ -171,6 +172,9 @@ app.get("/api/tinyasr/:pack", async (c) => {
     "Content-Length": String(pack.bytes),
   });
 });
+app.post("/api/speech", async (c) =>
+  synthesize(c.get("scope"), await c.req.json(), c.req.raw.signal),
+);
 app.get(
   "/api/live",
   async (c, next) => {

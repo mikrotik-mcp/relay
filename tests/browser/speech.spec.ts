@@ -403,3 +403,122 @@ test("Sotoon Live reports a rejected upgrade before microphone access and never 
   expect(calls).toEqual(["gateway"]);
   expect(await page.locator("body").getAttribute("data-mic")).toBeNull();
 });
+
+test("Neon Voice Agent keeps its scope across turns, streams tools and stops playback when interrupted", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  const model = "google/gemini-4-neon";
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const state = await response.json();
+    state.profiles.push({
+      key: "sotoon",
+      revision: "n1",
+      name: "Sotoon",
+      adapter: "openai",
+      tools: true,
+      model,
+      url: "https://api.intelligence.sotoon.ir/v1",
+      discovery: { models: [model, "google/gemini-3.8-flash-tts"] },
+    });
+    await route.fulfill({ response, json: state });
+  });
+  const commands: {
+    provider: string;
+    voiceSession: string;
+    model: string;
+    mentions: unknown[];
+    change?: boolean;
+  }[] = [];
+  await page.route("**/api/chats/*/runs", (route) => {
+    const data = route.request().postDataJSON();
+    commands.push(data);
+    return route.continue({
+      postData: JSON.stringify({
+        ...data,
+        provider: "demo",
+        model: undefined,
+        mentions: undefined,
+        mcp: "lab",
+        devices: ["lab-edge"],
+      }),
+    });
+  });
+  const spoken: string[] = [];
+  await page.route("**/api/speech", (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    const wav = Buffer.alloc(44 + 32000 * 5);
+    wav.write("RIFF");
+    wav.writeUInt32LE(wav.length - 8, 4);
+    wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(16000, 24);
+    wav.writeUInt32LE(32000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write("data", 36);
+    wav.writeUInt32LE(wav.length - 44, 40);
+    return route.fulfill({ body: wav, contentType: "audio/wav" });
+  });
+  await page.addInitScript(() => {
+    const RealWorker = window.Worker;
+    window.Worker = class extends RealWorker {
+      constructor(url: URL | string, options?: WorkerOptions) {
+        super(url, options);
+        if (String(url) === "/asr-worker.js") {
+          window.addEventListener("utterance", (e) =>
+            this.dispatchEvent(
+              new MessageEvent("message", { data: (e as CustomEvent).detail }),
+            ),
+          );
+        }
+      }
+    };
+  });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.locator(".live-start").click();
+  const room = page.locator(".live-room"),
+    status = room.getByRole("status");
+  await expect(room.getByLabel("Voice provider")).toHaveValue("neon:sotoon");
+  await room.getByText("Start call").click();
+  await expect(status).toContainText("Listening", { timeout: 12000 });
+  const say = (detail: object) =>
+    page.evaluate((detail) => {
+      window.dispatchEvent(new CustomEvent("utterance", { detail }));
+    }, detail);
+  await say({ partial: "CPU" });
+  await expect(room).toContainText("CPU");
+  expect(commands).toHaveLength(0);
+  await say({ text: "CPU lab-edge" });
+  await expect(room).toContainText("get_system_resources", { timeout: 12000 });
+  await expect.poll(() => spoken.some((x) => x.includes("17%"))).toBe(true);
+  await expect(status).toContainText("speaking");
+  await say({ partial: "سلام" });
+  await expect(status).not.toContainText("speaking");
+  await say({ text: "سلام" });
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[0].voiceSession).toBeTruthy();
+  for (const item of commands) {
+    expect(item).toMatchObject({
+      provider: "sotoon",
+      model,
+      voice: true,
+      voiceSession: commands[0].voiceSession,
+      mentions: [{ mcp: "lab", devices: ["lab-edge"] }],
+    });
+    expect(item.change).toBeFalsy();
+  }
+  await expect(status).toContainText("speaking");
+  await room.getByLabel("Mute speaker").click();
+  await expect(status).not.toContainText("speaking");
+  await room.getByLabel("Call activity").click();
+  await expect(room.locator(".live-history")).toContainText("17%");
+  await room.getByText("End call").click();
+  await expect(room).toHaveCount(0);
+});

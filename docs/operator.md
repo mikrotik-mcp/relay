@@ -42,9 +42,17 @@ For a consistent backup stop web and worker, archive the relay database with mon
 
 Run `sh scripts/restore-check.sh` only with the idle disposable demo and the regular worker stopped. It restores a MongoDB archive into a randomly named database, compares counts and ordered document digests for every collection, and drops the restored database. It also compares an extracted blob archive including a temporary file and replays a copy of the Redis append-only files on a temporary Unix socket. It checks a short-lived synthetic key and shuts down the temporary instance. This rehearsal still uses the original host and does not establish recovery time or successful encryption-key restoration on a replacement host.
 
+## Voice Agent
+
+Choose a router or mention a set of devices, then select **Voice Agent → Start call**. When an OpenAI-compatible Sotoon profile has tools enabled and discovery lists both `google/gemini-4-neon` and `google/gemini-3.8-flash-tts`, Relay selects Gemini Neon by default. Refresh the connection's model list if the option is missing. This mode needs no GPT Live socket.
+
+Telegram TinyASR transcribes 16 kHz microphone audio in the browser. Choose Persian or English, or Auto-detect to identify one language per call from downloaded packs. With an empty library Auto-detect loads Persian. Pause after speaking. Partial captions stay local. Each completed turn and the reply are saved in the current chat, with the selected devices and tools held for the call. The typed draft and attachments are excluded. The normal chat history and tool authorization rules apply. Change previews still require a separate visual approval.
+
+Relay sends recognized text and scoped results to Gemini Neon. It reads progress and replies through the same Sotoon profile's `/audio/speech` endpoint using the Kore voice. The browser plays WAV audio as sentences become available. Speaking interrupts playback. Muting the speaker stops pending playback and keeps captions. Long answers are spoken up to 1,440 characters, with full text in the chat. Each synthesis request counts against workspace requests and may incur provider charges. TTS costs are unpriced in Relay, so a workspace with a monetary cap blocks synthesis. If playback fails, read the transcript. No raw microphone recording is uploaded in this mode.
+
 ## GPT Live calls
 
-**Voice Agent** uses [GPT Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets) with `gpt-live-1.2` and [Responses delegation](https://developers.openai.com/api/docs/guides/live-delegation) with `gpt-6-luna`. Both models must be available to the API project. A ChatGPT subscription does not supply these API credentials.
+The optional OpenAI mode uses [GPT Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets) with `gpt-live-1.2` and [Responses delegation](https://developers.openai.com/api/docs/guides/live-delegation) with `gpt-6-luna`. Both models must be available to the API project. A ChatGPT subscription does not supply these API credentials.
 
 - For the local owner, set `OPENAI_API_KEY` in the private `.env` and recreate the web service with `docker compose up -d --no-deps web`. The owner must have the admin role.
 - For member access, include `https://api.openai.com/v1` in `PROVIDER_URLS`, then save an OpenAI or Responses connection with tools enabled and a valid key in **Settings → Connections**. This sends calls to the selected API project.

@@ -493,7 +493,7 @@ export function Voice({
           className="live-start"
           variant="ghost"
           aria-label="Voice Agent"
-          title="Voice Agent · GPT Live"
+          title="Voice Agent"
           disabled={busy || live}
           onClick={() => setLive(true)}
         >
@@ -502,7 +502,7 @@ export function Voice({
         </B>
       )}
       {live && (
-        <Suspense fallback={<small role="status">GPT Live…</small>}>
+        <Suspense fallback={<small role="status">Voice Agent…</small>}>
           <Live {...call} close={() => setLive(false)} />
         </Suspense>
       )}

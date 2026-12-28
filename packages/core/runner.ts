@@ -551,6 +551,9 @@ async function generate(
           : "",
         cfg.instructions,
         cfg.override,
+        t.voice && t.voiceSession
+          ? "This is a live voice conversation. Speak in the user's language. Answer only the requested question, in one or two short natural sentences. Do not equate uptime with network availability. Use plain speech without Markdown, tables or code. Use tools for current device facts, never assume a change was approved."
+          : "",
         cfg.skill && cfg.skill.group !== "custom"
           ? "Apply the selected read-only MikroTik skill to the collected evidence: " +
             cfg.skill.instruction

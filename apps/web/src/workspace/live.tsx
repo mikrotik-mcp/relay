@@ -1,3 +1,4 @@
+import { neonCall } from "./neon";
 import { languageFor } from "../asr";
 import { useState, useRef, useEffect } from "react";
 import { Dialog } from "radix-ui";
@@ -16,9 +17,10 @@ import {
   Check,
   LoaderCircle,
 } from "lucide-react";
-import { useLang, type State } from "../ui";
+import { useLang, type Row, type State } from "../ui";
 import { preferences } from "../speech";
 import {
+  neonVoice,
   livePrefix,
   directLive,
   liveModel,
@@ -35,15 +37,27 @@ export type LiveProps = {
   mentions: Mention[];
   change: boolean;
   review: () => void;
+  rows: Row[];
+  busy: boolean;
+  sendAgent: (
+    text: string,
+    key: string,
+    session: string,
+    provider: string,
+    groups: Mention[],
+    preview: boolean,
+  ) => Promise<void>;
+  interruptAgent: (key: string) => void;
 };
 type Connection = {
   audio: AudioContext;
-  socket: WebSocket;
+  socket?: WebSocket;
+  neon?: ReturnType<typeof neonCall>;
   stream?: MediaStream;
   output: GainNode;
 };
 type Line = { role: "user" | "agent"; text: string };
-type Trace = {
+export type Trace = {
   key: string;
   device: string;
   operation: string;
@@ -59,11 +73,18 @@ export default function Live({
   mentions,
   change,
   review,
+  rows,
+  busy,
+  sendAgent,
+  interruptAgent,
   close,
 }: LiveProps & { close: () => void }) {
   const t = useLang(),
     prefs = preferences(state.login, state.demo);
   const providers = [
+    ...state.profiles
+      .filter(neonVoice)
+      .map((p) => ({ ...p, key: "neon:" + p.key })),
     ...(state.directLive
       ? [{ key: directLive, revision: "owner", name: "OpenAI" }]
       : []),
@@ -73,13 +94,17 @@ export default function Live({
   ];
   const [providerId, selectProvider] = useState(providers[0]?.key);
   const provider = providers.find((p) => p.key === providerId);
+  const neon = !!provider?.key.startsWith("neon:");
   const [selected, select] = useState(device);
   const server = servers.find((p) => p.key === mcp);
-  const groups = mentions.length
-    ? mentions
-    : server && selected
-      ? [{ mcp, revision: server.revision, devices: [selected], tools: [] }]
-      : [];
+  const [pinned, pin] = useState<Mention[]>();
+  const groups =
+    pinned ??
+    (mentions.length
+      ? mentions
+      : server && selected
+        ? [{ mcp, revision: server.revision, devices: [selected], tools: [] }]
+        : []);
   const speechCode =
     prefs.lang === "detect" ? "fa" : languageFor(prefs.lang)?.code;
   const [lang, language] = useState(
@@ -87,6 +112,10 @@ export default function Live({
       ? speechCode
       : document.documentElement.lang,
   );
+  const [partial, partialText] = useState("");
+  const [thinking, think] = useState(false);
+  const latest = useRef({ rows, busy, sendAgent, interruptAgent });
+  latest.current = { rows, busy, sendAgent, interruptAgent };
   const [status, set] = useState<"idle" | "connecting" | "active" | "ended">(
     "idle",
   );
@@ -103,12 +132,16 @@ export default function Live({
   const call = useRef<Connection | null>(null);
   const active = status === "active",
     open = active || status === "connecting";
+  useEffect(() => {
+    call.current?.neon?.update();
+  }, [rows, busy]);
   const last = traces.at(-1),
     running = traces.some((x) => x.status === "running");
   function stop() {
     const s = call.current;
     call.current = null;
-    s?.socket.close();
+    s?.socket?.close();
+    s?.neon?.close();
     s?.stream?.getTracks().forEach((x) => x.stop());
     void s?.audio.close();
     level.current = 0;
@@ -136,6 +169,9 @@ export default function Live({
   async function start() {
     if (!provider || !groups.length || call.current) return;
     warn("");
+    pin(groups);
+    partialText("");
+    think(false);
     set("connecting");
     mute(false);
     silence(false);
@@ -149,6 +185,9 @@ export default function Live({
     );
     function end(message: string) {
       stop();
+      pin(undefined);
+      partialText("");
+      think(false);
       set("ended");
       warn(message);
       speak(false);
@@ -157,17 +196,156 @@ export default function Live({
       const audio = new AudioContext({ sampleRate: 16000 });
       const output = audio.createGain();
       output.connect(audio.destination);
-      const socket = new WebSocket(
-        location.origin.replace(/^http/, "ws") + "/api/live",
-      );
-      socket.binaryType = "arraybuffer";
-      const s: Connection = { audio, socket, output };
+      const s: Connection = { audio, output };
       call.current = s;
       const current = () => call.current === s;
       const fail = (message: string) => {
         if (current()) end(message);
       };
       let next = 0;
+      async function capture() {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              ...(prefs.mic && prefs.mic !== "default"
+                ? { deviceId: { exact: prefs.mic } }
+                : {}),
+              echoCancellation: true,
+              noiseSuppression: true,
+              channelCount: 1,
+            },
+          });
+          if (!current()) {
+            stream.getTracks().forEach((x) => x.stop());
+            return;
+          }
+          s.stream = stream;
+          stream.getAudioTracks()[0].onended = () =>
+            fail(t("Microphone disconnected", "اتصال میکروفون قطع شد"));
+          await audio.audioWorklet.addModule("/pcm.js");
+          if (!current()) return;
+          const node = new AudioWorkletNode(audio, "pcm", {
+            processorOptions: { live: !neon },
+          });
+          const meter = audio.createAnalyser();
+          meter.fftSize = 1024;
+          output.connect(meter);
+          const samples = new Float32Array(800);
+          node.port.onmessage = (e) => {
+            if (!current()) return;
+            const pcm = e.data as Int16Array<ArrayBuffer>;
+            if (s.neon) {
+              if (!stream.getAudioTracks()[0]?.enabled) return;
+              let power = 0;
+              for (const sample of pcm) power += sample * sample;
+              level.current = Math.min(
+                1,
+                (Math.sqrt(power / pcm.length) * 7) / 32768,
+              );
+              s.neon.push(pcm);
+              return;
+            }
+            const socket = s.socket;
+            if (socket?.readyState !== 1) return;
+            if (socket.bufferedAmount > 128000) return fail(disconnected);
+
+            if (next > audio.currentTime) meter.getFloatTimeDomainData(samples);
+            else
+              for (let i = 0; i < pcm.length; i++) samples[i] = pcm[i] / 32768;
+            level.current = Math.min(
+              1,
+              Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / 800) * 7,
+            );
+            socket.send(pcm);
+          };
+          audio
+            .createMediaStreamSource(stream)
+            .connect(node)
+            .connect(audio.destination);
+          set("active");
+        } catch {
+          fail(
+            t(
+              "Allow microphone access and try again.",
+              "اجازهٔ دسترسی به میکروفون را بدهید و دوباره تلاش کنید.",
+            ),
+          );
+        }
+      }
+      if (neon) {
+        const id = provider.key.slice("neon:".length);
+        await audio.resume();
+        if (!current()) return;
+        s.neon = neonCall(audio, output, lang, {
+          chat: () => ({
+            rows: latest.current.rows,
+            busy: latest.current.busy,
+            send: (text, key, session) =>
+              latest.current.sendAgent(text, key, session, id, groups, change),
+            interrupt: (key) => {
+              if (!change) latest.current.interruptAgent(key);
+            },
+          }),
+          ready: () => void capture(),
+          fail: (kind) =>
+            fail(
+              kind === "model"
+                ? t(
+                    "Could not load TinyASR. Check downloaded models.",
+                    "بارگیری TinyASR ممکن نشد. مدل‌های دانلودشده را بررسی کنید.",
+                  )
+                : t(
+                    "Speech language unclear. Select a language and retry.",
+                    "زبان گفتار مشخص نشد. زبان را انتخاب و دوباره تلاش کنید.",
+                  ),
+            ),
+          warn: (kind) =>
+            warn(
+              kind === "tts"
+                ? t(
+                    "Speech playback failed. The transcript is still available.",
+                    "پخش صدای پاسخ ناموفق بود. متن پاسخ در دسترس است.",
+                  )
+                : kind === "tool"
+                  ? t(
+                      "No result from the router tool. Check the MCP connection.",
+                      "ابزار روتر نتیجه‌ای برنگرداند. اتصال MCP را بررسی کنید.",
+                    )
+                  : kind === "review"
+                    ? t(
+                        "Review the proposed change on screen.",
+                        "تغییر پیشنهادی را روی صفحه بررسی کنید.",
+                      )
+                    : t(
+                        "Gemini could not complete this turn. Try again.",
+                        "این درخواست در Gemini کامل نشد. دوباره تلاش کنید.",
+                      ),
+            ),
+          partial: (text) => {
+            partialText(text);
+            if (text) warn("");
+          },
+          line: (role, text, replace) =>
+            caption((old) => [
+              ...(replace ? old.slice(0, -1) : old).slice(-59),
+              { role, text },
+            ]),
+          trace: (trace) =>
+            log((old) => [
+              ...old.filter((x) => x.key !== trace.key).slice(-59),
+              trace,
+            ]),
+          speaking: speak,
+          thinking: think,
+        });
+        return;
+      }
+      const socket = new WebSocket(
+        location.origin.replace(/^http/, "ws") + "/api/live",
+      );
+      socket.binaryType = "arraybuffer";
+      s.socket = socket;
+
       socket.onclose = (e) =>
         fail(
           e.code === 1000 ? t("Call ended", "تماس پایان یافت") : disconnected,
@@ -268,59 +446,7 @@ export default function Live({
           return;
         }
         if (!msg.ready) return;
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              ...(prefs.mic && prefs.mic !== "default"
-                ? { deviceId: { exact: prefs.mic } }
-                : {}),
-              echoCancellation: true,
-              noiseSuppression: true,
-              channelCount: 1,
-            },
-          });
-          if (!current()) {
-            stream.getTracks().forEach((x) => x.stop());
-            return;
-          }
-          s.stream = stream;
-          stream.getAudioTracks()[0].onended = () =>
-            fail(t("Microphone disconnected", "اتصال میکروفون قطع شد"));
-          await audio.audioWorklet.addModule("/pcm.js");
-          if (!current()) return;
-          const node = new AudioWorkletNode(audio, "pcm", {
-            processorOptions: { live: true },
-          });
-          const meter = audio.createAnalyser();
-          meter.fftSize = 1024;
-          output.connect(meter);
-          const samples = new Float32Array(800);
-          node.port.onmessage = (e) => {
-            if (!current() || socket.readyState !== 1) return;
-            if (socket.bufferedAmount > 128000) return fail(disconnected);
-            const pcm = e.data as Int16Array<ArrayBuffer>;
-            if (next > audio.currentTime) meter.getFloatTimeDomainData(samples);
-            else
-              for (let i = 0; i < pcm.length; i++) samples[i] = pcm[i] / 32768;
-            level.current = Math.min(
-              1,
-              Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / 800) * 7,
-            );
-            socket.send(pcm);
-          };
-          audio
-            .createMediaStreamSource(stream)
-            .connect(node)
-            .connect(audio.destination);
-          set("active");
-        } catch {
-          fail(
-            t(
-              "Allow microphone access and try again.",
-              "اجازهٔ دسترسی به میکروفون را بدهید و دوباره تلاش کنید.",
-            ),
-          );
-        }
+        await capture();
       };
       socket.onopen = () =>
         socket.send(
@@ -345,9 +471,11 @@ export default function Live({
           ? t("Relay is speaking", "در حال پاسخ")
           : running
             ? t("Checking your router", "در حال بررسی روتر")
-            : muted
-              ? t("Microphone muted", "میکروفون خاموش است")
-              : t("Listening", "گوش می‌دهم")
+            : thinking
+              ? t("Thinking…", "در حال پردازش…")
+              : muted
+                ? t("Microphone muted", "میکروفون خاموش است")
+                : t("Listening", "گوش می‌دهم")
         : status === "ended"
           ? t("Disconnected", "تماس قطع شد")
           : t("Talk to your network", "با شبکه‌ات حرف بزن");
@@ -398,7 +526,7 @@ export default function Live({
               <AudioLines />
               Voice Agent
             </Dialog.Title>
-            <span dir="ltr">GPT Live</span>
+            <span dir="ltr">{neon ? "Gemini Neon" : "GPT Live"}</span>
             <div>
               {change ? <ShieldAlert /> : <ShieldCheck />}
               {change
@@ -411,8 +539,8 @@ export default function Live({
           </header>
           <section className="live-stage" data-speaking={speaking}>
             <div className="live-targets">
-              {mentions.length ? (
-                mentions.map((g) => (
+              {mentions.length || (pinned && pinned.length > 1) ? (
+                groups.map((g) => (
                   <span key={g.mcp}>
                     <Router />
                     <bdi>
@@ -446,7 +574,7 @@ export default function Live({
                 state={
                   speaking
                     ? "speaking"
-                    : running || status === "connecting"
+                    : running || thinking || status === "connecting"
                       ? "thinking"
                       : active && !muted
                         ? "listening"
@@ -476,8 +604,8 @@ export default function Live({
                   </time>
                 )}
               </h2>
-              {active && lines.length > 0 ? (
-                <p dir="auto">{lines.at(-1)!.text.slice(-170)}</p>
+              {active && (partial || lines.length > 0) ? (
+                <p dir="auto">{(partial || lines.at(-1)!.text).slice(-170)}</p>
               ) : (
                 !open && (
                   <div className="live-options">
@@ -486,6 +614,11 @@ export default function Live({
                       value={lang}
                       onChange={(e) => language(e.target.value)}
                     >
+                      {neon && (
+                        <option value="detect">
+                          {t("Auto-detect", "تشخیص خودکار")}
+                        </option>
+                      )}
                       <option value="fa">فارسی</option>
                       <option value="en">English</option>
                     </select>
@@ -494,13 +627,21 @@ export default function Live({
                         aria-label={t("Voice provider", "سرویس تماس")}
                         value={provider.key}
                         onChange={(e) => {
+                          if (
+                            lang === "detect" &&
+                            !e.target.value.startsWith("neon:")
+                          )
+                            language("fa");
                           selectProvider(e.target.value);
                           warn("");
                         }}
                       >
                         {providers.map((p) => (
                           <option key={p.key} value={p.key}>
-                            {p.name} · {liveModel}
+                            {p.name} ·{" "}
+                            {p.key.startsWith("neon:")
+                              ? "Gemini Neon"
+                              : liveModel}
                           </option>
                         ))}
                       </select>
@@ -514,10 +655,15 @@ export default function Live({
                       "Add an OpenAI connection with tools in Settings or configure OPENAI_API_KEY.",
                       "در تنظیمات، اتصال OpenAI با ابزارها را اضافه کنید یا OPENAI_API_KEY را تنظیم کنید.",
                     )
-                  : t(
-                      "Starting shares audio and selected router results with the provider. Usage is billed separately.",
-                      "با شروع تماس، صدا و نتیجهٔ ابزارهای روترهای انتخابی به سرویس ارسال می‌شود. تماس هزینهٔ جداگانه دارد.",
-                    )}
+                  : neon
+                    ? t(
+                        "Telegram TinyASR runs locally. Sotoon receives transcripts and selected results for Gemini Neon and Flash TTS. Chat and speech are billed separately.",
+                        "گفتار با TinyASR تلگرام روی دستگاه به متن تبدیل می‌شود. متن و نتایج انتخابی برای Gemini Neon و Flash TTS به ستون می‌رود. چت و صدا هزینهٔ جداگانه دارند.",
+                      )
+                    : t(
+                        "Starting shares audio and selected router results with the provider. Usage is billed separately.",
+                        "با شروع تماس، صدا و نتیجهٔ ابزارهای روترهای انتخابی به سرویس ارسال می‌شود. تماس هزینهٔ جداگانه دارد.",
+                      )}
               </p>
               {error && <p role="alert">{error}</p>}
               {last && (
@@ -545,6 +691,7 @@ export default function Live({
                 aria-pressed={muted}
                 onClick={() => {
                   const track = call.current?.stream?.getAudioTracks()[0];
+                  call.current?.neon?.mute(!muted);
                   if (track) {
                     track.enabled = muted;
                     mute(!muted);
@@ -575,6 +722,7 @@ export default function Live({
                 aria-pressed={quiet}
                 onClick={() => {
                   if (call.current) {
+                    call.current.neon?.quiet(!quiet);
                     call.current.output.gain.value = quiet ? 1 : 0;
                     silence(!quiet);
                   }

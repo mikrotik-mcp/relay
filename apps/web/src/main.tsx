@@ -6,6 +6,7 @@ import { GhostedChat } from "@/components/affect/ghosted-chat";
 import { TextReveal } from "@/components/affect/text-reveal";
 import { ShimmerText } from "@/components/affect/shimmer-loader";
 import { MentionTags, readCount } from "./mentions";
+import { neonModel } from "../../../packages/core/live";
 import type { Mention } from "../../../packages/core/contracts";
 import { Direction } from "radix-ui";
 import { motion, MotionConfig } from "motion/react";
@@ -1642,6 +1643,62 @@ function App() {
                                   mcp,
                                   device,
                                   mentions,
+                                  rows,
+                                  busy: busy || !!running,
+                                  sendAgent: async (
+                                    input,
+                                    key,
+                                    voiceSession,
+                                    profile,
+                                    targets,
+                                    preview,
+                                  ) => {
+                                    if (busy || running) throw Error("busy");
+                                    U(true);
+                                    try {
+                                      const target =
+                                        chat || (await api("chats", {})).key;
+                                      await api("chats/" + target + "/runs", {
+                                        key,
+                                        voiceSession,
+                                        voice: true,
+                                        input,
+                                        provider: profile,
+                                        model: neonModel,
+                                        parent: chat
+                                          ? branch || rows.at(-1)?.key || ""
+                                          : "",
+                                        ...(preview
+                                          ? {
+                                              mcp: targets[0].mcp,
+                                              devices: targets[0].devices,
+                                              change: true,
+                                            }
+                                          : { mentions: targets }),
+                                      });
+                                      if (!chat || branch) go("chat", target);
+                                      R(await api("chats/" + target));
+                                      await reload();
+                                    } finally {
+                                      U(false);
+                                    }
+                                  },
+                                  interruptAgent: (key) => {
+                                    if (
+                                      running?.key === key &&
+                                      running.config.voice &&
+                                      !running.timeline.some(
+                                        (e) => e.type === "approval",
+                                      ) &&
+                                      !state.approvals.some(
+                                        (a) => a.run === key,
+                                      )
+                                    )
+                                      void api(
+                                        "runs/" + key + "/cancel",
+                                        {},
+                                      ).catch(fail);
+                                  },
                                   change:
                                     change &&
                                     !skill &&
