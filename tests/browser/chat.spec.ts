@@ -44,6 +44,12 @@ test.use({
   },
 });
 test("microphone fixture submits one final utterance", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "relay:owner:speech",
+      JSON.stringify({ engine: "demo", mode: "chat", lang: "en" }),
+    ),
+  );
   await page.goto("/chat");
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
   await page.locator("input[type=password]").press("Enter");
@@ -160,6 +166,12 @@ test("exclusive change preview, reload, preparation and rollback", async ({
 test("spoken yes and a duplicate final transcript cannot approve a mutation", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "relay:owner:speech",
+      JSON.stringify({ engine: "demo", mode: "chat", lang: "en" }),
+    ),
+  );
   let speak: ((msg: object) => void) | undefined;
   await page.routeWebSocket("**/api/voice/en", (socket) => {
     speak = (msg) => socket.send(JSON.stringify(msg));

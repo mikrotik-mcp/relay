@@ -424,6 +424,10 @@ function App() {
     T(v);
     localStorage.setItem(draft, v);
   }
+  function appendSpeech(value: string) {
+    const current = localStorage.getItem(draft) ?? text;
+    draftText((current.trim() ? current + " " : "") + value);
+  }
   async function send(
     input: string,
     parent = branch || rows.at(-1)?.key || "",
@@ -1638,6 +1642,8 @@ function App() {
                           leadingAction={
                             <>
                               <Voice
+                                login={state.login}
+                                append={(v) => appendSpeech(v)}
                                 demo={state.demo}
                                 rows={rows}
                                 busy={busy || !!running}

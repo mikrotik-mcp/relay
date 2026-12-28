@@ -13,7 +13,7 @@
   "scripts": {
     "subscription": "bun scripts/subscription.ts",
     "dev": "bun --watch apps/api/server.ts",
-    "build": "cd apps/web && bun --bun vite build",
+    "build": "bun scripts/tinyasr.ts && cd apps/web && bun --bun vite build",
     "typecheck": "tsc --noEmit",
     "lint": "bun --bun oxlint apps packages tests scripts --ignore-pattern '**/components/**'",
     "test": "bun test tests/unit",

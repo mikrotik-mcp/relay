@@ -28,6 +28,10 @@ Try **مصرف CPU روتر lab-edge چقدره؟** (“What is the CPU usage on
 
 In **Devices**, try **Monitor Safe Mode** for scoped status updates. Select **Safe Mode**, choose a lab device, and enter a temporary identity and a reason. **Review plan** reads state. **Approve temporary changes** stages the rename. Choose **Roll back** to verify the original identity. In **Agents & schedules**, publish a read-only report, preview its next occurrences, then activate it. **Usage** reports charged estimates separately from unavailable amounts. These examples use synthetic data.
 
+Open **Skills** to search 24 MikroTik procedures by purpose or MCP tool. Install a skill, choose **Use in chat** or select it above a draft, then choose a router or @mention multiple devices. Skills run for one message and show their name and version alongside Relay’s answer. Disable or uninstall a skill to prevent new uses. Previous messages retain the original attribution. Each user has a separate library.
+
+**Settings → Voice** defaults to Telegram TinyASR and editable dictation in English or Persian. Press the waveform in chat and allow microphone access. Live text appears above the composer. Pause or stop to finish the draft. Automatic submission and custom local or cloud speech endpoints are opt-in. See [speech setup](docs/operator.md#live-transcription) for the protocol and model downloads.
+
 For an isolated test stack alongside the demo, use a separate working directory and a fresh setup. Set `WEB_PORT=4491`, `IMAGE_TAG=verify` and `ORIGIN=http://localhost:4491` in its private environment. Only one stack may publish the host database ports from compose.local.yml at a time.
 
 ```sh

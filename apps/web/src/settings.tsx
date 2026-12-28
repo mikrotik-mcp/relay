@@ -1,3 +1,4 @@
+import { SpeechSettings } from "./speech";
 import { DatePicker } from "@/components/affect/date-picker";
 import { Card } from "@/components/affect/card";
 import { Badge } from "@/components/affect/badge";
@@ -14,6 +15,7 @@ import {
   Activity,
   SlidersHorizontal,
   Network,
+  AudioLines,
   Files,
   Text,
   Users,
@@ -435,6 +437,7 @@ export function Settings({
         {(
           [
             ["connections", Network, t("Connections", "اتصال‌ها")],
+            ["speech", AudioLines, t("Voice", "گفتار")],
             ["instructions", Text, t("Instructions", "دستورها")],
             ["files", Files, t("Files", "فایل‌ها")],
             ["workspace", Users, t("Workspace", "فضای کاری")],
@@ -454,6 +457,9 @@ export function Settings({
         )}
       </div>
       <div className="stack">
+        {tab === "speech" && (
+          <SpeechSettings login={state.login} demo={state.demo} />
+        )}
         <section hidden={tab !== "connections"}>
           <div className="stack">
             {state.subscription && (

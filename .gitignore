@@ -11,3 +11,6 @@ playwright-report
 .DS_Store
 
 .taste-skill/
+
+apps/web/public/tinyasr/*.bin
+apps/web/public/tinyasr/*.wasm

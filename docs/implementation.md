@@ -12,6 +12,8 @@ The portal is a runnable self-hosted preview. The next release gate is an isolat
 
 ## 2. Conversation
 
+- [x] Per-user skill library with explicit single-message activation, server-enforced read scopes and historical attribution.
+
 - [x] English and Persian workspace, responsive navigation, themes, keyboard shortcuts, history search, folders, rename, pin, archive, deletion, Markdown/JSON download, local drafts, parent-linked branches, regeneration, stop and replayable SSE.
 - [x] Versioned workspace and personal instructions, per-chat override, scoped conversation context and upload preview. File turns cannot dispatch tools. Images require declared vision.
 - [x] Scoped title and message search, date groups, previous history pages, branch descendant selection, file links, and multi-page chat exports.
@@ -39,7 +41,9 @@ The portal is a runnable self-hosted preview. The next release gate is an isolat
 
 ## 5. Voice and release
 
-- [x] Authenticated microphone relay, final-only utterances, partial transcript display, local speech synthesis when installed, mute/end/reconnect and text fallback. The browser test uses a Chromium fake media source and scripted recognition.
+- [x] On-device English and Persian TinyASR, editable drafts and custom local or cloud speech gateways.
+
+- [x] Authenticated microphone relay, final-only utterances, partial transcript display, local speech synthesis when installed, mute/end/reconnect and text fallback. Browser tests load the real TinyASR model and explicitly select the simulated engine for conversation fixtures.
 - [x] Incremental sentence playback, interruption cancellation, deduplicated final transcript IDs and STT session duration. Chromium exercises microphone denial and a simulated spoken confirmation that never authorizes a write.
 - [ ] Verify Persian and English Vosk recognition, local speaker playback, acoustic echo and reconnect on hardware. Browser TTS playback time is unmetered.
 - [x] Docker startup, migration, probes, local checks and document, blob and Redis restore rehearsal. See README for commands and operator.md for recovery.

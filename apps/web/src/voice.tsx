@@ -1,3 +1,4 @@
+import { preferences } from "./speech";
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, MicOff, Square } from "lucide-react";
 import { Button as B, useLang, type Row } from "./ui";
@@ -5,6 +6,8 @@ export function Voice({
   rows,
   send,
   interrupt,
+  login,
+  append,
   demo,
   busy,
 }: {
@@ -12,6 +15,8 @@ export function Voice({
   busy: boolean;
   send: (text: string, key: string, session: string) => void;
   interrupt: () => void;
+  login: string;
+  append: (text: string) => void;
   demo: boolean;
 }) {
   const t = useLang();
@@ -21,10 +26,12 @@ export function Voice({
   const session = useRef<{
     audio: AudioContext;
     stream: MediaStream;
-    ws: WebSocket;
+    close: () => void;
+    finish?: () => void;
+    timeout?: ReturnType<typeof setTimeout>;
   } | null>(null);
-  const callbacks = useRef({ send, interrupt });
-  callbacks.current = { send, interrupt };
+  const callbacks = useRef({ send, interrupt, append });
+  callbacks.current = { send, interrupt, append };
   const attempt = useRef(0),
     lastId = useRef(""),
     spoken = useRef(0),
@@ -54,7 +61,8 @@ export function Voice({
     lastId.current = "";
     Queue([]);
     utterances.current.clear();
-    s?.ws.close();
+    clearTimeout(s?.timeout);
+    s?.close();
     s?.stream.getTracks().forEach((x) => x.stop());
     void s?.audio.close();
     window.speechSynthesis?.cancel();
@@ -100,22 +108,42 @@ export function Voice({
     synth.speak(msg);
   }, [on, last?.key, last?.status, last?.output]);
   async function begin() {
+    const p = preferences(login, demo);
+    const lang = p.lang === "auto" ? document.documentElement.lang : p.lang;
+    const direct = p.engine === "local" || p.engine === "cloud";
+    const destination = direct
+      ? p.model + " · " + new URL(p.url).href
+      : p.engine === "tiny"
+        ? "Telegram TinyASR · " + t("On device", "روی دستگاه")
+        : p.engine === "demo"
+          ? t("Simulated speech", "گفتار آزمایشی")
+          : "Vosk";
     if (
       !confirm(
-        demo
-          ? t(
-              "Microphone demo sends one synthetic CPU question. Speech is simulated.",
-              "دموی میکروفون یک پرسش آزمایشی CPU می‌فرستد. تشخیص گفتار شبیه‌سازی شده است.",
-            )
-          : t(
-              "Stream audio to your configured Vosk server?",
-              "صدا به سرور Vosk تنظیم‌شده ارسال شود؟",
-            ),
+        destination +
+          "\n" +
+          (direct || p.engine === "vosk"
+            ? t(
+                "Stream microphone audio to this service?",
+                "صدا به این سرویس ارسال شود؟",
+              ) + "\n"
+            : "") +
+          (p.mode === "draft"
+            ? t(
+                "Transcribe to an editable draft?",
+                "متن به پیش‌نویس اضافه شود؟",
+              )
+            : t(
+                "Automatically send recognized speech to chat?",
+                "متن گفتار خودکار به چت ارسال شود؟",
+              )),
       )
     )
       return;
+    S(t("Starting speech recognition…", "در حال آماده‌سازی مدل گفتار…"));
     const generation = ++attempt.current;
     O(true);
+    let recording: AudioContext | undefined;
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -126,36 +154,64 @@ export function Voice({
         return;
       }
       const audio = new AudioContext({ sampleRate: 16000 });
-      const ws = new WebSocket(
-        location.origin.replace(/^http/, "ws") +
-          "/api/voice/" +
-          document.documentElement.lang,
-      );
-      session.current = { stream, audio, ws };
-      ws.onclose = () => {
-        if (session.current?.ws === ws) {
-          end();
-          S(
-            t(
-              "Disconnected. Tap to reconnect.",
-              "قطع شد. برای اتصال دوباره بزنید.",
-            ),
+      recording = audio;
+      const worker =
+        p.engine === "tiny" || direct ? new Worker("/asr-worker.js") : null;
+      const ws = worker
+        ? null
+        : new WebSocket(
+            location.origin.replace(/^http/, "ws") + "/api/voice/" + lang,
           );
-        }
+      const current: NonNullable<typeof session.current> = {
+        stream,
+        audio,
+        close() {
+          worker?.terminate();
+          ws?.close();
+        },
       };
-      let id = "";
-      ws.onmessage = async (e) => {
-        if (session.current?.ws !== ws) return;
-        const msg = JSON.parse(e.data);
+      session.current = current;
+      function failed() {
+        if (session.current !== current) return;
+        end();
+        S(
+          t(
+            "Speech unavailable. Check voice settings and reconnect.",
+            "تشخیص گفتار در دسترس نیست. تنظیمات گفتار و اتصال را بررسی کنید.",
+          ),
+        );
+      }
+      current.timeout = setTimeout(failed, 45000);
+      let id: string = crypto.randomUUID();
+      let finishing = false;
+      async function receive(msg: {
+        ready?: boolean;
+        session?: string;
+        error?: boolean;
+        finished?: boolean;
+        partial?: string;
+        text?: string;
+        utterance?: string;
+      }) {
+        if (session.current !== current) return;
+        if (msg.error) return failed();
+        if (msg.finished) return end();
         if (msg.ready) {
-          id = msg.session;
+          clearTimeout(current.timeout);
+          id = msg.session ?? id;
           await audio.audioWorklet.addModule("/pcm.js");
+          if (session.current !== current) return;
           const node = new AudioWorkletNode(audio, "pcm");
           node.port.onmessage = (e) => {
+            if (session.current !== current) return;
+            if (finishing && worker) {
+              if (e.data === null) worker.postMessage("finish");
+              else worker.postMessage(e.data);
+              return;
+            }
             if (
               !stream?.getAudioTracks()[0]?.enabled ||
-              ws.readyState !== 1 ||
-              ws.bufferedAmount > 64000
+              (ws && (ws.readyState !== 1 || ws.bufferedAmount > 64000))
             )
               return;
             if (
@@ -163,15 +219,26 @@ export function Voice({
               window.speechSynthesis?.speaking
             )
               stopPlayback();
-            ws.send(e.data);
+            if (worker) worker.postMessage(e.data);
+            else ws?.send(e.data);
           };
           audio
             .createMediaStreamSource(stream!)
             .connect(node)
             .connect(audio.destination);
           S(t("Listening…", "در حال شنیدن…"));
+          if (worker && p.mode === "draft")
+            current.finish = () => {
+              if (finishing) return end();
+              finishing = true;
+              if (stream?.getAudioTracks()[0]?.enabled)
+                node.port.postMessage("flush");
+              else worker.postMessage("finish");
+              stream?.getTracks().forEach((x) => x.stop());
+              current.timeout = setTimeout(end, 3000);
+            };
         }
-        if (!stream?.getAudioTracks()[0]?.enabled) return;
+        if (!finishing && !stream?.getAudioTracks()[0]?.enabled) return;
         if (msg.partial?.trim()) {
           stopPlayback();
           S(msg.partial);
@@ -184,15 +251,31 @@ export function Voice({
           stopPlayback();
           utterances.current.add(msg.utterance);
           S(msg.text);
-          Queue((q) =>
-            [...q, { key: msg.utterance, session: id, text: msg.text }].slice(
-              -3,
-            ),
-          );
+          if (p.mode === "draft") {
+            callbacks.current.append(msg.text);
+            return;
+          }
+          const item = { key: msg.utterance, session: id, text: msg.text };
+          Queue((q) => [...q, item].slice(-3));
         }
-      };
+      }
+      if (worker) {
+        worker.onerror = failed;
+        worker.onmessage = (e) => void receive(e.data).catch(failed);
+        worker.postMessage({
+          init: true,
+          lang,
+          url: direct ? p.url : "",
+          model: direct ? p.model : "",
+        });
+      } else if (ws) {
+        ws.onclose = failed;
+        ws.onmessage = (e) => void receive(JSON.parse(e.data)).catch(failed);
+      }
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
+      if (!session.current) void recording?.close();
+      if (generation !== attempt.current) return;
       end();
       S(
         t(
@@ -228,7 +311,7 @@ export function Voice({
         aria-label={
           on ? t("End voice", "پایان مکالمه") : t("Voice", "مکالمه صوتی")
         }
-        onClick={on ? end : begin}
+        onClick={on ? () => (session.current?.finish ?? end)() : begin}
       >
         {on ? (
           <>

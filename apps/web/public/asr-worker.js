@@ -1,0 +1,122 @@
+// TinyASR C ABI, pinned in scripts/tinyasr.ts. One worker owns one session and its WASM heap.
+async function tiny(lang) {
+  async function asset(file, compressed = true) {
+    const response = await fetch("/tinyasr/" + file);
+    if (!response.ok) throw Error("ASR asset unavailable");
+    const data = compressed
+      ? new Response(response.body.pipeThrough(new DecompressionStream("gzip")))
+      : response;
+    return new Uint8Array(await data.arrayBuffer());
+  }
+  const [wasm, model, vad] = await Promise.all([
+    asset("runtime.wasm", false),
+    asset("en-fa.bin"),
+    asset("vad.bin"),
+  ]);
+  const { instance } = await WebAssembly.instantiate(wasm, {
+    env: { now: () => performance.now() / 1000 },
+  });
+  const x = instance.exports;
+  function put(bytes) {
+    const p = x.tinyasr_alloc(bytes.length);
+    new Uint8Array(x.memory.buffer, p, bytes.length).set(bytes);
+    return p;
+  }
+  const m = put(model),
+    v = put(vad),
+    err = x.tinyasr_alloc(512);
+  const handle = x.tinyasr_load(m, model.length, v, vad.length, err, 512);
+  x.tinyasr_dealloc(m, model.length);
+  x.tinyasr_dealloc(v, vad.length);
+  if (!handle) throw Error("Model unavailable");
+  const session = x.tinyasr_session_new(
+    handle,
+    put(new TextEncoder().encode(lang + "\0")),
+    x.tinyasr_clock(),
+    1,
+    0,
+    err,
+    512,
+  );
+  if (!session) throw Error("Language unavailable");
+  const decoder = new TextDecoder();
+  function events(ptr) {
+    const bytes = new Uint8Array(x.memory.buffer, ptr);
+    for (const e of JSON.parse(
+      decoder.decode(bytes.subarray(0, bytes.indexOf(0))),
+    )) {
+      const words =
+        e.type === "partial"
+          ? [...e.open, ...e.tail]
+          : e.type === "commit"
+            ? e.words
+            : [];
+      const text = words
+        .map((w, i) => (i && !w.join ? " " : "") + w.text)
+        .join("")
+        .trim();
+      if (text)
+        postMessage(
+          e.type === "partial"
+            ? { partial: text }
+            : { text, utterance: crypto.randomUUID() },
+        );
+    }
+  }
+  const pcm = x.tinyasr_alloc(3200 * 4);
+  return (data) => {
+    if (data === "finish") {
+      events(x.tinyasr_session_finish(session));
+      postMessage({ finished: true });
+      return;
+    }
+    const floats = new Float32Array(x.memory.buffer, pcm, data.length);
+    for (let i = 0; i < data.length; i++) floats[i] = data[i] / 32768;
+    events(x.tinyasr_session_push(session, pcm, data.length));
+  };
+}
+
+function remote(url, model, lang) {
+  let finishing = false;
+  const socket = new WebSocket(url);
+  socket.onopen = () => {
+    socket.send(
+      JSON.stringify({ config: { sample_rate: 16000, model, language: lang } }),
+    );
+    postMessage({ ready: true });
+  };
+  socket.onmessage = ({ data }) => {
+    try {
+      const { text, partial } = JSON.parse(data);
+      if (typeof text === "string" && text.trim() && text.length <= 2000)
+        postMessage({ text, utterance: crypto.randomUUID() });
+      else if (typeof partial === "string" && partial.length <= 2000)
+        postMessage({ partial });
+    } catch {
+      socket.close();
+    }
+  };
+  socket.onclose = () =>
+    postMessage(finishing ? { finished: true } : { error: true });
+  return (data) => {
+    if (socket.readyState !== 1 || socket.bufferedAmount > 64000)
+      throw Error("Speech connection stalled");
+    finishing = data === "finish";
+    socket.send(finishing ? JSON.stringify({ eof: 1 }) : data);
+  };
+}
+
+let push;
+self.onmessage = async ({ data }) => {
+  try {
+    if (data.init) {
+      if (data.url) push = remote(data.url, data.model, data.lang);
+      else {
+        push = await tiny(data.lang);
+        postMessage({ ready: true });
+      }
+    } else push(data);
+  } catch {
+    postMessage({ error: true });
+  }
+};

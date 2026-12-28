@@ -88,6 +88,14 @@ if (!(await prisma.orm.accounts.where({ login: "owner" }).first())) {
 type Env = { Variables: { scope: string; role: string } };
 const app = new Hono<Env>();
 const redis = new Bun.RedisClient(process.env.REDIS_URL!);
+// Only the isolated speech worker may compile WASM and stream to a chosen ASR service.
+app.use("/asr-worker.js", async (c, next) => {
+  await next();
+  c.header(
+    "Content-Security-Policy",
+    "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss:",
+  );
+});
 app.use(
   "*",
   secureHeaders({
