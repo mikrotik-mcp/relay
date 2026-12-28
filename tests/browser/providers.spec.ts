@@ -78,3 +78,71 @@ test("hide and restore provider models, then use a persistent default in a new c
     .click();
   await expect(page.locator(".mention-row").first()).toBeVisible();
 });
+
+test("ChatGPT Plan shows real window semantics and refreshes the rail and usage together", async ({
+  page,
+}) => {
+  const name = "network.operator",
+    email = name + "@example.org";
+  const weekly = {
+    usedPercent: 48,
+    windowDurationMins: 10080,
+    resetsAt: Math.floor(Date.now() / 1000) + 6 * 86400 + 8 * 3600,
+  };
+  let windows = [weekly];
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...state, subscription: { online: true, enabled: true } },
+    });
+  });
+  await page.route("**/api/subscription/account", (route) =>
+    route.fulfill({ json: { email, planType: "pro", windows } }),
+  );
+  await page.reload();
+  const ring = page.getByRole("button", { name: "ChatGPT usage" });
+  await ring.hover();
+  const pop = page.locator(".plan-pop");
+  await expect(pop).toContainText(name);
+  await expect(pop).not.toContainText(email);
+  await expect(pop).toContainText("52%Weekly left");
+  await expect(pop).toContainText("Resets in 6d");
+  await expect(pop.getByRole("progressbar")).toHaveAttribute("value", "52");
+  await expect(ring.locator("circle+circle")).toHaveAttribute(
+    "stroke-dasharray",
+    "52 100",
+  );
+  await pop.getByLabel("Show account").click();
+  await expect(pop).toContainText(email);
+  await pop.getByLabel("Hide account").click();
+  await expect(pop).not.toContainText(email);
+  windows = [
+    { ...weekly, usedPercent: 100, windowDurationMins: 300 },
+    { ...weekly, usedPercent: 0 },
+  ];
+  await pop.getByLabel("Refresh usage").click();
+  await expect(
+    pop.getByRole("progressbar", { name: "5-hour" }),
+  ).toHaveAttribute("value", "0");
+  await expect(
+    pop.getByRole("progressbar", { name: "Weekly" }),
+  ).toHaveAttribute("value", "100");
+  await pop.getByLabel("Open usage").click();
+  await expect(page).toHaveURL(/\/usage$/);
+  await expect(page.locator(".usage .plan-window")).toHaveCount(2);
+  await page.getByText("فارسی", { exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByRole("button", { name: "منو", exact: true }).click();
+  await page.getByRole("button", { name: "مصرف ChatGPT" }).click();
+  await expect(pop).toBeInViewport({ ratio: 1 });
+  await expect(pop).toContainText("هفتگی");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByText("EN", { exact: true }).click();
+  windows = [];
+  await page.goto("/settings/providers/chatgpt");
+  await expect(page.locator(".plan-card")).toContainText("Usage unavailable");
+  await expect(page.locator(".plan-card progress")).toHaveCount(0);
+  await expect(page.locator(".providers")).not.toContainText("codex.invalid");
+});

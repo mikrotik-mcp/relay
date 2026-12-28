@@ -34,6 +34,7 @@ import {
   Check,
 } from "lucide-react";
 import { usePreferences } from "./preferences";
+import { PlanRail, usePlan } from "./plan";
 import { Voice } from "./voice";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -206,6 +207,8 @@ function App() {
     [side, Side] = useState(innerWidth > 760),
     [query, Q] = useState(""),
     [arch, A] = useState(false);
+  const linked = !!(state?.subscription?.online && state.subscription.enabled);
+  const plan = usePlan(linked);
   const [wide, setWide] = useState(innerWidth >= 1250);
   const [mobile, setMobile] = useState(innerWidth < 761);
   useEffect(() => {
@@ -875,6 +878,7 @@ function App() {
         </B>
       </div>
       <div className="utilities">
+        {linked && <PlanRail plan={plan} usage={() => go("usage")} />}
         {modes}
         {navigation.at(-1)}
         <div title={state.login} className="account">
@@ -2520,6 +2524,7 @@ function App() {
                     {["devices", "settings", "usage"].includes(section) && (
                       <Settings
                         key={section === "devices" ? mcp : section}
+                        plan={plan}
                         {...{
                           section,
                           state,

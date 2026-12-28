@@ -3,6 +3,7 @@ import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
 import {
   attach,
   online,
+  readPlan,
   localProfile,
   planKey,
 } from "../../packages/core/subscription";
@@ -267,6 +268,21 @@ app.get(
     };
   }),
 );
+app.post("/api/subscription/account", async (c) => {
+  const scope = c.get("scope");
+  if (
+    secure ||
+    !scope.endsWith("/owner") ||
+    c.get("role") !== "admin" ||
+    !(await get(scope, "subscription", planKey))?.data.enabled
+  )
+    return c.body(null, 403);
+  try {
+    return c.json(await readPlan(scope));
+  } catch {
+    return c.body(null, 503);
+  }
+});
 app.post("/api/subscription", async (c) => {
   const scope = c.get("scope");
   if (secure || !scope.endsWith("/owner") || c.get("role") !== "admin")

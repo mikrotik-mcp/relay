@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { origin, signIn } from "./local-account";
+import { planAccount } from "../packages/core/subscription";
 import { reads } from "../packages/core/catalog";
 
 const exe = Bun.which("codex");
@@ -47,6 +48,64 @@ await Bun.write(
     },
   }),
 );
+// A short-lived stdio session reads the signed-in plan without starting a turn.
+async function account(signal: AbortSignal) {
+  const proc = Bun.spawn(
+    [
+      exe!,
+      "app-server",
+      "-c",
+      "mcp_servers={}",
+      "-c",
+      'forced_login_method="chatgpt"',
+    ],
+    {
+      env,
+      cwd: directory,
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "ignore",
+      signal,
+    },
+  );
+  const send = (method: string, params: object, id?: number) => {
+    proc.stdin.write(JSON.stringify({ id, method, params }) + "\n");
+    proc.stdin.flush();
+  };
+  try {
+    send("initialize", { clientInfo: { name: "relay", version: "1.0.0" } }, 1);
+    let user: unknown;
+    let input = "";
+    const decoder = new TextDecoder();
+    for await (const chunk of proc.stdout) {
+      input += decoder.decode(chunk, { stream: true });
+      const lines = input.split("\n");
+      input = lines.pop()!;
+      for (const line of lines) {
+        const { id, result } = JSON.parse(line);
+        if (id === 1 && result) {
+          send("initialized", {});
+          send("account/read", { refreshToken: false }, 2);
+        } else if (id === 2 && result?.account?.type === "chatgpt") {
+          const { email, planType } = result.account;
+          user = { email, planType };
+          send("account/rateLimits/read", {}, 3);
+        } else if (id === 3 && user) {
+          const limits =
+            result?.rateLimitsByLimitId?.codex ?? result?.rateLimits;
+          return planAccount.parse({
+            ...user,
+            windows: [limits?.primary, limits?.secondary].filter(Boolean),
+          });
+        } else if (id != null) throw Error("Account unavailable");
+      }
+    }
+    throw Error("Codex stopped");
+  } finally {
+    proc.stdin.end();
+    proc.kill();
+  }
+}
 const running = new Map<string, AbortController>();
 async function complete(
   messages: unknown[],
@@ -154,9 +213,24 @@ while (!stopping) {
       origin.replace("http:", "ws:") + "/api/subscription/link",
       { headers: { cookie, origin, "X-Relay-Worker": "codex" } },
     ));
+    const closed = new AbortController();
     socket.onopen = () => console.log("Codex linked to local Relay");
     socket.onmessage = async (e) => {
-      const { cancel, id, messages, inspect } = JSON.parse(String(e.data));
+      const {
+        cancel,
+        id,
+        messages,
+        inspect,
+        account: request,
+      } = JSON.parse(String(e.data));
+      if (request) {
+        const data = await account(
+          AbortSignal.any([closed.signal, AbortSignal.timeout(13000)]),
+        ).catch(() => null);
+        if (socket.readyState === 1)
+          socket.send(JSON.stringify({ request, account: data }));
+        return;
+      }
       if (cancel) {
         running.get(cancel)?.abort();
         return;
@@ -183,6 +257,7 @@ while (!stopping) {
     };
     socket.onerror = () => socket.close();
     socket.onclose = () => {
+      closed.abort();
       for (const controller of running.values()) controller.abort();
       resolve();
     };

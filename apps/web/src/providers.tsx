@@ -633,10 +633,19 @@ export function Providers({
                   <div>
                     <bdi>{p.name}</bdi>
                     <p dir="auto">
-                      {p.url} · {ids(p).length}
-                      {t(" models", " مدل")} ·{" "}
-                      {p.tools ? t("Tools", "ابزار") : t("Text", "متن")} ·{" "}
-                      {p.adapter}
+                      {p.key === "local-codex" ? (
+                        t(
+                          "Codex on this computer · Text and read-only checks",
+                          "Codex روی این سیستم · چت متنی و بررسی فقط‌خواندنی",
+                        )
+                      ) : (
+                        <>
+                          {p.url} · {ids(p).length}
+                          {t(" models", " مدل")} ·{" "}
+                          {p.tools ? t("Tools", "ابزار") : t("Text", "متن")} ·{" "}
+                          {p.adapter}
+                        </>
+                      )}
                     </p>
                   </div>
                   {admin && !["local-codex", "demo"].includes(p.key) && (

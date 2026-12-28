@@ -1,0 +1,34 @@
+.plan-card,.shell .rail .plan-ring {
+  --remaining:light-dark(#6150c0,#c2b9ff);
+  --quota-track:light-dark(#dfdfe5,#303030);
+}
+.shell .rail .plan-ring {display:grid;place-items:center;border-radius:50%;padding:0;color:var(--ink)}
+.shell .rail .plan-ring>svg:first-child {position:absolute;inset:0;width:36px;height:36px;transform:rotate(-90deg);fill:none;stroke-width:2.4;stroke:var(--quota-track)}
+.plan-ring circle+circle {stroke:var(--remaining);stroke-linecap:round}
+.plan-ring g+g circle+circle {stroke:var(--accent)}
+.shell .rail .plan-ring>svg:last-child {width:15px;height:15px;position:relative}
+.plan-pop {z-index:220;width:min(290px,calc(100vw - 60px));max-height:var(--radix-popover-content-available-height);overflow:auto;border-radius:10px;box-shadow:0 6px 24px #0001}
+.plan-card {background:var(--paper);border:1px solid var(--quota-track);border-radius:10px;padding:10px 12px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;color:var(--ink);font:400 12px/1.4 var(--font-inter);font-variant-numeric:tabular-nums}
+.plan-top,.plan-window>div,.plan-account{display:flex;align-items:center;gap:5px}
+.plan-top {font-size:13px;margin-inline-end:-6px}
+.plan-top>b {font-weight:600}
+.plan-top>bdi {min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);text-align:start;font-size:13px}
+.plan-top svg {width:16px;height:16px;flex-shrink:0}
+.plan-top>svg {width:17px;height:17px}
+.plan-top button,.providers .plan-top button:not(.pref-switch){color:var(--sub);background:none;width:26px;height:26px;display:grid;place-items:center;padding:0;flex:none;border-radius:6px;cursor:pointer;margin-inline-start:-1px}
+.plan-top button:enabled:hover,.providers .plan-top button:not(.pref-switch):enabled:hover {color:var(--ink);background:var(--wash)}
+.plan-account {overflow-wrap:anywhere;flex-wrap:wrap}
+.plan-account bdi:not([dir]) {text-transform:capitalize;color:var(--sub)}
+.plan-window>div {flex-wrap:wrap;column-gap:5px;align-items:baseline}
+.plan-window bdi {font-size:16px;font-weight:600}
+.plan-window time {margin-inline-start:auto;color:var(--sub)}
+.plan-window progress {appearance:none;width:100%;height:4px;display:block;margin-top:8px;overflow:hidden;border:0;border-radius:4px;background:var(--quota-track);accent-color:var(--remaining)}
+.plan-window+.plan-window {--remaining:var(--accent)}
+.plan-window progress::-webkit-progress-bar {background:var(--quota-track)}
+.plan-window progress::-webkit-progress-value {background:var(--remaining);border-radius:4px}
+.plan-window progress::-moz-progress-bar {background:var(--remaining);border-radius:4px}
+@media(prefers-reduced-motion:no-preference) {
+ .plan-card[aria-busy=true] .lucide-refresh-cw {animation:plan-refresh 1s linear infinite}
+ .plan-ring circle+circle {transition:stroke-dasharray .32s ease}
+}
+@keyframes plan-refresh {to {transform:rotate(360deg)}}

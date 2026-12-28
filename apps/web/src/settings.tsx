@@ -8,6 +8,7 @@ import { Card } from "@/components/affect/card";
 import { Badge } from "@/components/affect/badge";
 import { TagInput } from "@/components/affect/tag-input";
 
+import { PlanCard, type Plan } from "./plan";
 import { Providers } from "./providers";
 import type { Selection } from "./provider-choice";
 import { CodeBlock } from "@/components/affect/code-block";
@@ -22,6 +23,7 @@ import { useEffect, useState } from "react";
 import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
 import { policy, reads } from "../../../packages/core/catalog";
 export function Settings({
+  plan,
   section,
   tab,
   setTab,
@@ -37,6 +39,7 @@ export function Settings({
   M,
   V,
 }: {
+  plan: Plan;
   section: string;
   tab: string;
   setTab: (k: string, id?: string) => void;
@@ -301,6 +304,9 @@ export function Settings({
   if (section === "usage")
     return (
       <div className="stack usage">
+        {state.subscription?.online && state.subscription.enabled && (
+          <PlanCard plan={plan} />
+        )}
         <section className="sheet stack">
           <h2>
             {t("Requests this month", "درخواست‌های این ماه")}
@@ -458,6 +464,9 @@ export function Settings({
           {state.subscription && (
             <Card as="section" className="sheet stack plan-link">
               <h2>ChatGPT Plan</h2>
+              {state.subscription.online && state.subscription.enabled && (
+                <PlanCard plan={plan} />
+              )}
               <p>
                 {t(
                   "Uses the ChatGPT account signed into Codex on this computer. Only the portal owner can use it for text and read-only router checks.",
@@ -514,7 +523,13 @@ export function Settings({
                       : t("Connect ChatGPT", "اتصال ChatGPT")}
                   </B>
                 )}
-                <AffectButton variant="secondary" onClick={() => void reload()}>
+                <AffectButton
+                  variant="secondary"
+                  onClick={async () => {
+                    await reload();
+                    await plan.refresh();
+                  }}
+                >
                   {t("Check connection", "بررسی اتصال")}
                 </AffectButton>
               </div>

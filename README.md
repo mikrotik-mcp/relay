@@ -65,7 +65,9 @@ codex login
 bun run subscription
 ```
 
-Leave the process running. In Settings check the connection, enable **ChatGPT Plan**, then choose **ChatGPT · Codex** in the composer. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+Leave the process running. In **Settings → Providers → ChatGPT** check the connection, enable **ChatGPT Plan**, then choose **ChatGPT · Codex** in the composer. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+
+Hover or tap the ChatGPT ring in the sidebar for the account name, remaining limits and reset countdowns. The eye shows the full email and plan. Refresh reads the current limits. The chart opens **Usage**. While the app is visible it checks every five minutes. The host uses [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Only the local owner can request these details while the plan is enabled. Account details stay out of chat messages and are not saved to the database. Restart the host connector after updating Relay.
 
 Only interactive text and selected read-only checks are supported. Conversation context and returned evidence go to the selected provider. The CLI returns completed responses, so text appears together. Attachments, changes and scheduled agents require an API profile. Usage counts against the signed-in plan. A workspace cost cap rejects unpriced models.
 

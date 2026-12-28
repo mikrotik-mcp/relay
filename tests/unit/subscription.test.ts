@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   attach,
   online,
+  readPlan,
   localProfile,
   localRequest,
   planUrl,
@@ -51,6 +52,36 @@ test("local subscription binds one owner, permits only offered reads and rejects
     session.detach();
     await expect(other).rejects.toThrow("unavailable");
     expect(online(scope)).toBe(false);
+  } finally {
+    session.detach();
+  }
+});
+
+test("owner plan refresh is shared and drops unrelated account fields", async () => {
+  const scope = "lab/owner";
+  const requests: string[] = [];
+  const session = attach(scope, {
+    send: (raw) => requests.push(JSON.parse(raw).account),
+  });
+  try {
+    expect(() => readPlan("another/owner")).toThrow();
+    const account = readPlan(scope);
+    expect(readPlan(scope)).toBe(account);
+    expect(requests).toHaveLength(1);
+    const windows = [
+      { usedPercent: 48, windowDurationMins: 10080, resetsAt: 1810000000 },
+    ];
+    const sample = { email: "user@example.org", planType: "pro", windows };
+    const reply = (data: unknown) =>
+      session.accept(JSON.stringify({ request: requests[0], account: data }));
+    expect(() =>
+      reply({ ...sample, windows: [{ usedPercent: -1 }] }),
+    ).toThrow();
+    reply({ ...sample, privateField: "omit" });
+    expect(await account).toEqual(sample);
+    const next = readPlan(scope);
+    session.detach();
+    await expect(next).rejects.toThrow("unavailable");
   } finally {
     session.detach();
   }

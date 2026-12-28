@@ -133,6 +133,11 @@ test("viewer cannot access owner data or create profiles", async () => {
       body: JSON.stringify({ enabled: true }),
     });
     expect(plan.status).toBe(403);
+    const account = await fetch(origin + "/api/subscription/account", {
+      method: "POST",
+      headers: { origin, cookie, "X-Relay": "1" },
+    });
+    expect(account.status).toBe(403);
     const edit = await fetch(origin + "/api/profiles", {
       method: "POST",
       headers: { origin, cookie, "X-Relay": "1" },

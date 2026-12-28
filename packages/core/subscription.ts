@@ -4,6 +4,51 @@ import { read, profile } from "./contracts";
 export const planKey = "local-codex";
 const model = "ChatGPT · Codex";
 export const planUrl = "https://codex.invalid/v1";
+const windowLimit = z.object({
+  usedPercent: z.number().min(0).max(100),
+  windowDurationMins: z.number().int().positive().nullish(),
+  resetsAt: z.number().int().nonnegative().max(253402300799).nullish(),
+});
+// Only these fields may cross the host link. Never forward a raw Codex response.
+export const planAccount = z.object({
+  email: z.string().trim().min(1).max(320),
+  planType: z.string().max(64).nullish(),
+  windows: z.array(windowLimit).max(2),
+});
+export type PlanAccount = z.infer<typeof planAccount>;
+const accountReply = z.object({
+  request: z.uuid(),
+  account: planAccount.nullable(),
+});
+let reading:
+  | {
+      id: string;
+      promise: Promise<PlanAccount>;
+      finish: (data?: PlanAccount | null) => void;
+    }
+  | undefined;
+
+export function readPlan(scope: string) {
+  if (!link || !online(scope)) throw Error("offline");
+  if (reading) return reading.promise;
+  const id = crypto.randomUUID();
+  const { promise, resolve, reject } = Promise.withResolvers<PlanAccount>();
+  const timer = setTimeout(() => finish(), 15000);
+  function finish(data?: PlanAccount | null) {
+    clearTimeout(timer);
+    reading = undefined;
+    if (data) resolve(data);
+    else reject(Error("account unavailable"));
+  }
+  reading = { id, promise, finish };
+  try {
+    link.send(JSON.stringify({ account: id }));
+  } catch {
+    finish();
+  }
+  return promise;
+}
+
 const result = z.object({
   id: z.uuid(),
   answer: z.string().max(80000),
@@ -32,13 +77,20 @@ export function attach(scope: string, client: Link) {
   return {
     accept(raw: string) {
       if (link !== client) return;
-      const r = result.parse(JSON.parse(raw));
+      const data = JSON.parse(raw);
+      if (data?.request) {
+        const r = accountReply.parse(data);
+        if (reading?.id === r.request) reading.finish(r.account);
+        return;
+      }
+      const r = result.parse(data);
       pending.get(r.id)?.(r);
     },
     detach() {
       if (link !== client) return;
       link = undefined;
       owner = "";
+      reading?.finish();
       for (const cancel of pending.values()) cancel();
     },
   };
