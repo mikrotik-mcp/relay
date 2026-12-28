@@ -256,7 +256,7 @@ export function Reports({
           {data.versions
             .filter((a) => a.archived === archived)
             .map((a) => (
-              <div className="line" key={a.key}>
+              <div className="panel-row" key={a.key}>
                 <strong>
                   {a.name} · {a.key.slice(0, 6)}
                 </strong>{" "}
@@ -427,7 +427,7 @@ export function Reports({
         </>
       )}
       {data.jobs.map((j) => (
-        <div className="line" key={j.key}>
+        <div className="panel-row" key={j.key}>
           {j.version.slice(0, 6)} · {j.when} · {j.tz} ·{" "}
           {new Date(j.due).toLocaleString(document.documentElement.lang, {
             timeZone: j.tz,

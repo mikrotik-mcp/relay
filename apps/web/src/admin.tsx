@@ -133,7 +133,7 @@ export function Admin({
         .map((m) => {
           const url = "admin/members/" + m.login;
           return (
-            <div key={m.login} className="line">
+            <div key={m.login} className="panel-row">
               <strong>
                 {m.login} · {m.role}
               </strong>

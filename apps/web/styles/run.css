@@ -251,7 +251,12 @@ html.dark .run-workspace {
 }
 @media(prefers-reduced-motion:reduce){.run-workspace .react-flow__edge circle{display:none}}
 html[data-reduce=true] .run-workspace .react-flow__edge circle{display:none}
-.run-workspace .shiki .line{display:inline;padding:0;border:0;border-radius:0;background:none;animation:none}
+/* Keep the quoted run ID together when it fits, otherwise let it wrap. */
+.rw-diagnostics .shiki{container-type:inline-size}
+.rw-diagnostics .shiki code{font-size:inherit}
+@container (min-width:40ch){
+ .rw-diagnostics .shiki .line>span{display:inline-block;max-width:100%;vertical-align:top}
+}
 .run-workspace .rw-insights{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .rw-insights button{min-width:0;transition:border-color .15s}
 .rw-insights button:hover{border-color:var(--rw-blue)}

@@ -726,7 +726,7 @@ article .lucide-waypoints {
   width: fit-content;
 }
 .sheet,
-.line,
+.panel-row,
 .plan,
 .blank {
   background: var(--surface);
@@ -739,10 +739,10 @@ article .lucide-waypoints {
 .plan {
   box-shadow: 0 2px 5px #0e234606;
 }
-.line {
+.panel-row {
   padding-block: 17px;
 }
-.line > .row {
+.panel-row > .row {
   margin-top: 8px;
 }
 .plan {
@@ -777,7 +777,7 @@ article .lucide-waypoints {
   justify-content: flex-start;
 }
 .tabs button[aria-pressed="true"],
-.line button[aria-pressed="true"],
+.panel-row button[aria-pressed="true"],
 .toolbar button[aria-pressed="true"],
 .reports button[aria-pressed="true"] {
   color: var(--accent);
@@ -880,7 +880,7 @@ nav .truncate {
   margin: 0 0 8px;
   width: min(34%, 128px);
 }
-.outputs .line {
+.outputs .panel-row {
   display: flow-root;
 }
 .ledger {
@@ -888,15 +888,15 @@ nav .truncate {
   background: var(--surface);
   border-radius: 14px;
 }
-.ledger .line {
+.ledger .panel-row {
   background: none;
   border: 0;
   border-radius: 0;
 }
-.ledger .line + .line {
+.ledger .panel-row + .panel-row {
   border-top: 1px solid var(--edge);
 }
-.usage .line {
+.usage .panel-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -975,7 +975,7 @@ nav .truncate {
   .composer,
   .thread > article:last-child,
   .sheet,
-  .line,
+  .panel-row,
   .plan,
   .blank,
   .snapshot,
@@ -997,16 +997,16 @@ nav .truncate {
   }
   :is(.routes, .suggest, .nodes) button:nth-child(2),
   .welcome h1,
-  .line:nth-child(2) {
+  .panel-row:nth-child(2) {
     animation-delay: 55ms;
   }
   :is(.routes, .suggest, .nodes) button:nth-child(3),
   .welcome p,
-  .line:nth-child(3) {
+  .panel-row:nth-child(3) {
     animation-delay: 110ms;
   }
   .routes button:nth-child(4),
-  .line:nth-child(4) {
+  .panel-row:nth-child(4) {
     animation-delay: 165ms;
   }
   .context,

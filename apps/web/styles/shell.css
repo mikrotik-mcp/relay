@@ -181,7 +181,7 @@ article[data-from=assistant]{padding-inline-start:45px}
 .shell .workspace>h1{font-size:23px;font-weight:600;line-height:1.5;margin:0 0 22px}
 .workspace h2{font-size:17px;font-weight:580}
 .workspace .stack{gap:13px}
-.workspace :is(.sheet,.line,.blank,.plan){padding:clamp(14px,2.1cqw,22px);border-radius:14px;box-shadow:none}
+.workspace :is(.sheet,.panel-row,.blank,.plan){padding:clamp(14px,2.1cqw,22px);border-radius:14px;box-shadow:none}
 .workspace .row{gap:8px}
 .shell .page button:not(.selectors button,.bars button,.more-checks,.settings button){font-size:13px;border-radius:9px;min-height:34px;line-height:1.5}
 .workspace .tabs button{color:var(--sub);padding-inline:12px}
@@ -189,7 +189,7 @@ article[data-from=assistant]{padding-inline-start:45px}
 .workspace .tabs button:before{display:none}
 .shell .workspace .relay-field .bg-background-tertiary-default,.shell .workspace .compact{background:var(--paper);min-height:37px;box-shadow:none;border-radius:9px;border:1px solid color-mix(in srgb,var(--sub) 25%,transparent)}
 .relay-field .field-name:before{display:none}
-.workspace p,.workspace .line,.workspace .row label{font-size:14px;line-height:1.65}
+.workspace p,.workspace .panel-row,.workspace .row label{font-size:14px;line-height:1.65}
 .workspace .blank{display:grid;place-content:center;min-height:200px;background:none;border:1px dashed color-mix(in srgb,var(--ink) 18%,transparent);color:var(--sub)}
 .workspace .blank svg{color:var(--sub);height:30px}
 .workspace[data-page=approvals]{max-width:920px}
@@ -199,7 +199,7 @@ article[data-from=assistant]{padding-inline-start:45px}
 .usage>section h2{color:var(--sub);font-size:14px}
 .usage h2 bdi{display:block;font-size:17px;font-weight:420;font-variant-numeric:tabular-nums}
 .usage h2 strong{font-size:38px;color:var(--ink);font-weight:600;letter-spacing:-1px}
-.usage .ledger .line{padding:14px 18px;font-size:13px}
+.usage .ledger .panel-row{padding:14px 18px;font-size:13px}
 .usage .ledger{border:1px solid var(--edge);background:var(--surface);border-radius:14px;overflow:hidden}
 .workspace .skill-library .toolbar .relay-field{flex:1 1 220px}
 .workspace .skill-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,302px),1fr));gap:10px}

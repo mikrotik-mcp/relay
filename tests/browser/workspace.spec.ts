@@ -281,10 +281,34 @@ test("mobile run views connect the selected observation, flow, report and compar
   await run.locator("[data-view=diagnostics]").click();
   await run.getByRole("button", { name: "No result", exact: true }).click();
   await expect(run).toContainText("No calls match");
-  await expect(run.locator("pre.shiki .line").first()).toHaveCSS(
-    "padding",
-    "0px",
-  );
+  const snapshot = run.locator("pre.shiki").last();
+  await expect(snapshot.locator(".line").first()).toBeVisible();
+  await expect(snapshot).toHaveCSS("direction", "ltr");
+  const layout = await snapshot.evaluate((pre) => {
+    const lines = Array.from(pre.querySelectorAll(".line"));
+    const key = JSON.parse(pre.textContent!).key;
+    const value = Array.from(pre.querySelectorAll(".line > span")).find(
+      (token) => token.textContent === JSON.stringify(key),
+    );
+    return {
+      fits: pre.scrollWidth <= pre.clientWidth,
+      intact:
+        !!value &&
+        value.getBoundingClientRect().height <=
+          parseFloat(getComputedStyle(value).lineHeight) + 1,
+      separated: lines.every((line, i) => {
+        const style = getComputedStyle(line);
+        return (
+          style.padding === "0px" &&
+          style.borderWidth === "0px" &&
+          (i === 0 ||
+            line.getBoundingClientRect().top >=
+              lines[i - 1].getBoundingClientRect().bottom - 1)
+        );
+      }),
+    };
+  });
+  expect(layout).toEqual({ fits: true, intact: true, separated: true });
   await run.locator("[data-view=history]").click();
   await expect(run.locator(".rw-compare")).toContainText(
     "Compare observations",

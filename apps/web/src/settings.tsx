@@ -275,7 +275,7 @@ export function Settings({
                 </div>
               )}
               {observations.map((o) => (
-                <div key={o.device} className="line">
+                <div key={o.device} className="panel-row">
                   <CpuReading value={o.value} />
                   <strong>{o.device}</strong>
                   <p>{o.tool}</p>
@@ -432,7 +432,7 @@ export function Settings({
         {usage.length === 0 && t("No attempts yet", "هنوز درخواستی ثبت نشده")}
         <div className="ledger">
           {usage.map((a, i) => (
-            <div className="line" key={i}>
+            <div className="panel-row" key={i}>
               <strong>{a.model}</strong>
               <p>
                 {new Date(a.created).toLocaleString(

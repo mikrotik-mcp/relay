@@ -99,7 +99,7 @@ export function Operations({
           });
         }}
       >
-        <div className="line">
+        <div className="panel-row">
           {devices.map((d) => (
             <B
               key={d}
@@ -242,7 +242,7 @@ export function Operations({
                 )}
               </p>
             )}
-            <div className="line">
+            <div className="panel-row">
               {actions[a.status]?.map((action) => (
                 <B
                   disabled={
