@@ -99,7 +99,13 @@ export async function start(
     config: {
       ...config,
       model: t.model ?? selectedProvider.model,
-      timeout: limits?.timeout ?? 60,
+      timeout:
+        limits?.timeout ??
+        (t.devices.length &&
+        !t.change &&
+        (t.model ?? selectedProvider.model) === "google/gemini-4-neon"
+          ? 120
+          : 60),
       revision: selectedProvider.revision,
       policyVersion: workspacePolicy?.version ?? "",
       workspacePrompt: workspacePolicy?.instructions ?? "",
@@ -155,6 +161,8 @@ async function generate(
       AbortSignal.timeout(cfg.timeout * 1000),
     ]);
   controllers.set(scope + key, abort);
+  let reader: Awaited<ReturnType<typeof connect>> | undefined;
+  let readerRevision: string | undefined;
   let seq = 0,
     output = "",
     status = "failed";
@@ -233,7 +241,13 @@ async function generate(
       : undefined;
     if (cfg.agent && (!version || version.revision !== provider.revision))
       throw Error("version");
-    const maxOutputTokens: number = version?.tokens ?? 1400;
+    const neonRead =
+      !cfg.agent &&
+      !t.change &&
+      t.devices.length > 0 &&
+      provider.adapter === "openai" &&
+      provider.model === "google/gemini-4-neon";
+    const maxOutputTokens: number = version?.tokens ?? (neonRead ? 4096 : 1400);
     const operations: string[] | undefined = version?.operations;
     const toolsAllowed =
       !operations &&
@@ -271,16 +285,26 @@ async function generate(
       const mcp = await connection(scope, t.mcp);
       if (cfg.agent && mcp.revision !== version?.mcpRevision)
         throw Error("revoked");
-      const c = await connect(mcp, signal, (n) => {
-        void emit({ type: "progress", n }).catch(() => {});
-      });
+      if (reader && readerRevision !== mcp.revision) throw Error("revoked");
+      const c =
+        reader ??
+        (await connect(mcp, signal, (n) => {
+          void emit({ type: "progress", n }).catch(() => {});
+        }));
+      if (!t.change && !cfg.agent) {
+        reader = c;
+        readerRevision = mcp.revision;
+      }
       try {
         const observation = await c.observe(
           name ? "get_system_identity" : operation,
           device,
         );
         await emit({ type: "evidence", ...observation, modelCall });
-        if (!name) return observation;
+        if (!name) {
+          const { tool, device: target, at, value, ref } = observation;
+          return { tool, device: target, at, value, ref };
+        }
         const plan = await c.plan(device, name);
         await check();
         const proposal = entry(scope, "approval", uid(), {
@@ -297,7 +321,7 @@ async function generate(
         await emit({ type: "approval", key: proposal.key, modelCall });
         return { status: "proposed", device, name };
       } finally {
-        await c.close();
+        if (c !== reader) await c.close();
       }
     };
     if (operations) {
@@ -343,6 +367,14 @@ async function generate(
       });
     }
     await emit({ type: "phase", phase: "request", model: provider.model });
+    // Gemini can dispatch every tool in a step concurrently. Keep router reads
+    // ordered and stop the queue on failure before the terminal SSE event.
+    let queue: Promise<unknown> = Promise.resolve();
+    const enqueue = (...args: Parameters<typeof runTool>) => {
+      const task = queue.then(() => runTool(...args));
+      queue = task;
+      return task;
+    };
     const result = streamText({
       model: model(
         provider,
@@ -389,6 +421,9 @@ async function generate(
           { preconnect: fetch.preconnect },
         ),
       ),
+      providerOptions: neonRead
+        ? { openaiCompatible: { reasoningEffort: "low" } }
+        : undefined,
       maxRetries: 0,
       maxOutputTokens,
       abortSignal: signal,
@@ -410,10 +445,11 @@ async function generate(
       tools: toolsAllowed
         ? {
             inspect: tool({
-              description: "Get fresh observation for one selected router",
+              description:
+                "Get fresh observation for one selected router. get_system_resources includes RAM. For live RX/TX bit/s use monitor_interface_traffic. get_interface_stats returns cumulative bytes. list_routes is IPv4. For VPN inspect list_wireguard_peers, get_ppp_active and get_ipsec_active_peers.",
               inputSchema: read,
               execute: ({ device, operation }, { toolCallId }) =>
-                runTool(device, operation, toolCallId),
+                enqueue(device, operation, toolCallId),
             }),
             ...(t.change &&
             account.role !== "viewer" &&
@@ -425,7 +461,7 @@ async function generate(
                       "Propose identity change for explicit device and new name, never execute",
                     inputSchema: rename,
                     execute: ({ device, name }, { toolCallId }) =>
-                      runTool(device, "set_system_identity", toolCallId, name),
+                      enqueue(device, "set_system_identity", toolCallId, name),
                   }),
                 }
               : {}),
@@ -490,6 +526,7 @@ async function generate(
     status = abort.signal.aborted ? "cancelled" : "failed";
   } finally {
     controllers.delete(scope + key);
+    await reader?.close().catch(() => {});
     for (const { attempt, started } of pending)
       await entries.updateOne(
         { scope, kind: "usage", key: attempt },

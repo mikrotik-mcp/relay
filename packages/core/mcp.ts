@@ -1,3 +1,12 @@
+import {
+  describeMetric,
+  interfaces,
+  memory,
+  parseMetric,
+  rates,
+  type Metric,
+  type Flow,
+} from "./telemetry";
 import { bearer } from "./oauth";
 import {
   ResourceUpdatedNotificationSchema,
@@ -168,7 +177,13 @@ export async function openSession(
       validate(catalog.get(name)!, args);
       const r = await client.callTool({ name, arguments: args }, undefined, {
         signal,
-        timeout: dispatching ? 70000 : 15000,
+        timeout:
+          dispatching ||
+          ["config_check_drift", "diff_config_snapshots"].includes(
+            String(name === "invoke_tool" ? args.name : name),
+          )
+            ? 70000
+            : 15000,
         onprogress: (x) => progress?.(x.progress),
       });
       const text = z
@@ -236,12 +251,23 @@ export async function openSession(
           allowed?.split(/, */).includes(d)),
     );
     const version = client.getServerVersion()?.version;
-    async function plan(name: string, device: string, identity?: string) {
+    async function plan(
+      name: string,
+      device: string,
+      identity?: string,
+      ports?: string[],
+    ) {
       if (!devices.includes(device)) throw Error("scope");
       const schema = await resolve(name);
       const args: Args = {};
       if ("device" in schema.properties) args.device = device;
       else if (names.length !== 1 || names[0] !== device) throw Error("scope");
+      if (name === "monitor_interface_traffic") args.interfaces = ports;
+      if (
+        (name === "list_routes" || name === "list_interfaces") &&
+        "terse" in schema.properties
+      )
+        args.terse = true;
       if (name === "list_wireguard_peers" && "key_free" in schema.properties)
         args.key_free = true;
       if (name === "config_check_drift") {
@@ -277,16 +303,42 @@ export async function openSession(
     }
     async function observe(name: string, device: string) {
       if (!reads.some((x) => x === name)) throw Error("denied");
-      const { args } = await plan(name, device);
       const started = Date.now();
-      const r = await invoke(name, args);
-      const raw = r.text.split("Tool call ID:")[0].trim();
-      if (raw.length > 64000) throw Error("limit");
+      const fetchReading = async (tool: string, ports?: string[]) => {
+        const { args } = await plan(tool, device, undefined, ports);
+        const result = await invoke(tool, args);
+        const text = result.text.split("Tool call ID:")[0].trim();
+        if (
+          text.length > 64000 &&
+          !["config_check_drift", "diff_config_snapshots"].includes(tool)
+        )
+          throw Error("limit");
+        // Some MCP versions append a full configuration even with max_output_lines.
+        return { ...result, text: text.slice(0, 64000) };
+      };
+      let metric: Metric | undefined;
+      const traffic = name === "monitor_interface_traffic";
+      const r = await fetchReading(traffic ? "list_interfaces" : name);
+      const raw = r.text;
       const structured = z
         .record(z.string(), z.unknown())
         .optional()
         .parse(r.structured);
-      let value = clean(raw).slice(0, 2000);
+      const calls = r.call ? [r.call] : [];
+      if (traffic) {
+        const { flags, names } = interfaces(raw);
+        const running = flags.filter((f) => f.includes("R")).length;
+        if (names.length > 80) throw Error("limit");
+        const rows: Flow[] = [];
+        for (let i = 0; i < names.length; i += 10) {
+          const group = names.slice(i, i + 10);
+          const sample = await fetchReading(name, group);
+          rows.push(...rates(sample.text, group));
+          if (sample.call) calls.push(sample.call);
+        }
+        metric = { kind: "traffic", rows, omitted: running - rows.length };
+      } else metric = parseMetric(name, raw);
+      let value = metric ? describeMetric(metric) : clean(raw).slice(0, 2000);
       if (name === "get_system_resources") {
         const cpu =
             structured?.["cpu-load"] != null
@@ -308,36 +360,28 @@ export async function openSession(
               : raw.match(/uptime:\s*([\w:.-]+)/i)?.[1];
         if (!cpu || Number(cpu) > 100 || !uptime) throw Error("parser");
         value = "CPU " + cpu + "% · uptime " + uptime;
+        metric = memory(raw, structured);
+        if (metric) value += " · " + describeMetric(metric);
       } else if (name === "get_system_identity")
         value = readIdentity(raw, structured?.name);
-      else if (name === "list_dhcp_leases" || name === "list_wireguard_peers") {
-        const count =
-          raw.match(/\((\d+)\)/)?.[1] ??
-          raw.match(/^(?:\s*\d+\s+|\s*\.id=)/gm)?.length;
-        if (count === undefined) throw Error("parser");
-        value = "Rows: " + count;
-      } else if (
-        name === "diff_config_snapshots" ||
-        name === "config_check_drift"
-      ) {
-        const lines = raw
-          .split("\n")
-          .filter(
-            (x) =>
-              /^(?:[+-]\d+|.*(?:unchanged|no changes|no drift|added:|removed:|identical|in sync))/i.test(
-                x,
-              ) && !x.includes("="),
-          );
-        if (!lines.length) throw Error("parser");
-        value = clean(lines.join("\n")).slice(0, 500);
-      }
+      else if (name === "get_device_capabilities")
+        value = clean(
+          raw
+            .split(/Probed at|↳/)[0]
+            .split("\n")
+            .filter((l) => !l.startsWith("DEVICE CAPABILITIES"))
+            .join("\n")
+            .trim(),
+        ).slice(0, 1500);
       if (!value) throw Error("parser");
       return {
         tool: name,
         device,
         value,
         at: new Date().toISOString(),
-        call: r.call,
+        metric,
+        call: calls.at(-1),
+        ...(calls.length > 1 ? { calls } : {}),
         ref: uid(),
         ms: Date.now() - started,
       };

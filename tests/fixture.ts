@@ -68,6 +68,7 @@ function schema(name: string) {
     find_tools: ["query"],
     describe_tool: ["name"],
     invoke_tool: ["name", "arguments"],
+    monitor_interface_traffic: ["device", "interfaces"],
     set_system_identity: ["device", "name", "reason"],
   };
   const required = fleetFields[name] ?? fields[name] ?? ["device"];
@@ -82,7 +83,12 @@ function schema(name: string) {
               ? "integer"
               : k === "includeShared"
                 ? "boolean"
-                : ["devices", "assertions", "commit_order"].includes(k)
+                : [
+                      "devices",
+                      "assertions",
+                      "commit_order",
+                      "interfaces",
+                    ].includes(k)
                   ? "array"
                   : k === "arguments"
                     ? "object"
@@ -251,13 +257,15 @@ async function mcp(req: Request, full: boolean) {
         structuredContent: {
           "cpu-load": args.device === "lab-edge" ? 17 : 24,
           uptime: "3d04:12:07",
+          "free-memory": 268435456,
+          "total-memory": 1073741824,
         },
       };
     if (name === "get_system_resources")
       return result(
         "cpu-load: " +
           (args.device === "lab-edge" ? 17 : 24) +
-          "%\nuptime: 3d04:12:07",
+          "%\nuptime: 3d04:12:07\nfree-memory: 256MiB\ntotal-memory: 1024MiB",
       );
     if (name === "get_system_identity")
       return stats.failRead
@@ -314,7 +322,30 @@ async function mcp(req: Request, full: boolean) {
       );
     if (name === "get_system_health") return result("temperature: 37 C");
     if (name === "list_interfaces")
-      return result("ether1 running rx-error=0 tx-error=0");
+      return result(
+        "0 R name=ether1 type=ether rx-error=0 tx-error=0\n1 R name=ether2 type=ether",
+      );
+    if (name === "monitor_interface_traffic")
+      return result(
+        "name: ether1 ether2\nrx-bits-per-second: 3.2Mbps 0bps\ntx-bits-per-second: 700kbps 64bps",
+      );
+    if (name === "get_interface_stats")
+      return result(
+        "0 R name=ether1 link-downs=0 rx-byte=1 000 tx-byte=123\n1 R name=ether2 link-downs=0 rx-byte=0 tx-byte=512",
+      );
+    if (name === "list_routes")
+      return result(
+        "0 As dst-address=0.0.0.0/0\n1 Xs dst-address=192.0.2.0/24",
+      );
+    if (name === "list_ipv6_routes") return result("0 As ::/0");
+    if (name === "list_wireguard_peers")
+      return result(
+        ".id=*1\ndisabled=false\nlast-handshake=00:00:41\n.id=*2\ndisabled=true",
+      );
+    if (name === "get_ppp_active")
+      return result("No active PPP sessions found.");
+    if (name === "get_ipsec_active_peers")
+      return result("No active IPsec peers.");
     return result("Unsupported", true);
   });
   const t = new WebStandardStreamableHTTPServerTransport({

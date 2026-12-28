@@ -267,6 +267,35 @@ app.post("/api/operations/:id", async (c) =>
     ),
   }),
 );
+app.get("/api/devices/:id/readings", async (c) => {
+  const scope = c.get("scope");
+  const key = id.parse(c.req.param("id"));
+  const p = await connection(scope, key);
+  const recent = await entries
+    .aggregate([
+      {
+        $match: {
+          scope,
+          kind: "observation",
+          "data.mcp": key,
+          "data.revision": p.revision,
+          "data.device": { $in: p.devices },
+        },
+      },
+      { $sort: { created: -1 } },
+      {
+        $group: {
+          _id: { tool: "$data.tool", device: "$data.device" },
+          reading: { $first: "$data" },
+        },
+      },
+      { $limit: 256 },
+      { $replaceRoot: { newRoot: "$reading" } },
+      { $unset: ["revision", "mcp"] },
+    ])
+    .toArray();
+  return c.json(recent);
+});
 app.post("/api/devices/:id/check", async (c) => {
   const scope = c.get("scope");
   const request = z
@@ -279,14 +308,18 @@ app.post("/api/devices/:id/check", async (c) => {
   if (request.devices.some((d) => !p.devices.includes(d)))
     return c.body(null, 403);
   const result = [];
-  const signal = AbortSignal.timeout(30000);
+  const signal = AbortSignal.timeout(85000);
   for (const device of new Set(request.devices)) {
     try {
       const m = await connect(p, signal);
       try {
         const observation = await m.observe(request.operation, device);
         await entries.insertOne(
-          entry(scope, "observation", observation.ref, observation),
+          entry(scope, "observation", observation.ref, {
+            ...observation,
+            mcp: c.req.param("id"),
+            revision: p.revision,
+          }),
         );
         result.push(observation);
       } finally {
