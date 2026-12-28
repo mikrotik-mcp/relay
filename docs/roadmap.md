@@ -1,0 +1,22 @@
+# Relay delivery plan
+
+Each phase requires its own tests and local commit. Live validation is restricted to reads on home-ax3, Netherlands v3 and netherlands-v2. Use disposable fixtures for mutations, delivery and fault injection.
+
+1. Metric history, collection controls, retention and trends.
+2. Live network map, traffic animation, digital twin and tunnel comparisons.
+3. Conditional alerts, anomaly detection, health scores, forecasts and evidence-based diagnosis.
+4. Generative charts and artifacts, branches, council, context, citations, suggestions, canvas, widgets, dashboard builder, heatmap, NOC, palette, split view and picture in picture.
+5. Network replay and historical comparisons.
+6. Visual workflows, templates, chat to agent, teams, schedules, event watchers and reviewed remediation with rollback.
+7. Telegram bot and Mini App, Grafana, Prometheus, webhooks, Kuma, Home Assistant, NetBox and PWA notifications.
+8. Configuration timeline, version comments and drift, impact preview, approvals, audit, privacy and secrets.
+9. Model routing, quotas, fallback, semantic and prompt caching, Ollama, benchmarks and knowledge retrieval.
+10. Voice wake, interruption, charts, spoken reports, memory, floating controls and Tauri.
+
+## 1. Network history
+
+Open /network, choose the MCP connection and router and use Sample now. A sample runs eight approved read operations. The underlying MCP may batch interface reads. No sampling runs on page load. Administrators can select up to eight routers and a 5, 15 or 60 minute interval. Set the interval to Off and save to stop. Changing the connection revision invalidates that schedule and isolates old readings. Viewers cannot sample. Manual and scheduled reads share a 20 second minimum interval per router.
+
+The worker expires hourly buckets after 30 days. Reads enforce the cutoff even before cleanup. Short histories preserve individual measurements. Longer histories show up to 240 time buckets with minimum, mean, maximum and count. CSV uses UTC and base units. Failed measurements stay missing. A sum of interface rates can include both an overlay and its underlying link.
+
+Verified with unit, isolated Mongo/MCP and Playwright tests. Two manual samples per real router returned all eight readings each. Tested router selection and one-hour graphs in Chromium including a 390 px viewport. Scheduled reads and grant revocation were exercised only in the isolated lab.

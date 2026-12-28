@@ -157,6 +157,7 @@ const Reports = lazy(async () => ({
   default: (await import("./reports")).Reports,
 }));
 const Compose = lazy(() => import("./workspace/compose"));
+const Network = lazy(() => import("./history"));
 const Workspace = lazy(() => import("./workspace"));
 const Skills = lazy(async () => ({
   default: (await import("./skills")).Skills,
@@ -863,6 +864,7 @@ function App() {
   const links = [
     ["chat", Bot, t("Chat", "گفت‌وگو")],
     ["dashboard", LayoutDashboard, t("Overview", "نمای شبکه")],
+    ["network", History, t("Network history", "تاریخچهٔ شبکه")],
     ["devices", Router, t("Devices", "روترها")],
     ["approvals", ShieldCheck, t("Approvals", "تأییدها")],
     [
@@ -1748,18 +1750,19 @@ function App() {
                   <Plus />
                 </B>
               )}
-              {section === "dashboard" && servers.length > 0 && (
-                <Pick
-                  value={mcp}
-                  options={servers.map((s) => [s.key, s.name])}
-                  label="MCP"
-                  set={(k) => {
-                    M(k);
-                    V("");
-                    C(false);
-                  }}
-                />
-              )}
+              {["dashboard", "network"].includes(section) &&
+                servers.length > 0 && (
+                  <Pick
+                    value={mcp}
+                    options={servers.map((s) => [s.key, s.name])}
+                    label="MCP"
+                    set={(k) => {
+                      M(k);
+                      V("");
+                      C(false);
+                    }}
+                  />
+                )}
               {section === "chat" ? (
                 <>
                   <Pick
@@ -2425,9 +2428,16 @@ function App() {
               </div>
             ) : section === "apps" ? (
               <Apps {...{ state, reload, go, branch }} id={key} />
-            ) : section === "dashboard" ? (
+            ) : ["dashboard", "network"].includes(section) ? (
               <ScrollArea className="page dashboard-page">
-                {mcp ? (
+                {mcp && section === "network" ? (
+                  <Network
+                    key={mcp}
+                    mcp={mcp}
+                    role={state.role}
+                    initial={device}
+                  />
+                ) : mcp ? (
                   <Dashboard
                     key={mcp}
                     {...{ devices, device, mcp }}

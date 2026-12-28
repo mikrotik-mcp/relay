@@ -1,8 +1,25 @@
 import { Worker, Queue } from "bullmq";
 import { tick } from "../../packages/core/automation";
+import { sampleDue, expireSamples } from "../../packages/core/collector";
 import { client } from "../../packages/db";
 const connection = { url: process.env.REDIS_URL! };
 const name = "relay-reports";
+let collecting: Promise<void> | undefined;
+let cleanup = 0;
+const monitor = setInterval(() => {
+  if (collecting) return;
+  collecting = (async () => {
+    if (Date.now() >= cleanup) {
+      await expireSamples();
+      cleanup = Date.now() + 3600000;
+    }
+    await sampleDue();
+  })()
+    .catch(() => console.error("Metric collection failed"))
+    .finally(() => {
+      collecting = undefined;
+    });
+}, 15000);
 const queue = new Queue(name, { connection });
 await queue.upsertJobScheduler(
   "clock",
@@ -21,7 +38,9 @@ worker.on("failed", () => console.error("Report tick failed"));
 await worker.waitUntilReady();
 console.log("Report worker ready");
 process.on("SIGTERM", async () => {
+  clearInterval(monitor);
   await worker.close();
+  await collecting;
   await queue.close();
   await client.close();
   process.exit();
