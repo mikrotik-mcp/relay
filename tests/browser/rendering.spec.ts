@@ -17,6 +17,16 @@ test("a saved answer renders RTL math and interactive durations without altering
   const output = [
     "بررسی روترها",
     "",
+    "- **نوع:** `preference`",
+    "- **متن:** گزارش ترافیک را با واحد مگابیت بر ثانیه (Mbps) نمایش بده.",
+    "",
+    "7. Check home-ax3",
+    "8. بررسی روتر",
+    "   - `" + "long-alias-".repeat(12) + "`",
+    "",
+    "- [x] تأیید",
+    "- [ ] Ready",
+    "",
     "| روتر | RAM | زمان روشن بودن (Uptime) |",
     "|---|---|---|",
     "| **lab-edge** | 76.7% (785 / 1024 MiB) | 2w1d19h30m55s |",
@@ -58,6 +68,36 @@ test("a saved answer renders RTL math and interactive durations without altering
     if (msg.type() === "error") errors.push(msg.text().slice(0, 100));
   });
   await page.reload();
+  const rows = answer.locator(".reply-row");
+  await expect(rows).toHaveCount(7);
+  await expect(answer.locator("ol")).toHaveAttribute("start", "7");
+  await expect(answer.getByRole("checkbox").first()).toBeChecked();
+  await expect(answer.getByRole("checkbox").last()).not.toBeChecked();
+  async function checkLists() {
+    const markers = await rows.evaluateAll((items) =>
+      items.slice(0, 4).map((row) => {
+        const box = row.getBoundingClientRect();
+        const text = row.children[0].getBoundingClientRect();
+        const bubble = row.closest(".answer")!.getBoundingClientRect();
+        return {
+          inside:
+            box.left >= bubble.left &&
+            box.right <= bubble.right &&
+            row.scrollWidth <= row.clientWidth,
+          side:
+            box.right - text.right > text.left - box.left ? "right" : "left",
+        };
+      }),
+    );
+    expect(markers.map((m) => m.side)).toEqual([
+      "right",
+      "right",
+      "left",
+      "right",
+    ]);
+    expect(markers.every((m) => m.inside)).toBe(true);
+  }
+  await checkLists();
   await expect(answer.locator(".katex math mfrac")).toHaveCount(2);
   await expect(answer.locator(".katex math msup")).toHaveCount(1);
   await expect(answer.locator(".katex-display .mfrac")).toHaveCount(2);
@@ -77,6 +117,7 @@ test("a saved answer renders RTL math and interactive durations without altering
   );
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
+  await checkLists();
   await expect(answer.locator("tbody tr").first()).toHaveCSS("display", "grid");
   await expect(answer.locator("td:nth-child(2) bdi").first()).toHaveCSS(
     "direction",
@@ -87,6 +128,7 @@ test("a saved answer renders RTL math and interactive durations without altering
   );
   await page.locator(".inspect-run").first().click();
   const pane = page.locator(".kit-answer");
+  await expect(pane.locator(".reply-row")).toHaveCount(7);
   await expect(pane.locator(".katex math mfrac")).toHaveCount(2);
   await expect(pane.locator(".elapsed")).toHaveCount(3);
   expect(requests).toEqual([]);

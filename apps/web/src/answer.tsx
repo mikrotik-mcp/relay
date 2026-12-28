@@ -68,7 +68,13 @@ function readings() {
 
 const components: Components = {
   p: ({ children }) => <p dir="auto">{children}</p>,
-  li: ({ children }) => <li dir="auto">{children}</li>,
+  li: ({ children, className }) => (
+    <li dir="auto" className={className}>
+      <div className="reply-row">
+        <div>{children}</div>
+      </div>
+    </li>
+  ),
   td: ({ node: _node, children, ...props }) => (
     <td {...props} dir="auto">
       <bdi>{children}</bdi>

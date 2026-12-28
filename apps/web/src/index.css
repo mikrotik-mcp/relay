@@ -1438,8 +1438,93 @@ main .relay-field .bg-background-tertiary-default:focus-within,
   unicode-bidi: plaintext;
   text-align: start;
 }
-.answer :is(ul, ol) {
-  padding-inline: 1.45em 0;
+/* The list can inherit LTR even when all of its dir=auto items are RTL. */
+:is(.answer, .kit-answer) :is(ul, ol) {
+  --node: #087879;
+  margin-block: 0.6em;
+  padding: 0.2em 0.35em;
+  border-radius: 0.8em;
+  background: color-mix(in srgb, var(--node) 7%, transparent);
+  overflow-wrap: anywhere;
+}
+.dark :is(.answer, .kit-answer) :is(ul, ol) {
+  --node: #81e8dc;
+}
+:is(.answer, .kit-answer) li {
+  list-style-type: "";
+  margin: 0;
+  padding: 0;
+}
+:is(.answer, .kit-answer) .reply-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  padding: 0.38em 0.48em;
+  gap: 0.55em;
+  border-radius: 0.58em;
+  text-align: start;
+}
+:is(.answer, .kit-answer) .reply-row > div > :first-child {
+  margin-block-start: 0;
+}
+:is(.answer, .kit-answer) .reply-row > div > :last-child {
+  margin-block-end: 0;
+}
+:is(.answer, .kit-answer) .reply-row :is(ul, ol) {
+  background: none;
+  padding: 0;
+  margin-block: 0.2em 0;
+}
+:is(.answer, .kit-answer) .reply-row::before {
+  content: "";
+  display: grid;
+  place-items: center;
+  min-width: 1.2em;
+  height: 1lh;
+  color: var(--node);
+  background: radial-gradient(circle,
+    currentColor 0.18em, transparent 0.23em 0.3em,
+    color-mix(in srgb, currentColor 42%, transparent) 0.32em, transparent 0.41em);
+}
+:is(.answer, .kit-answer) ul:not(.contains-task-list)
+  > :is(li:dir(rtl):has(+ li:dir(rtl)), li:dir(ltr):has(+ li:dir(ltr)))
+  > .reply-row::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(1.08em - 0.5px);
+  top: calc(0.5lh + 0.76em);
+  height: calc(100% - 0.76em);
+  width: 1px;
+  background: var(--node);
+  opacity: 0.42;
+}
+:is(.answer, .kit-answer) ol > li > .reply-row::before {
+  content: counter(list-item);
+  background: none;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+:is(.answer, .kit-answer) .task-list-item > .reply-row {
+  display: block;
+}
+:is(.answer, .kit-answer) .task-list-item > .reply-row::before {
+  content: none;
+}
+:is(.answer, .kit-answer) .task-list-item input {
+  accent-color: var(--node);
+  vertical-align: middle;
+}
+@media (hover: hover) {
+  :is(.answer, .kit-answer) .reply-row:hover:not(:has(.reply-row:hover)) {
+    background: color-mix(in srgb, var(--node) 9%, transparent);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .reply-row {
+    transition: background-color 160ms ease;
+  }
 }
 .answer :is(code, pre, kbd),
 .trace pre {
