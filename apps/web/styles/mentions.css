@@ -56,10 +56,13 @@
   margin-inline-start: auto;
 }
 .mention-picker svg,
-.mention-tags svg {
+.mention-tags svg,
+.mention-source .app-logo,
+.mention-row .app-logo {
   width: 16px;
   height: 16px;
   flex: none;
+  object-fit: contain;
 }
 .mention-list {
   max-height: min(33dvh, 295px);
@@ -172,7 +175,7 @@
 }
 .question .mention-tags {
   margin-bottom: 8px;
-  max-height: 150px;
+  max-height: clamp(150px, 40dvh, 320px);
 }
 .mention-trigger[aria-expanded="true"] {
   background: var(--tint);

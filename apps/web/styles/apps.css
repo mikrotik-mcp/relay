@@ -6,7 +6,6 @@
 .market-scroll{min-width:0;overflow:auto;scrollbar-width:thin}
 .app-content{width:min(100%,960px);margin-inline:auto;padding:40px 40px 80px}
 .app-logo{width:20px;height:20px;flex-shrink:0;object-fit:contain}
-.mention-source .app-logo,.mention-row .app-logo{width:16px;height:16px}
 .apps-crumb,.market .app-panel,.app-tools,.app-actions,.app-actions label,.app-head,.app-head h2,.app-field-row,.app-section,.app-buttons,.app-form-head,.app-test,.app-checks,.app-panel>span,.app-panel label{display:flex;align-items:center;gap:8px;min-width:0}
 .apps-crumb{font-size:14px;overflow:hidden}
 .apps-crumb bdi,.market nav bdi,.app-tile :is(bdi,small){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

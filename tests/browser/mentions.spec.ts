@@ -1,5 +1,45 @@
 import { test, expect } from "@playwright/test";
 
+test("MCP logos stay compact on a direct chat load before visiting Apps", async ({
+  page,
+}) => {
+  const devices = ["edge"];
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const state = await response.json();
+    state.profiles.push({
+      adapter: "mcp",
+      key: "sample",
+      revision: "v1",
+      name: "Sample MCP",
+      devices,
+    });
+    await route.fulfill({ response, json: state });
+  });
+  await page.route("**/api/devices/sample/mentions", (route) =>
+    route.fulfill({ json: { revision: "v1", devices, tools: [] } }),
+  );
+  await page.route("**/api/apps/sample/icon?*", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="128"><rect width="256" height="128"/></svg>',
+    }),
+  );
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.locator(".mention-trigger").click();
+  for (const selector of [".mention-row", ".mention-source"]) {
+    const logo = page.locator(selector + " img.app-logo");
+    await expect(logo).toHaveJSProperty("naturalWidth", 256);
+    await expect(logo).toHaveCSS("width", "16px");
+    await expect(logo).toHaveCSS("height", "16px");
+    await expect(logo).toHaveCSS("object-fit", "contain");
+    if (selector === ".mention-row") await logo.click();
+  }
+});
+
 test("RTL mention selection, filtering, draft recovery, chart attribution and editing", async ({
   page,
 }) => {
