@@ -1,0 +1,107 @@
+.market,.app-list{--control:light-dark(#fff,#222);--hover:light-dark(#0000000c,#ffffff10);--rule:light-dark(#16161613,#ffffff09);color:var(--ink);font:400 14px/1.5 var(--font-inter)}
+.market{display:grid;grid-template-columns:clamp(240px,22.4vw,381px) minmax(0,1fr);height:100%;min-height:0;border-radius:inherit;overflow:hidden}
+.market nav{border-inline-end:1px solid var(--rule);padding:14px 12px;overflow:auto}
+.market nav h2{font-size:14px;font-weight:625;margin:0 8px 18px}
+.market nav h3{margin:19px 8px 7px;color:var(--sub);font-size:13px;font-weight:400}
+.market-scroll{min-width:0;overflow:auto;scrollbar-width:thin}
+.app-content{width:min(100%,960px);margin-inline:auto;padding:40px 40px 80px}
+.app-logo{width:20px;height:20px;flex-shrink:0;object-fit:contain}
+.mention-source .app-logo,.mention-row .app-logo{width:16px;height:16px}
+.apps-crumb,.market .app-panel,.app-tools,.app-actions,.app-actions label,.app-head,.app-head h2,.app-field-row,.app-section,.app-buttons,.app-form-head,.app-test,.app-checks,.app-panel span,.app-panel label{display:flex;align-items:center;gap:8px;min-width:0}
+.apps-crumb{font-size:14px;overflow:hidden}
+.apps-crumb bdi,.market nav bdi,.app-tile :is(bdi,small){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shell header .apps-crumb button{font-size:14px}
+.apps-crumb svg{width:14px;color:var(--sub);flex-shrink:0}
+[dir=rtl] :is(.apps-crumb,.app-tile) .lucide-chevron-right{transform:rotate(180deg)}
+.market svg,.app-list svg{width:16px;height:16px;flex:none}
+.market button,.app-list button,.market select{font:inherit;cursor:pointer;min-height:32px;padding:4px 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;color:inherit;background:var(--control);border:1px solid var(--edge);transition:background .13s ease}
+.market button:disabled,.app-list button:disabled,.market :disabled{opacity:.55;cursor:default}
+.market button:enabled:hover,.app-list button:enabled:hover{background:var(--wash)}
+.market nav button{width:100%;gap:10px;justify-content:flex-start;background:none;border:none;padding:5px 8px;margin-bottom:4px;color:light-dark(#323232,#ddd)}
+.market nav button[aria-current],.market nav button:hover,.app-list button.app-tile:hover{background:var(--hover);color:var(--ink)}
+.market nav button small{margin-inline-start:auto}
+.market nav button svg{width:18px;height:18px}
+.market :is(small,p),.app-list :is(small,p){font-size:13px;line-height:1.55;color:var(--sub);margin:0}
+.app-list h1{font-size:23px;font-weight:640;line-height:1.3;margin:0}
+.app-list>p{font-size:14px}
+.app-actions{margin-block:26px 32px}
+.pref-content .app-actions{margin:16px 0 22px}
+.app-actions label,.app-form input:not([type=checkbox],[type=hidden],.ui-tagc__input),.app-form select{min-width:0;width:100%;height:32px;border:1px solid var(--edge);border-radius:8px;padding:4px 11px;background:var(--control);font:400 14px/1.4 var(--font-inter);color:var(--ink)}
+.app-actions label:focus-within,.app-form input:focus-visible,.market button:focus-visible,.app-list button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app-actions label{gap:16px;color:var(--quiet)}
+.app-actions input{flex:1;background:none;min-width:0;outline:none;color:var(--ink)}
+.app-actions button,.app-tools button{flex:none}
+.market button.app-primary,.app-list button.app-primary{background:var(--ink);color:var(--paper);font-weight:500}
+.market button.app-primary:hover,.app-list button.app-primary:hover{background:color-mix(in srgb,var(--ink) 88%,var(--paper))}
+.app-section{border-top:1px solid var(--rule);padding-block:18px;justify-content:space-between}
+.app-section h3{font-weight:600;font-size:14px;margin:0}
+.app-section small{margin-inline-start:5px;font-weight:400}
+.app-section button{background:none;color:var(--sub);border:0}
+.app-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:4px 24px;margin-bottom:26px}
+.app-grid .app-tile{background:none;border:none;text-align:start;padding:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;min-height:61px}
+.app-tile>span:nth-child(2){min-width:0;display:grid;gap:3px}
+.app-tile>small,.app-connect{display:flex;align-items:center;gap:6px;max-width:100%}
+.app-tile>small .lucide-check,.app-result .lucide-check{color:light-dark(#087c4e,#57d69a)}
+.app-connect{padding:5px 11px;background:var(--control);border-radius:8px}
+.app-mark{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:9px;background:var(--control);border:1px solid var(--edge)}
+.app-mark .app-logo{width:90%;height:90%}
+.app-mark svg{width:22px;height:22px;stroke-width:1.6}
+.app-head{gap:12px;flex-wrap:wrap}
+.app-head .app-mark{width:48px;height:48px;border-radius:12px}
+.app-head h2{font-size:16px;font-weight:620;flex-wrap:wrap;margin:0 0 2px}
+.app-head h2 span{border-radius:20px;font-size:12px;background:var(--control);padding:1px 8px;font-weight:400}
+.app-head button{margin-inline-start:auto}
+.app-content :is(h2,h3,bdi,code,p,small){overflow-wrap:anywhere}
+.app-details h3,.app-form h3{font-size:14px;font-weight:430;margin:23px 4px 10px}
+.app-panel{padding:12px 16px;border-radius:13px;background:var(--control);justify-content:space-between;flex-wrap:wrap;min-height:64px}
+.app-panel+.app-panel{margin-top:5px}
+.app-panel small,.app-panel code{display:block;font-size:13px;margin-top:3px}
+.app-panel>div:not(.app-tools){min-width:0;max-width:100%}
+.app-panel>div>div{margin-top:8px}
+.app-tools,.app-checks{flex-wrap:wrap}
+.app-checks{width:100%}
+.market .app-panel button,.market .app-panel select{font-size:13px;min-height:30px}
+.market .app-panel button[role=switch]{background:var(--quiet);padding:2px;border-radius:20px;width:36px;height:20px;min-height:20px;border:0;justify-content:flex-start}
+.market .app-panel button[role=switch] i{border-radius:100%;background:var(--paper);width:16px;height:16px}
+.market .app-panel button[aria-checked=true]{background:var(--ink);justify-content:flex-end}
+.market .app-panel button.app-danger,.market [role=alert]{color:light-dark(#ba2433,#ff6363);background:#ef44441c;padding:6px 12px;border-radius:8px}
+.market button.app-danger:hover{background:#ef44442d}
+.app-form fieldset{margin:0;border:0;padding:0;min-width:0}
+.app-form section[hidden]{display:none}
+.app-form h3{margin:22px 4px 5px}
+.app-form-head h3,.app-test h3{margin:0 4px 4px}
+.app-form p{margin:5px 4px 0}
+.app-form-head,.app-test{justify-content:space-between;flex-wrap:wrap}
+.app-form-head [role=group]{display:flex;border-radius:9px;background:var(--control);padding:3px;border:1px solid var(--edge);direction:ltr}
+.app-form-head [role=group] button{min-height:26px;border:none;padding:3px 12px;font-size:13px;color:var(--sub)}
+.app-form-head button[aria-pressed=true]{background:var(--wash);color:var(--ink)}
+.app-form label:not(.app-clear),.app-form .app-fields{display:grid;gap:6px;margin-top:10px;font-size:13px}
+.app-form :is(label,.app-fields)>:is(input,select){margin:0}
+.app-form .app-field-row button,.app-fields>button{padding:4px 7px;background:transparent;border:0;color:var(--sub)}
+.app-field-row{direction:ltr}
+.app-fields>button{justify-self:center;font-size:14px}
+.app-fields>span{color:var(--sub)}
+.app-form details{margin-top:16px;font-size:13px}
+.app-form summary,.app-result summary{cursor:pointer;color:var(--sub)}
+.app-clear{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+.app-test{margin-top:28px}
+.app-test button,.app-buttons button{font-size:14px}
+.app-buttons{justify-content:flex-end;margin-top:24px}
+.app-result{margin-block:14px;font-size:13px}
+.app-result svg{display:inline;vertical-align:middle;margin-inline:6px}
+.app-result code{display:inline-block;background:var(--control);padding:4px 8px;border-radius:6px;margin:4px;max-width:100%;white-space:normal}
+@media(max-width:900px){.app-content{padding:24px 18px 70px}}
+@media(max-width:760px){
+.market{display:flex;flex-direction:column}
+.market nav{flex:none;display:flex;gap:4px;overflow:auto;padding:6px;border-bottom:1px solid var(--edge)}
+.market nav button{width:auto;flex:none;max-width:155px;margin:0}
+.market nav h2,.market nav h3,.market[data-detail=true] nav,.app-tile .lucide-chevron-right{display:none}
+.market .app-content{padding:20px 14px 64px}
+.app-form-head,.app-test{gap:14px}
+.app-actions label{gap:6px}
+.app-actions{gap:5px}
+.app-actions button,.app-connect{font-size:12px;padding:5px 8px}
+.app-grid .app-tile{gap:8px;padding-inline:4px}
+.app-list .app-tile>small{font-size:12px}
+.app-panel{padding:12px}
+}

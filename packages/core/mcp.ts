@@ -8,7 +8,7 @@ import {
   type Metric,
   type Flow,
 } from "./telemetry";
-import { bearer } from "./oauth";
+import { mcpChannel, toolCatalog } from "./mcp-client";
 import {
   ResourceUpdatedNotificationSchema,
   ToolListChangedNotificationSchema,
@@ -23,7 +23,7 @@ import {
 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import Ajv from "ajv";
 import { type Profile, reads, identityName } from "./contracts";
-import { clean, transport } from "./security";
+import { clean } from "./security";
 import { uid } from "../db";
 import { z } from "zod";
 const ajv = new Ajv({
@@ -150,33 +150,16 @@ export async function openSession(
   client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
     invalid = true;
   });
-  const secret = await bearer(p, signal);
-  const remote = new StreamableHTTPClientTransport(new URL(p.url), {
-    fetch: transport(p),
-    requestInit: {
-      headers: secret ? { Authorization: "Bearer " + secret } : {},
-    },
-  });
+  const remote = await mcpChannel(p, signal);
+  const http =
+    remote instanceof StreamableHTTPClientTransport ? remote : undefined;
   const close = async () => {
-    if (remote.sessionId) await remote.terminateSession().catch(() => {});
+    if (http?.sessionId) await http.terminateSession().catch(() => {});
     await client.close();
   };
   try {
     await client.connect(remote, { timeout: 10000, signal });
-    const catalog = new Map<string, Args>(),
-      cursors = new Set<string>();
-    let cursor: string | undefined;
-    do {
-      const page = await client.listTools(
-        { cursor },
-        { signal, timeout: 10000 },
-      );
-      for (const tool of page.tools) catalog.set(tool.name, tool.inputSchema);
-      cursor = page.nextCursor;
-      if (cursor && (cursors.has(cursor) || cursors.size > 64))
-        throw Error("pagination");
-      if (cursor) cursors.add(cursor);
-    } while (cursor);
+    const catalog = await toolCatalog(client, signal);
     const listed = new Set(catalog.keys());
     async function call(name: string, args: Args) {
       if (invalid) throw Error("stale");
@@ -519,7 +502,7 @@ export async function openSession(
       watch,
       live,
       version,
-      sessionId: () => remote.sessionId,
+      sessionId: () => http?.sessionId,
       close,
       observe,
       plan: (device: string, name: string) => plan(write, device, name),

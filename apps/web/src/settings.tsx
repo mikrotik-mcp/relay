@@ -6,7 +6,7 @@ import { SpeechSettings } from "./speech";
 import { DatePicker } from "@/components/affect/date-picker";
 import { Card } from "@/components/affect/card";
 import { Badge } from "@/components/affect/badge";
-import { TagInput } from "@/components/affect/tag-input";
+import { ServerList } from "./apps";
 
 import { PlanCard, type Plan } from "./plan";
 import { Providers } from "./providers";
@@ -27,6 +27,7 @@ export function Settings({
   section,
   tab,
   setTab,
+  openApps,
   detail,
   prefs,
   updatePrefs,
@@ -42,6 +43,7 @@ export function Settings({
   plan: Plan;
   section: string;
   tab: string;
+  openApps: (id?: string, branch?: string) => void;
   setTab: (k: string, id?: string) => void;
   detail: string;
   prefs: Selection;
@@ -58,8 +60,7 @@ export function Settings({
   const t = useLang();
 
   const [instructions, I] = useState(state.instructions),
-    [result, R] = useState(""),
-    [editing, H] = useState("");
+    [result, R] = useState("");
   const [from, From] = useState(""),
     [to, To] = useState(""),
     [group, Group] = useState("day");
@@ -97,7 +98,7 @@ export function Settings({
       currency: "USD",
       maximumFractionDigits: 6,
     }).format(micros / 1e6);
-  const edit = state.profiles.find((p) => p.key === editing);
+
   const [operation, Op] = useState<string>("get_system_resources");
   const [observations, Obs] = useState<
     import("../../../packages/core/telemetry").Reading[]
@@ -555,183 +556,7 @@ export function Settings({
         </Providers>
       )}
       {tab === "mcp" && (
-        <section>
-          <div className="stack">
-            <section className="pref-group">
-              <h3>{t("Connected", "اتصال‌های موجود")}</h3>
-              <div className="connected">
-                {servers.map((p) => (
-                  <div className="connection" key={p.key}>
-                    <bdi>
-                      <strong>{p.name}</strong> · {p.adapter}·{" "}
-                      {p.devices.join(" · ")}
-                    </bdi>
-                    <div className="row">
-                      {" "}
-                      {p.key !== "demo" && (
-                        <B
-                          variant="outline"
-                          onClick={async () => {
-                            const probe = await api(
-                              "profiles/" + p.key + "/test",
-                              {},
-                            );
-                            R(
-                              probe.models
-                                ? p.name +
-                                    " · " +
-                                    probe.models.length +
-                                    " " +
-                                    t("models", "مدل")
-                                : JSON.stringify(probe),
-                            );
-                            await reload();
-                          }}
-                        >
-                          {t("Test", "آزمون")}
-                        </B>
-                      )}
-                      {state.role === "admin" &&
-                        !["demo", "lab"].includes(p.key) && (
-                          <B
-                            variant="outline"
-                            onClick={() => {
-                              H(p.key);
-                              requestAnimationFrame(() =>
-                                document
-                                  .querySelector<HTMLElement>(
-                                    ".profile-form input",
-                                  )
-                                  ?.focus(),
-                              );
-                            }}
-                          >
-                            {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
-                          </B>
-                        )}
-                      {state.role === "admin" &&
-                        !["demo", "lab"].includes(p.key) && (
-                          <B
-                            variant="ghost"
-                            onClick={async () => {
-                              if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
-                                await api(
-                                  "profiles/" + p.key,
-                                  undefined,
-                                  "DELETE",
-                                );
-                                await reload();
-                              }
-                            }}
-                          >
-                            {t("Remove", "حذف")}
-                          </B>
-                        )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <pre>{result}</pre>
-            {state.role === "admin" && (
-              <form
-                key={editing}
-                className="stack sheet profile-form"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget,
-                    fields = Object.fromEntries(new FormData(form));
-                  if (
-                    editing &&
-                    !confirm(
-                      t(
-                        "Replacing credentials revokes existing member grants. Continue?",
-                        "با تعویض کلید، دسترسی اعضا به این اتصال لغو می‌شود. ادامه می‌دهید؟",
-                      ),
-                    )
-                  )
-                    return;
-                  await api("profiles", {
-                    ...fields,
-                    key: editing || undefined,
-                    timeoutMs: Number(fields.timeoutMs || 30000),
-                    contextTokens: fields.contextTokens
-                      ? Number(fields.contextTokens)
-                      : null,
-                    inputPrice: fields.inputPrice
-                      ? Number(fields.inputPrice)
-                      : null,
-                    outputPrice: fields.outputPrice
-                      ? Number(fields.outputPrice)
-                      : null,
-                    adapter: "mcp",
-                    tools: edit?.tools ?? false,
-                    vision: false,
-                    model: fields.model ?? "",
-                    devices: new FormData(form).getAll("devices").map(String),
-                  });
-                  form.reset();
-                  H("");
-                  await reload();
-                }}
-              >
-                <h2>
-                  {editing
-                    ? t("Edit connection", "ویرایش اتصال")
-                    : t("Add connection", "افزودن اتصال")}
-                </h2>
-                <Input
-                  label={t("Display name", "نام نمایشی")}
-                  name="name"
-                  defaultValue={edit?.name}
-                  isRequired
-                />
-                <Input
-                  label={t("Approved endpoint URL", "نشانی مجاز")}
-                  name="url"
-                  defaultValue={edit?.url}
-                  isRequired
-                />
-                <Input
-                  name="secret"
-                  label={t(
-                    "MCP bearer or OAuth client secret",
-                    "توکن MCP یا رمز کلاینت OAuth",
-                  )}
-                  type="password"
-                  autoComplete="new-password"
-                />
-                <Input
-                  label="OAuth issuer"
-                  name="issuer"
-                  defaultValue={edit?.issuer}
-                />
-                <Input
-                  label="OAuth client ID"
-                  name="clientId"
-                  defaultValue={edit?.clientId}
-                />
-                <Input
-                  label="OAuth scopes"
-                  name="oauthScope"
-                  defaultValue={edit?.oauthScope}
-                />
-                <TagInput
-                  name="devices"
-                  defaultValue={edit?.devices}
-                  max={64}
-                  splitOnSpace={false}
-                  label={t("Allowed aliases", "نام روترهای مجاز")}
-                  hint={t(
-                    "Press Enter or comma after each router",
-                    "پس از هر نام، Enter یا ویرگول انگلیسی بزنید",
-                  )}
-                />
-                <B type="submit">{t("Save connection", "ذخیره اتصال")}</B>
-              </form>
-            )}
-          </div>
-        </section>
+        <ServerList state={state} reload={reload} open={openApps} settings />
       )}
       <section hidden={tab !== "instructions"}>
         <div className="stack sheet">

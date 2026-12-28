@@ -50,6 +50,10 @@ Allow the exact provider URL in `PROVIDER_URLS` for the web and worker container
 
 Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
 
+### Apps
+
+Open **Apps → Add custom** to configure Streamable HTTP or an approved STDIO launch. Test a server before saving, search installed connections and manage access from its details page. **Settings → MCP servers** opens the same catalog. [Configure server permissions and caching](docs/operator.md#apps-and-mcp-connections).
+
 ### Mentioning MCP connections, routers and tools
 
 In a chat, type `@` or use the **@** button. Search a router name or an operation such as `get_system_resources`. Arrow keys and Enter select a match. The arrow beside an MCP browses its routers and tools. Selecting the MCP itself adds its accessible routers. Repeat to combine connections. Remove a chip to narrow the selection. Tags are saved per draft and restored when editing a previous message.

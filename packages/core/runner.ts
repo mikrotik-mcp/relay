@@ -424,7 +424,7 @@ async function generate(
         proposed = true;
       }
       await emit({ type: "call", operation, device, modelCall, ...source });
-      const mcp = await connection(scope, keyMcp);
+      const mcp = await connection(scope, keyMcp, version?.group);
       if (target && mcp.revision !== target.revision) throw Error("revoked");
       if (cfg.agent && mcp.revision !== version?.mcpRevision)
         throw Error("revoked");

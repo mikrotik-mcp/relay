@@ -20,8 +20,17 @@ export const modelSpec = z.strictObject({
   images: z.boolean(),
 });
 export type ModelSpec = z.infer<typeof modelSpec>;
+const envName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,79}$/);
+export const launchSpec = z.strictObject({
+  command: z.string().trim().min(1).max(512),
+  args: z.array(z.string().max(2048)).max(64).default([]),
+  cwd: z.string().trim().max(512).default(""),
+  variables: z.array(envName).max(32).default([]),
+  passthrough: z.array(envName).max(32).default([]),
+});
 export const profile = z.strictObject({
   name: label,
+  launch: launchSpec.optional(),
   brand: z
     .string()
     .regex(/^[a-z-]{1,32}$/)

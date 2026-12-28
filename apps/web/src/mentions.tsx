@@ -1,3 +1,4 @@
+import { AppIcon } from "./app-icon";
 import { SegmentedControl } from "@/components/affect/segmented-control";
 import { IconButton } from "@/components/affect/icon-button";
 import { Tooltip } from "@/components/affect/tooltip";
@@ -89,7 +90,7 @@ export function MentionTags({
               data-invalid={!profile || !g.devices.length}
             >
               <span className="mention-source">
-                <Server />
+                {profile ? <AppIcon server={profile} /> : <Server />}
                 <bdi>{label}</bdi>
               </span>
               {(["devices", "tools"] as const).map((field) =>
@@ -423,7 +424,7 @@ export function useMentionPicker(
                 type="button"
                 onClick={() => choose(row)}
               >
-                <Icon />
+                {row.kind === "server" ? <AppIcon server={p} /> : <Icon />}
                 <bdi>{row.label}</bdi>
                 <small>
                   {row.kind === "server"

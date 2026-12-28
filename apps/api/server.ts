@@ -1,3 +1,9 @@
+import {
+  approvedLaunches,
+  inspectApp,
+  launchOptions,
+} from "../../packages/core/mcp-client";
+import { appIcon, cacheIcon, iconKey, previewProfile } from "./app-icons";
 import { deviceMemory } from "../../packages/core/chat-memory";
 import { tinyBase, tinyPacks, bundled } from "../../packages/core/tinyasr";
 import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
@@ -66,6 +72,8 @@ import {
   decrypt,
   scopeOf,
   connection,
+  appAccess,
+  storedProfile,
   demo,
   endpoint,
 } from "../../packages/core/security";
@@ -94,6 +102,14 @@ type Env = { Variables: { scope: string; role: string } };
 const app = new Hono<Env>();
 const redis = new Bun.RedisClient(process.env.REDIS_URL!);
 // Only the isolated speech worker may compile WASM and stream to a chosen ASR service.
+app.use("/api/apps/:id/icon", async (c, next) => {
+  await next();
+  c.header(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  );
+  c.header("X-Content-Type-Options", "nosniff");
+});
 app.use("/asr-worker.js", async (c, next) => {
   await next();
   c.header(
@@ -317,7 +333,17 @@ app.get("/api/state", async (c) => {
   }));
   if (demo)
     for (const k of ["demo", "lab"])
-      profiles.push({ ...(await connection(scope, k)), secret: undefined });
+      profiles.push({ ...(await storedProfile(scope, k)), secret: undefined });
+  const rules = new Map(
+    (
+      await entries
+        .find({ scope: scope.split("/")[0], kind: "app-access" })
+        .toArray()
+    ).map((x) => [x.key, x.data]),
+  );
+  const apps = profiles
+    .filter((x) => x.adapter === "mcp" && !rules.get(x.key)?.removed)
+    .map((p) => ({ ...p, disabled: !!rules.get(p.key)?.disabled }));
   const subscription =
     !secure && scope.endsWith("/owner") && c.get("role") === "admin"
       ? {
@@ -362,10 +388,20 @@ app.get("/api/state", async (c) => {
     demo,
     role: c.get("role"),
     login: scope.split("/")[1],
-    profiles,
+    apps,
+    labRemoved: demo && !!rules.get("lab")?.removed,
+    profiles: profiles.filter(
+      (p) =>
+        p.adapter !== "mcp" ||
+        (!rules.get(p.key)?.removed &&
+          !rules.get(p.key)?.disabled &&
+          p.devices.length > 0),
+    ),
     subscription,
     ...(c.get("role") === "admin"
       ? {
+          mcpUrls: (process.env.MCP_URLS || "").split(",").filter(Boolean),
+          launches: approvedLaunches(),
           providerUrls: (process.env.PROVIDER_URLS || "")
             .split(",")
             .filter((raw) => {
@@ -563,12 +599,27 @@ const profileInput = profile.extend({
 });
 async function readProfile(scope: string, raw: unknown) {
   const { key = uid(), keepKey, keepHeaders, ...p } = profileInput.parse(raw);
-  endpoint(p.url, p.adapter);
-  if (p.adapter === "mcp" && (p.headers || p.models || p.providerId))
-    throw Error("profile");
+  if (p.launch) {
+    if (
+      p.adapter !== "mcp" ||
+      p.url !== "stdio://relay" ||
+      p.headers ||
+      p.issuer ||
+      p.clientId ||
+      p.oauthScope
+    )
+      throw Error("launch");
+  } else endpoint(p.url, p.adapter);
+  if (p.adapter === "mcp" && (p.models || p.providerId)) throw Error("profile");
   if (keepKey || keepHeaders?.length) {
-    const old = await connection(scope, key);
-    if (old.url !== p.url || old.adapter !== p.adapter) throw Error("profile");
+    const old = await storedProfile(scope, key);
+    if (
+      old.url !== p.url ||
+      old.adapter !== p.adapter ||
+      JSON.stringify(p.launch) !== JSON.stringify(old.launch)
+    )
+      throw Error("profile");
+    if (keepKey && old.issuer !== p.issuer) throw Error("issuer");
     if (keepKey) p.secret = old.secret;
     for (const name of keepHeaders ?? []) {
       if (!Object.hasOwn(old.headers ?? {}, name)) throw Error("profile");
@@ -576,8 +627,124 @@ async function readProfile(scope: string, raw: unknown) {
     }
     profile.parse(p);
   }
+  if (p.launch) launchOptions(p.launch, p.secret);
+  if (
+    p.adapter === "mcp" &&
+    p.headers &&
+    Object.keys(p.headers).some((k) => k !== k.toLowerCase())
+  )
+    throw Error("headers");
+  if (
+    p.adapter === "mcp" &&
+    p.headers?.authorization &&
+    (p.secret || p.clientId)
+  )
+    throw Error("auth");
   return { ...p, key };
 }
+app.get("/api/apps/:id/icon", async (c) => {
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id"));
+  const p = await storedProfile(scope, key);
+  if (p.adapter !== "mcp" || c.req.query("v") !== p.revision)
+    return c.body(null, 404);
+  const access = await appAccess(scope, key);
+  if (access?.removed) return c.body(null, 404);
+  const icon = access?.disabled
+    ? JSON.parse((await redis.get(iconKey(scope, p))) ?? "null")
+    : await appIcon(redis, scope, p).catch(() => null);
+  if (!icon) return c.body(null, 204);
+  c.header("Cache-Control", "private, max-age=3600");
+  c.header("Content-Type", icon.type);
+  return c.body(new Uint8Array(Buffer.from(icon.data, "base64")));
+});
+app.post("/api/apps/test", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const scope = c.get("scope");
+  const p = previewProfile(await readProfile(scope, await c.req.json()));
+  const { icons, ...info } = await inspectApp(p);
+  if (icons?.length) await cacheIcon(redis, scope, p, icons).catch(() => {});
+
+  return c.json(info);
+});
+app.post("/api/apps/:id/test", async (c) => {
+  const scope = c.get("scope");
+  const p = await connection(scope, id.parse(c.req.param("id")));
+  const { icons, ...info } = await inspectApp(p);
+  await cacheIcon(redis, scope, p, icons).catch(() => {});
+  return c.json(info);
+});
+app.get("/api/apps/:id/access", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id")),
+    workspace = scope.split("/")[0];
+  const p = await storedProfile(scope, key);
+  if (p.adapter !== "mcp") return c.body(null, 400);
+  const rules = await appAccess(scope, key);
+  const versions = await list(scope, "version");
+  const agents = (await list(scope, "agent")).flatMap((x) => {
+    const current = versions.find((v) => v.key === x.data.current);
+    return current && !x.data.archived
+      ? [{ key: x.key, name: current.data.name }]
+      : [];
+  });
+  const members = await accounts
+    .find(
+      { workspace, role: { $ne: "admin" }, active: true },
+      { projection: { login: 1, role: 1 } },
+    )
+    .toArray();
+  const grants = await entries
+    .find(
+      { scope: { $regex: "^" + workspace + "/" }, kind: "profile", key },
+      { projection: { scope: 1, "data.devices": 1 } },
+    )
+    .toArray();
+  return c.json({
+    agents,
+    allowed: rules?.agents ?? null,
+    members: members.map((x) => ({
+      login: x.login,
+      role: x.role,
+      devices:
+        grants.find((g) => g.scope === workspace + "/" + x.login)?.data
+          .devices ?? null,
+    })),
+  });
+});
+app.patch("/api/apps/:id", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id")),
+    workspace = scope.split("/")[0];
+  const p = await storedProfile(scope, key);
+  if (p.adapter !== "mcp") throw Error("profile");
+  const input = z
+    .union([
+      z.strictObject({ disabled: z.boolean() }),
+      z.strictObject({ agents: z.array(id).max(150).nullable() }),
+      z.strictObject({ restore: z.literal(true) }),
+    ])
+    .parse(await c.req.json());
+  if ("restore" in input) {
+    if (!demo || key !== "lab") throw Error("profile");
+    await entries.deleteOne({ scope: workspace, kind: "app-access", key });
+  } else {
+    await entries.updateOne(
+      { scope: workspace, kind: "app-access", key },
+      {
+        $set:
+          "agents" in input
+            ? { "data.agents": input.agents }
+            : { "data.disabled": input.disabled },
+        $setOnInsert: { created: new Date() },
+      },
+      { upsert: true },
+    );
+  }
+  return c.json({ ok: true });
+});
 app.post("/api/provider-models", async (c) => {
   if (c.get("role") !== "admin") return c.body(null, 403);
   const p = await readProfile(c.get("scope"), await c.req.json());
@@ -588,6 +755,9 @@ app.post("/api/profiles", async (c) => {
   if (c.get("role") !== "admin") return c.body(null, 403);
   const scope = c.get("scope");
   const { key, headers, ...p } = await readProfile(scope, await c.req.json());
+  const prev = await get(scope, "profile", key);
+  if (prev && prev.data.adapter !== p.adapter) throw Error("adapter");
+
   if (
     (p.clientId || p.issuer || p.oauthScope) &&
     !(p.adapter === "mcp" && p.issuer && p.clientId && p.oauthScope && p.secret)
@@ -599,8 +769,9 @@ app.post("/api/profiles", async (c) => {
       (p.models?.length && !p.models.some((m) => m.id === p.model)))
   )
     return c.body(null, 400);
-  const names = Object.keys(headers ?? {});
-  if (await get(scope, "profile", key))
+  const names = Object.keys(headers ?? {}),
+    revision = uid();
+  if (prev)
     await entries.deleteMany({
       scope: { $ne: scope, $regex: "^" + scope.split("/")[0] + "/" },
       kind: "profile",
@@ -613,8 +784,21 @@ app.post("/api/profiles", async (c) => {
       names.length ? JSON.stringify({ secret: p.secret, headers }) : p.secret,
       scope + key,
     ),
-    revision: uid(),
+    revision,
   });
+  if (p.adapter === "mcp") {
+    if (prev)
+      await redis
+        .del(iconKey(scope, { key, revision: prev.data.revision }))
+        .catch(() => {});
+    const preview = await redis
+      .get(iconKey(scope, previewProfile({ ...p, key, headers })))
+      .catch(() => null);
+    if (preview && preview !== "null")
+      await redis
+        .set(iconKey(scope, { key, revision }), preview, "EX", 86400)
+        .catch(() => {});
+  }
   return c.json({ key });
 });
 app.post("/api/profiles/:id/test", async (c) => {
@@ -649,11 +833,23 @@ app.post("/api/profiles/:id/test", async (c) => {
 });
 app.delete("/api/profiles/:id", async (c) => {
   if (c.get("role") !== "admin") return c.body(null, 403);
-  await entries.deleteMany({
-    scope: { $regex: "^" + c.get("scope").split("/")[0] + "/" },
-    kind: "profile",
-    key: c.req.param("id"),
-  });
+  const scope = c.get("scope"),
+    key = id.parse(c.req.param("id")),
+    workspace = scope.split("/")[0];
+  if (demo && key === "lab") {
+    await save(workspace, "app-access", key, { removed: true });
+    await redis.del(iconKey(scope, await storedProfile(scope, key)));
+  } else {
+    const doc = await get(scope, "profile", key);
+    if (!doc) return c.body(null, 404);
+    await entries.deleteMany({
+      scope: { $regex: "^" + workspace + "/" },
+      kind: "profile",
+      key,
+    });
+    await entries.deleteOne({ scope: workspace, kind: "app-access", key });
+    await redis.del(iconKey(scope, { key, revision: doc.data.revision }));
+  }
   return c.json({ ok: true });
 });
 app.post("/api/skills", async (c) => {

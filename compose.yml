@@ -76,6 +76,7 @@ services:
       MCP_OAUTH_ISSUERS: ${MCP_OAUTH_ISSUERS:-}
       MCP_HOST_BRIDGE: "true"
       MCP_URLS: ${MCP_URLS:-}
+      MCP_STDIO_LAUNCHES: ${MCP_STDIO_LAUNCHES:-[]}
       MCP_ISOLATED_DEVICES: ${MCP_ISOLATED_DEVICES:-}
     volumes: [blobs:/app/.data]
     ports: ["127.0.0.1:${WEB_PORT:-4391}:4391"]
@@ -104,6 +105,7 @@ services:
       MCP_OAUTH_ISSUERS: ${MCP_OAUTH_ISSUERS:-}
       MCP_HOST_BRIDGE: "true"
       MCP_URLS: ${MCP_URLS:-}
+      MCP_STDIO_LAUNCHES: ${MCP_STDIO_LAUNCHES:-[]}
 volumes:
   mongo:
   key:

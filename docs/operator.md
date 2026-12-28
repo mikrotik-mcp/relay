@@ -35,7 +35,22 @@ Open the sparkle in the rail or **Settings → Providers**. Existing bookmarks f
 
 **Search registry** fetches the [public ACP registry](https://agentclientprotocol.com/get-started/registry) on demand. Search terms stay in the browser. **Add agent** connects an existing OpenAI-compatible HTTP bridge. Relay does not load desktop credentials, install executables or launch arbitrary commands from the dashboard.
 
-Use **Settings → MCP servers** for MCP endpoints. The aliases entered here determine the devices available to chat, mentions and voice. Connection tests and model discovery are separate actions.
+### Apps and MCP connections
+
+Open **Apps** in the rail or **Settings → MCP servers**. Search by name, address or device alias. An enabled status means the connection is available to Relay. **Test connection** performs a fresh handshake and lists advertised tools. It does not execute those tools or save edits. The **Devices** page checks MikroTik access and inventory separately.
+
+- **Add custom → Streamable HTTP** uses an exact URL in `MCP_URLS`. Enter a bearer, an Authorization header, or OAuth client credentials. Additional X- headers are supported. Add allowed MikroTik aliases for chat, mentions, dashboards and voice. A server with no aliases remains available for management and tool discovery in Apps.
+- **Add custom → STDIO** launches a program installed in Relay's runtime. In Docker, install or mount it in the web and worker containers. Set `MCP_STDIO_LAUNCHES` to an array of approved launches, then recreate both services. Use an absolute command path or a command on the container PATH. For example, an administrator could approve the following installed server.
+
+```json
+[{"command":"/opt/mcp/server","args":["--stdio"],"cwd":"/opt/mcp","variables":["SERVICE_TOKEN"],"passthrough":["LANG"]}]
+```
+
+The command, argument order and working directory must match. Put each argument on its own row. Provide secret values in **Environment variables**. Relay encrypts these values with the connection credentials. Arguments are visible to users with access. Use **Environment variable passthrough** for approved names present in the service environment. Approve only trusted executables and safe options. Do not approve a shell, dynamic code arguments or environment names that override executable loading.
+
+Select an app to edit, test, disable or remove it. Editing revokes existing member grants. **Agents** limits scheduled and manual report agents. **Roles** grants or revokes access per workspace member. Workspace settings also support limiting a grant to a subset of aliases. Disabling preserves settings. Removing a custom server deletes settings and grants. Removing Lab MCP hides the built-in demo and blocks access for the workspace until **Restore Lab MCP** is selected.
+
+Relay uses icons advertised in MCP initialization metadata. HTTPS icons on public hosts and inline image data are limited to 256 KiB. Relay never sends server credentials to the logo host. Icons are cached privately for an hour in the browser and up to 24 hours in Redis per account and connection revision. An explicit test refreshes the icon. For STDIO, test the connection to populate the cache. Viewing Apps never launches a local process to retrieve its logo.
 
 ## Real services
 

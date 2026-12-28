@@ -284,6 +284,12 @@ export type State = {
   role: string;
   chats: Chat[];
   folders: { name: string; key: string }[];
+  apps: (State["profiles"][number] & { disabled: boolean })[];
+  labRemoved?: boolean;
+  mcpUrls?: string[];
+  launches?: NonNullable<
+    import("../../../packages/core/contracts").Profile["launch"]
+  >[];
   providerUrls?: string[];
   profiles: (import("../../../packages/core/contracts").Profile & {
     headerNames?: string[];

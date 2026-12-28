@@ -96,7 +96,8 @@ export async function launch(scope: string, version: string, key: string) {
     !group ||
     group.data.paused ||
     (await connection(scope, a.provider)).revision !== a.revision ||
-    (a.mcp && (await connection(scope, a.mcp)).revision !== a.mcpRevision)
+    (a.mcp &&
+      (await connection(scope, a.mcp, a.group)).revision !== a.mcpRevision)
   )
     throw Error("denied");
   const claimed = await entries.updateOne(

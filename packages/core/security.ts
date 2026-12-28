@@ -145,7 +145,27 @@ export function pinned(
     { preconnect: fetch.preconnect },
   );
 }
-export async function connection(scope: string, k: string): Promise<Profile> {
+export async function appAccess(scope: string, key: string) {
+  return (await get(scope.split("/")[0], "app-access", key))?.data;
+}
+export async function connection(
+  scope: string,
+  k: string,
+  agentGroup?: string,
+): Promise<Profile> {
+  const access = await appAccess(scope, k);
+  if (
+    access?.removed ||
+    access?.disabled ||
+    (agentGroup && access?.agents && !access.agents.includes(agentGroup))
+  )
+    throw Error("disabled");
+  return storedProfile(scope, k);
+}
+export async function storedProfile(
+  scope: string,
+  k: string,
+): Promise<Profile> {
   if (k === planKey) {
     if (!(await get(scope, "subscription", k))?.data.enabled)
       throw Error("disabled");

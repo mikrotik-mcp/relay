@@ -66,6 +66,11 @@ test("provider catalog, custom endpoints and MCP settings are separate", async (
   await expect(page.locator(".pref-list [aria-current]")).toBeInViewport();
   await page.locator(".pref-list").getByText("MCP servers").click();
   await expect(page.getByText("Lab MCP", { exact: true })).toBeVisible();
+  await expect(page.locator(".profile-form")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add custom" }).click();
+  await expect(page.locator(".profile-form")).toContainText(
+    "Command to launch",
+  );
   await expect(page.locator(".profile-form")).not.toContainText("Model ID");
   await expect(page.locator(".providers")).toHaveCount(0);
 });

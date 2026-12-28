@@ -108,7 +108,7 @@ import {
 import { Dashboard, Welcome } from "./dashboard";
 import { EvidenceCharts } from "./metrics";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { BookMarked } from "lucide-react";
+import { BookMarked, Store, ChevronRight as AppChevron } from "lucide-react";
 import { MemoryDialog, MemoryActions, type Memo } from "./chat-memory";
 import "./index.css";
 import "../styles/network.css";
@@ -137,6 +137,7 @@ const Workspace = lazy(() => import("./workspace"));
 const Skills = lazy(async () => ({
   default: (await import("./skills")).Skills,
 }));
+const Apps = lazy(() => import("./apps").then((m) => ({ default: m.Apps })));
 const Settings = lazy(async () => ({
   default: (await import("./settings")).Settings,
 }));
@@ -409,9 +410,16 @@ function App() {
       setChoice(item.model);
     }
     const server = s.profiles.find((x) => x.adapter === "mcp");
-    if ((!mcp || !s.profiles.some((x) => x.key === mcp)) && server) {
-      M(server.key);
-      if (server.key === "lab") V("lab-edge");
+    const currentServer = s.profiles.find(
+      (x) => x.key === mcp && x.adapter === "mcp",
+    );
+    if (!currentServer) {
+      M(server?.key ?? "");
+      V(server?.key === "lab" ? "lab-edge" : "");
+      C(false);
+    } else if (device && !currentServer.devices.includes(device)) {
+      V("");
+      C(false);
     }
     if (path === "/") go("dashboard");
   }
@@ -840,6 +848,7 @@ function App() {
         (state.notifications.some((n) => !n.seen) ? " •" : ""),
     ],
     ["skills", Blocks, t("Skills", "مهارت‌ها")],
+    ["apps", Store, t("Apps", "برنامه‌ها")],
     ["usage", Activity, t("Usage", "مصرف")],
     ["settings", Settings2, t("Settings", "تنظیمات")],
   ] as const;
@@ -1671,7 +1680,24 @@ function App() {
                   </B>
                 </>
               )}
-              {!settings && (
+              {section === "apps" && (
+                <div className="apps-crumb">
+                  <button onClick={() => go("apps")}>
+                    {t("Apps", "برنامه‌ها")}
+                  </button>
+                  {key && (
+                    <>
+                      <AppChevron />
+                      <bdi>
+                        {key === "new"
+                          ? t("Connect to a custom MCP", "اتصال به MCP سفارشی")
+                          : state.apps?.find((a) => a.key === key)?.name}
+                      </bdi>
+                    </>
+                  )}
+                </div>
+              )}
+              {!settings && section !== "apps" && (
                 <div className="location">
                   {section === "chat" && <Peer id={chat} />}
                   <span>
@@ -1735,7 +1761,7 @@ function App() {
                   </B>
                 </>
               ) : null}
-              {!settings && state.demo && (
+              {!settings && section !== "apps" && state.demo && (
                 <small className="tag">
                   {mcp && mcp !== "lab"
                     ? provider === "demo"
@@ -2343,6 +2369,8 @@ function App() {
                     </dialog>
                   ))}
               </div>
+            ) : section === "apps" ? (
+              <Apps {...{ state, reload, go, branch }} id={key} />
             ) : section === "dashboard" ? (
               <ScrollArea className="page dashboard-page">
                 {mcp ? (
@@ -2640,6 +2668,7 @@ function App() {
                           }
                         }}
                         setTab={(tab, id) => go("settings", tab, id)}
+                        openApps={(id, branch) => go("apps", id, branch)}
                         changes={key === "changes" && state.role !== "viewer"}
                         setChanges={(active) =>
                           go("devices", active ? "changes" : undefined)
