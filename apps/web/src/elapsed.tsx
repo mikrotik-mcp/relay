@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Popover } from "radix-ui";
 import { useLang } from "./ui";
 import {
@@ -15,6 +16,7 @@ export function Elapsed({
   raw: string;
   context?: boolean;
 }) {
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const value = parseDuration(raw, context);
   const t = useLang(),
     fa = t("en", "fa") === "fa";
@@ -38,6 +40,9 @@ export function Elapsed({
         <button
           type="button"
           className="elapsed"
+          ref={(el) => {
+            if (el) setDialog(el.closest("dialog"));
+          }}
           aria-label={t("Duration", "مدت زمان") + " · " + label}
           dir={fa ? "rtl" : "ltr"}
         >
@@ -75,7 +80,7 @@ export function Elapsed({
           </time>
         </button>
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={dialog}>
         <Popover.Content
           className="elapsed-detail"
           collisionPadding={12}

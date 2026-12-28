@@ -82,8 +82,7 @@ html:root.dark{
 .login form{margin:0}
 .login form h1{font-size:19px;font-weight:550}
 .shell .chat-layout,.shell>main>.page,.shell>main>[data-slot=scroll-area]{border-radius:inherit;overflow:hidden}
-.shell .conversation,.shell .context{background:transparent}
-.shell .nodes button[aria-pressed=true]{background:var(--wash);color:var(--ink)}
+.shell .conversation{background:transparent}
 .shell .thread{width:min(100% - 32px,1000px);padding:30px 0 4px}
 .turn-time{display:block;color:var(--sub);margin-bottom:18px;text-align:center;font-size:12px}
 .shell .question,.shell .answer{background:var(--bubble);border-radius:21px;font-size:15px;line-height:1.75;padding:10px 15px}

@@ -160,8 +160,7 @@ nav .row {
 }
 aside .row button,
 .meta button,
-header button,
-.context-inner > .row button {
+header button {
   padding: 7px;
   min-width: 0;
   height: 34px;
@@ -193,8 +192,8 @@ aside .empty-list {
 .nodes button {
   width: 100%;
   justify-content: flex-start;
-  gap: 13px;
-  font-size: 15px;
+  gap: 10px;
+  font-size: 13px;
   font-weight: 470;
   position: relative;
   padding-inline: 11px;
@@ -335,101 +334,177 @@ header [aria-expanded="true"]:last-child {
   background: var(--surface);
 }
 .context {
-  width: clamp(275px, 21vw, 340px);
+  width: clamp(310px, 24vw, 400px);
+  flex: none;
   border-inline-start: 1px solid var(--edge);
-  padding: 24px 20px;
-  gap: 18px;
+  padding: 0;
+  overflow: hidden;
   background: var(--paper);
   color: var(--ink);
+  font-size: 13px;
 }
-.context-inner > .row button {
-  margin-inline-start: auto;
+.context-bar {
+  flex: none;
+  height: var(--bar);
+  padding: 4px 8px 0;
+  background: var(--frame);
+  gap: 3px;
 }
 .context h2 {
-  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  height: 100%;
+  margin-inline-end: auto;
+  background: var(--paper);
+  border-radius: 9px 9px 0 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.context-bar button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--sub);
+}
+.context svg:not(.gauge, .chassis, .elapsed svg) {
+  width: 16px;
+  height: 16px;
+}
+.context-inner {
+  padding: 16px 14px;
+  max-width: 720px;
+  margin-inline: auto;
 }
 .context .compact {
   max-width: 100%;
   background: var(--surface);
   width: 100%;
-}
-.context-inner > .row > svg,
-.snapshot svg {
-  color: var(--sub);
+  font-size: inherit;
+  border-radius: 10px;
 }
 .subhead {
-  font-size: 14px;
+  margin: 8px 8px 0;
+  gap: 8px;
   font-weight: 550;
-  margin-top: 6px;
-  justify-content: space-between;
 }
 .subhead span {
-  font-variant-numeric: tabular-nums;
   color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
 .nodes {
-  gap: 4px;
-  margin-top: -8px;
-  isolation: isolate;
+  gap: 2px;
+  margin-top: -5px;
 }
 .nodes button {
-  font-size: 14px;
-  gap: 11px;
   color: var(--sub);
-  min-height: 41px;
+  min-height: 38px;
 }
 .nodes button[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--tint);
-}
-.nodes button:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: calc(50% + 11px);
-  inset-inline-start: 19px;
-  height: 22px;
-  border-inline-start: 1px dashed #9baac0;
+  color: var(--ink);
+  background: var(--wash);
 }
 .nodes span {
   margin-inline-start: auto;
+  color: var(--accent);
 }
 .inspect {
-  font-size: 14px;
+  font-size: inherit;
   justify-content: space-between;
   padding-inline: 11px;
-  color: var(--ink);
-}
-.inspect:hover svg {
-  transform: translateX(3px);
+  color: var(--sub);
+  margin-top: -6px;
 }
 [dir="rtl"] .inspect svg {
   transform: rotate(180deg);
 }
 .snapshot {
   border-top: 1px solid var(--edge);
-  padding-top: 21px;
-  font-size: 15px;
+  padding: 17px 6px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
   overflow-wrap: anywhere;
 }
 .snapshot .row {
   font-weight: 550;
+  gap: 8px;
 }
-.snapshot small {
+.snapshot small,
+.snapshot time,
+.snapshot code {
+  color: var(--sub);
+  font-size: 12px;
+}
+.snapshot-meta,
+.resource-uptime,
+.resource-load {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.resources,
+.snapshot pre {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px;
+}
+.resource-load {
+  justify-content: space-evenly;
+  padding-block: 4px 12px;
+}
+.resource-load .gauge {
+  width: 94px;
+  margin: 0;
+  color: var(--ink);
+}
+.resource-memory {
+  display: grid;
+  text-align: center;
+}
+.resource-memory strong {
+  font-size: 19px;
+  font-weight: 580;
+}
+.resource-memory small[dir] {
+  font-size: 11px;
+}
+.resource-uptime {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+.resource-uptime .elapsed {
   font-size: 13px;
 }
-.snapshot-area {
-  max-height: 12rem;
-}
 dialog.context {
-  height: 100dvh;
+  height: calc(100dvh - 8px);
   max-height: none;
-  max-width: 92vw;
-  width: 320px;
-  inset-block: 0;
-  inset-inline: auto 0;
+  max-width: calc(100vw - 28px);
+  width: 352px;
+  inset-block: 4px;
+  inset-inline: auto 4px;
   margin: 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 8px 32px #0003;
+}
+dialog.context::backdrop {
+  background: #0005;
+  backdrop-filter: blur(2px);
+}
+dialog.context[data-expanded="true"] {
+  max-width: none;
+  width: calc(100vw - 8px);
+}
+section.context[data-expanded="true"] {
+  width: 100%;
+}
+.chat-layout:has(section.context[data-expanded="true"]) .conversation {
+  display: none;
 }
 dialog::backdrop,
 .veil {

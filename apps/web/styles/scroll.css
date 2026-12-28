@@ -61,22 +61,12 @@ aside [data-slot="scroll-area-thumb"],
 .side-inner {
   height: 100%;
 }
-.context-inner {
-  gap: 18px;
-}
 .history-area {
   flex: 1;
   min-height: 60px;
 }
-.shell .context,
 aside {
   overflow: hidden;
-}
-.shell .context {
-  padding: 0;
-}
-.context-inner {
-  padding: 24px 20px;
 }
 .context-area {
   min-height: 0;

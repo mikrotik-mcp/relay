@@ -24,6 +24,8 @@ import {
   PanelsTopLeft,
   SlidersHorizontal as ComposeIcon,
   PanelRight,
+  Maximize2,
+  Minimize2,
   X,
   Search,
   Cable,
@@ -73,7 +75,7 @@ import {
   CornerDownLeft,
 } from "lucide-react";
 import { Answer } from "./answer";
-import { Reading } from "./elapsed";
+import { Elapsed, Reading } from "./elapsed";
 import { PromptComposer } from "@/components/cult/prompt-composer";
 import { PromptLibrary } from "@/components/cult/prompt-library";
 import {
@@ -216,7 +218,7 @@ function App() {
     return () => mq.removeEventListener("change", resize);
   }, []);
   const toggle = useRef<HTMLButtonElement>(null);
-  const [panel, setPanel] = useState(false);
+  const [panel, setPanel] = useState<false | "open" | "expanded">(false);
   const drawer = useRef<HTMLDialogElement>(null);
   function closePanel() {
     drawer.current?.close();
@@ -234,7 +236,7 @@ function App() {
   }, []);
   useEffect(() => {
     if (section !== "chat" || !panel) return;
-    if (!wide) drawer.current?.showModal();
+    if (!wide && !drawer.current?.open) drawer.current?.showModal();
   }, [wide, panel, section, state?.login]);
   const [rows, R] = useState<Row[]>([]),
     [text, T] = useState(""),
@@ -925,11 +927,28 @@ function App() {
     C(false);
     if (!wide && panel) closePanel();
   }
+  const expanded = panel === "expanded";
+  const resources = latest?.value.match(
+    /^CPU (?<cpu>\d{1,3}%) · uptime (?<uptime>[\w:.-]+)(?: · RAM used (?<memory>.+) \((?<percent>[\d.]+%)\))?$/,
+  )?.groups;
   const context = (
     <>
-      <div className="row">
-        <Cable />
-        <h2 id="scope">{t("Network context", "شبکهٔ گفت‌وگو")}</h2>
+      <div className="context-bar row">
+        <h2 id="scope">
+          <Cable />
+          {t("Network context", "شبکهٔ گفت‌وگو")}
+        </h2>
+        <B
+          variant="ghost"
+          aria-label={
+            expanded
+              ? t("Restore panel", "بازگرداندن اندازهٔ پنل")
+              : t("Maximize panel", "بزرگ کردن پنل")
+          }
+          onClick={() => setPanel(expanded ? "open" : "expanded")}
+        >
+          {expanded ? <Minimize2 /> : <Maximize2 />}
+        </B>
         <B
           variant="ghost"
           aria-label={t("Close context", "بستن پنل")}
@@ -938,86 +957,113 @@ function App() {
           <X />
         </B>
       </div>
-      {servers.length ? (
-        <Pick
-          label="MCP"
-          value={mcp}
-          options={servers.map((s) => [s.key, s.name])}
-          set={(k) => {
-            M(k);
-            V("");
-            C(false);
-          }}
-        />
-      ) : (
-        <B onClick={() => go("settings", "mcp")}>
-          {t("Set up MCP", "تنظیم MCP")}
-        </B>
-      )}
-      <div className="subhead">
-        {t("Routers", "روترها")}{" "}
-        <span>{devices.length.toLocaleString(fa ? "fa" : "en")}</span>
-      </div>
-      <div className="nodes">
-        {devices.map((d) => (
-          <B
-            key={d}
-            variant="ghost"
-            aria-pressed={device === d}
-            onClick={() => selectDevice(d)}
-          >
-            <Router />
-            <bdi>{d}</bdi>
-            {device === d && (
-              <motion.span layoutId="target">
-                <Check />
-              </motion.span>
-            )}
-          </B>
-        ))}
-        {!devices.length && (
-          <small>{t("No routers configured", "روتری تعریف نشده است")}</small>
-        )}
-      </div>
-      <B className="inspect" variant="ghost" onClick={() => go("devices")}>
-        {t("Inspect devices", "بررسی روترها")}
-        <ArrowRight />
-      </B>
-      <div className="snapshot" key={latest?.ref || device} aria-live="polite">
-        <div className="row">
-          <History />
-          {t("Latest evidence", "آخرین شواهد")}
-        </div>
-        {visible.length > 0 && !latest && <Chassis route={device} />}
-        {latest ? (
-          <>
-            <small>
-              <bdi>{latest.device}</bdi> · {date(latest.at)}
-            </small>
-            <CpuReading value={latest.value} />
-            <ScrollArea className="snapshot-area">
-              <pre>
-                <Reading text={latest.value} />
-              </pre>
-            </ScrollArea>
-            <small>
-              <bdi>{latest.tool}</bdi>
-            </small>
-          </>
-        ) : (
-          <p>
-            {device
-              ? t(
-                  "Router checks in this conversation will appear here.",
-                  "نتیجهٔ بررسی‌های این روتر در گفت‌وگو اینجا نمایش داده می‌شود.",
-                )
-              : t(
-                  "Select a router to see its checks in this chat.",
-                  "برای دیدن بررسی‌های این گفت‌وگو روتر را انتخاب کنید.",
+      <ScrollArea className="context-area">
+        <div className="context-inner">
+          {servers.length ? (
+            <Pick
+              label="MCP"
+              value={mcp}
+              options={servers.map((s) => [s.key, s.name])}
+              set={(k) => {
+                M(k);
+                V("");
+                C(false);
+              }}
+            />
+          ) : (
+            <B onClick={() => go("settings", "mcp")}>
+              {t("Set up MCP", "تنظیم MCP")}
+            </B>
+          )}
+          <div className="subhead">
+            {t("Routers", "روترها")}{" "}
+            <span>{devices.length.toLocaleString(fa ? "fa" : "en")}</span>
+          </div>
+          <div className="nodes">
+            {devices.map((d) => (
+              <B
+                key={d}
+                variant="ghost"
+                aria-pressed={device === d}
+                onClick={() => selectDevice(d)}
+              >
+                <Router />
+                <bdi>{d}</bdi>
+                {device === d && (
+                  <motion.span layoutId="target">
+                    <Check />
+                  </motion.span>
                 )}
-          </p>
-        )}
-      </div>
+              </B>
+            ))}
+            {!devices.length && (
+              <small>
+                {t("No routers configured", "روتری تعریف نشده است")}
+              </small>
+            )}
+          </div>
+          <B className="inspect" variant="ghost" onClick={() => go("devices")}>
+            {t("Inspect devices", "بررسی روترها")}
+            <ArrowRight />
+          </B>
+          <div
+            className="snapshot"
+            key={latest?.ref || device}
+            aria-live="polite"
+          >
+            <div className="row">
+              <History />
+              {t("Latest evidence", "آخرین شواهد")}
+            </div>
+            {visible.length > 0 && !latest && <Chassis route={device} />}
+            {latest ? (
+              <>
+                <div className="snapshot-meta">
+                  <bdi>{latest.device}</bdi>
+                  <time dateTime={latest.at}>{date(latest.at)}</time>
+                </div>
+                {resources ? (
+                  <div className="resources">
+                    <div className="resource-load">
+                      <div role="img" aria-label={"CPU " + resources.cpu}>
+                        <CpuReading value={latest.value} />
+                      </div>
+                      {resources.memory && (
+                        <div className="resource-memory">
+                          <small>{t("Memory", "حافظه")}</small>
+                          <strong dir="ltr">{resources.percent}</strong>
+                          <small dir="ltr">{resources.memory}</small>
+                        </div>
+                      )}
+                    </div>
+                    <div className="resource-uptime">
+                      <small>{t("Uptime", "مدت روشن‌بودن")}</small>
+                      <Elapsed raw={resources.uptime} context />
+                    </div>
+                  </div>
+                ) : (
+                  <pre>
+                    <Reading text={latest.value} />
+                  </pre>
+                )}
+                <code>{latest.tool}</code>
+              </>
+            ) : (
+              <p>
+                {device
+                  ? t(
+                      "Router checks in this conversation will appear here.",
+                      "نتیجهٔ بررسی‌های این روتر در گفت‌وگو اینجا نمایش داده می‌شود.",
+                    )
+                  : t(
+                      "Select a router to see its checks in this chat.",
+                      "برای دیدن بررسی‌های این گفت‌وگو روتر را انتخاب کنید.",
+                    )}
+              </p>
+            )}
+          </div>
+        </div>
+      </ScrollArea>
     </>
   );
   const statusName = (s: string) =>
@@ -1642,8 +1688,8 @@ function App() {
                   variant="ghost"
                   aria-label={t("Network context", "شبکهٔ گفت‌وگو")}
                   ref={toggle}
-                  aria-expanded={panel}
-                  onClick={() => setPanel(!panel)}
+                  aria-expanded={!!panel}
+                  onClick={() => setPanel(panel ? false : "open")}
                 >
                   <PanelRight />
                 </B>
@@ -2180,15 +2226,18 @@ function App() {
                 </div>
                 {panel &&
                   (wide ? (
-                    <section className="context" aria-labelledby="scope">
-                      <ScrollArea className="context-area">
-                        <div className="context-inner">{context}</div>
-                      </ScrollArea>
+                    <section
+                      className="context"
+                      data-expanded={expanded}
+                      aria-labelledby="scope"
+                    >
+                      {context}
                     </section>
                   ) : (
                     <dialog
                       ref={drawer}
                       className="context"
+                      data-expanded={expanded}
                       aria-labelledby="scope"
                       onCancel={closePanel}
                       onClick={(e) => {
@@ -2202,9 +2251,7 @@ function App() {
                           closePanel();
                       }}
                     >
-                      <ScrollArea className="context-area">
-                        <div className="context-inner">{context}</div>
-                      </ScrollArea>
+                      {context}
                     </dialog>
                   ))}
               </div>

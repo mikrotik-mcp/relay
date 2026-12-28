@@ -232,18 +232,40 @@ test("network context follows the selected router and exits change mode", async 
   ).toHaveAttribute("aria-pressed", "true");
   await page.locator("textarea").fill("CPU lab-edge");
   await page.locator("textarea").press("Enter");
-  await expect(context.locator("pre")).toContainText("CPU 17%");
-  await expect(context.locator(".gauge")).toHaveCount(1);
+  const cpu = context.getByRole("img", { name: "CPU 17%" });
+  await expect(cpu.locator(".gauge")).toBeVisible();
+  await expect(context.locator(".resource-memory")).toContainText("75.0%");
+  await context.getByRole("button", { name: "Maximize panel" }).click();
+  await expect(page.locator("textarea")).toBeHidden();
+  await context.getByRole("button", { name: "Restore panel" }).click();
+  await expect(page.locator("textarea")).toBeVisible();
   await page.getByRole("button", { name: "Read only" }).click();
   await context.getByRole("button", { name: "lab-west" }).click();
   await expect(page.getByRole("button", { name: "Read only" })).toBeVisible();
-  await expect(context.locator("pre")).toHaveCount(0);
+  await expect(cpu).toHaveCount(0);
   await context.getByRole("button", { name: "lab-edge" }).click();
-  await expect(context.locator("pre")).toContainText("CPU 17%");
+  await expect(cpu).toBeVisible();
   await context.getByRole("button", { name: "Close context" }).click();
   await expect(
     page.getByRole("button", { name: "Network context" }),
   ).toBeFocused();
+
+  await page.setViewportSize({ width: 959, height: 1314 });
+  await toggle.click();
+  const panel = page.getByRole("dialog", { name: "Network context" });
+  await expect(panel).toHaveCSS(
+    "background-color",
+    await page
+      .locator("main")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  await panel.getByRole("button", { name: /Duration/ }).click();
+  await expect(panel.locator(".elapsed-detail")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".elapsed-detail")).toBeHidden();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(100, 100);
+  await expect(toggle).toBeFocused();
 });
 
 test("mobile RTL drawers retain drafts and respect reduced motion", async ({
@@ -262,6 +284,13 @@ test("mobile RTL drawers retain drafts and respect reduced motion", async ({
   await toggle.click();
   const panel = page.getByRole("dialog");
   await expect(panel).toBeVisible();
+  expect(
+    await panel.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        el.getBoundingClientRect().left < 10,
+    ),
+  ).toBe(true);
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
   await toggle.click();
