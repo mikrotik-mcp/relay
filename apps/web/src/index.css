@@ -186,7 +186,6 @@ header,
 .login {
   background: var(--surface);
   align-items: center;
-  overflow: auto;
   flex-direction: row;
 }
 .cover {
@@ -241,15 +240,13 @@ aside {
   --color-background-primary-default: var(--rail);
   --color-background-full: var(--rail);
   color-scheme: dark;
-  overflow: auto;
-  scrollbar-width: thin;
 }
-aside > .row,
+.side-inner > .row,
 nav .row {
   justify-content: space-between;
   gap: 2px;
 }
-aside > .row:first-child {
+.side-inner > .row:first-child {
   padding-inline-start: 6px;
   margin-bottom: 9px;
 }
@@ -259,7 +256,7 @@ aside button {
 aside .row button,
 .meta button,
 header button,
-.context > .row button {
+.context-inner > .row button {
   padding: 7px;
   min-width: 0;
   height: 34px;
@@ -272,10 +269,7 @@ aside small {
 }
 aside nav {
   flex: 1;
-  overflow: auto;
   min-height: 60px;
-  scrollbar-width: thin;
-  scrollbar-color: #485770 transparent;
 }
 nav > div {
   margin-bottom: 11px;
@@ -419,7 +413,7 @@ footer button:hover svg {
   color: #1f3554;
   font-weight: 600;
 }
-aside > .row:last-child bdi {
+.side-inner > .row:last-child bdi {
   margin-inline: 7px auto;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -501,12 +495,10 @@ header [aria-expanded="true"]:last-child {
   border-inline-start: 1px solid var(--edge);
   padding: 24px 20px;
   gap: 18px;
-  overflow: auto;
   background: var(--paper);
   color: var(--ink);
-  scrollbar-width: thin;
 }
-.context > .row button {
+.context-inner > .row button {
   margin-inline-start: auto;
 }
 .context h2 {
@@ -517,7 +509,7 @@ header [aria-expanded="true"]:last-child {
   background: var(--surface);
   width: 100%;
 }
-.context > .row > svg,
+.context-inner > .row > svg,
 .snapshot svg {
   color: var(--sub);
 }
@@ -583,9 +575,8 @@ header [aria-expanded="true"]:last-child {
 .snapshot small {
   font-size: 13px;
 }
-.snapshot pre {
+.snapshot-area {
   max-height: 12rem;
-  overflow: auto;
 }
 dialog.context {
   height: 100dvh;
@@ -721,7 +712,6 @@ article .lucide-waypoints {
 }
 .answer {
   padding-top: 10px;
-  overflow-x: auto;
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.9;
@@ -745,7 +735,6 @@ article .lucide-waypoints {
 }
 .preview {
   max-height: 120px;
-  overflow: auto;
   text-align: start;
 }
 .preview img {
@@ -780,7 +769,6 @@ article .lucide-waypoints {
   animation-delay: -0.1s;
 }
 .page {
-  overflow-y: auto;
   container-type: inline-size;
 }
 .workspace {
@@ -1430,8 +1418,8 @@ main .relay-field .bg-background-tertiary-default:focus-within,
   font-size: 16px;
   text-align: start;
 }
+.model-dialog .command-area {max-height: min(56dvh, 470px);}
 .model-dialog [cmdk-list] {
-  max-height: min(56dvh, 470px);
   padding: 4px 8px;
   overscroll-behavior: contain;
 }
@@ -1611,7 +1599,6 @@ main .relay-field .bg-background-tertiary-default:focus-within,
 .answer pre {
   white-space: pre;
   max-width: 100%;
-  overflow: auto;
 }
 .answer :is(h1, h2, h3) {
   font-size: 1.16em;

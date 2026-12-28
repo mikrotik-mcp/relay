@@ -422,82 +422,157 @@ export function Settings({
       <div className="stack">
         <section hidden={tab !== "connections"}>
           <div className="stack">
-            {state.profiles.map((p) => (
-              <div className="line" key={p.key}>
-                <bdi>
-                  {p.name} · {p.adapter} · {p.model}
-                </bdi>
+            {state.subscription && (
+              <section className="sheet stack plan-link">
+                <h2>ChatGPT Plan</h2>
+                <p>
+                  {t(
+                    "Uses the ChatGPT account signed into Codex on this computer. Only the portal owner can use it for text and read-only router checks.",
+                    "از حساب ChatGPT واردشده در Codex همین رایانه استفاده می‌کند. فقط مالک پورتال می‌تواند چت متنی و بررسی فقط‌خواندنی روترها را با این حساب انجام دهد.",
+                  )}
+                </p>
+                <small>
+                  {t(
+                    "The reply appears when Codex finishes. Each new chat also uses a separate title request.",
+                    "پاسخ پس از پایان کار Codex نمایش داده می‌شود. برای عنوان هر چت جدید یک درخواست جداگانه ارسال می‌شود.",
+                  )}
+                </small>
+                <strong role="status">
+                  {state.subscription.online
+                    ? state.subscription.enabled
+                      ? t("Connected", "متصل")
+                      : t("Codex is ready", "Codex آماده است")
+                    : t("Local connector is offline", "رابط محلی آفلاین است")}
+                </strong>
+                {!state.subscription.online && (
+                  <>
+                    <small>
+                      {t(
+                        "Run these commands in the project on your computer, then check again.",
+                        "این دستورها را در پوشهٔ پروژه روی رایانه اجرا کنید و دوباره بررسی کنید.",
+                      )}
+                    </small>
+                    <pre dir="ltr">codex login{"\n"}bun run subscription</pre>
+                  </>
+                )}
                 <div className="row">
-                  {p.discovery && (
-                    <small>
-                      {p.discovery.listed
-                        ? t("Model listed", "مدل در فهرست است")
-                        : t("Model not listed", "مدل در فهرست نیست")}{" "}
-                      · {p.discovery.models.length} {t("models", "مدل")} ·{" "}
-                      {new Date(p.discovery.testedAt).toLocaleString()}
-                    </small>
-                  )}
-                  {p.adapter !== "mcp" && (
-                    <small>
-                      {t("Declared", "تعریف‌شده")} ·{" "}
-                      {p.tools ? t("tools", "ابزار") : t("text", "متن")}{" "}
-                      {p.vision ? t("and vision", "و تصویر") : ""}
-                    </small>
-                  )}
-                  {p.key !== "demo" && (
+                  {(state.subscription.online ||
+                    state.subscription.enabled) && (
                     <B
-                      variant="outline"
+                      className="toggle-plan"
                       onClick={async () => {
-                        const probe = await api(
-                          "profiles/" + p.key + "/test",
-                          {},
-                        );
-                        R(
-                          probe.models
-                            ? p.name +
-                                " · " +
-                                probe.models.length +
-                                " " +
-                                t("models", "مدل")
-                            : JSON.stringify(probe),
-                        );
+                        await api("subscription", {
+                          enabled: !state.subscription?.enabled,
+                        });
                         await reload();
                       }}
                     >
-                      {t("Test", "آزمون")}
+                      {state.subscription.enabled
+                        ? t("Disconnect ChatGPT", "قطع اتصال ChatGPT")
+                        : t("Connect ChatGPT", "اتصال ChatGPT")}
                     </B>
                   )}
-                  {state.role === "admin" &&
-                    !["demo", "lab"].includes(p.key) && (
+                  <B variant="outline" onClick={() => void reload()}>
+                    {t("Check connection", "بررسی اتصال")}
+                  </B>
+                </div>
+                <details>
+                  <summary>Claude Code</summary>
+                  <p>
+                    {t(
+                      "Open Claude Code in this project and use relay_resources to read saved CPU and memory samples. To add the tool, run this once in the project directory.",
+                      "در Claude Code همین پروژه از relay_resources برای خواندن نمونه‌های ذخیره‌شدهٔ پردازنده و حافظه استفاده کنید. برای افزودن ابزار، این دستور را یک بار در پوشهٔ پروژه اجرا کنید.",
+                    )}
+                  </p>
+                  <pre dir="ltr">
+                    claude mcp add --scope local --transport stdio relay-portal
+                    -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts
+                  </pre>
+                </details>
+              </section>
+            )}
+            {state.profiles
+              .filter((p) => p.key !== "local-codex")
+              .map((p) => (
+                <div className="line" key={p.key}>
+                  <bdi>
+                    {p.name} · {p.adapter} · {p.model}
+                  </bdi>
+                  <div className="row">
+                    {p.discovery && (
+                      <small>
+                        {p.discovery.listed
+                          ? t("Model listed", "مدل در فهرست است")
+                          : t("Model not listed", "مدل در فهرست نیست")}{" "}
+                        · {p.discovery.models.length} {t("models", "مدل")} ·{" "}
+                        {new Date(p.discovery.testedAt).toLocaleString()}
+                      </small>
+                    )}
+                    {p.adapter !== "mcp" && (
+                      <small>
+                        {t("Declared", "تعریف‌شده")} ·{" "}
+                        {p.tools ? t("tools", "ابزار") : t("text", "متن")}{" "}
+                        {p.vision ? t("and vision", "و تصویر") : ""}
+                      </small>
+                    )}
+                    {p.key !== "demo" && (
                       <B
                         variant="outline"
-                        onClick={() => {
-                          H(p.key);
-                          T(p.tools);
-                          Y(p.vision);
-                          A(p.adapter);
-                        }}
-                      >
-                        {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
-                      </B>
-                    )}
-                  {state.role === "admin" &&
-                    !["demo", "lab"].includes(p.key) && (
-                      <B
-                        variant="ghost"
                         onClick={async () => {
-                          if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
-                            await api("profiles/" + p.key, undefined, "DELETE");
-                            await reload();
-                          }
+                          const probe = await api(
+                            "profiles/" + p.key + "/test",
+                            {},
+                          );
+                          R(
+                            probe.models
+                              ? p.name +
+                                  " · " +
+                                  probe.models.length +
+                                  " " +
+                                  t("models", "مدل")
+                              : JSON.stringify(probe),
+                          );
+                          await reload();
                         }}
                       >
-                        {t("Remove", "حذف")}
+                        {t("Test", "آزمون")}
                       </B>
                     )}
+                    {state.role === "admin" &&
+                      !["demo", "lab"].includes(p.key) && (
+                        <B
+                          variant="outline"
+                          onClick={() => {
+                            H(p.key);
+                            T(p.tools);
+                            Y(p.vision);
+                            A(p.adapter);
+                          }}
+                        >
+                          {t("Edit / rotate key", "ویرایش یا تغییر کلید")}
+                        </B>
+                      )}
+                    {state.role === "admin" &&
+                      !["demo", "lab"].includes(p.key) && (
+                        <B
+                          variant="ghost"
+                          onClick={async () => {
+                            if (confirm(t("Remove profile?", "حذف اتصال؟"))) {
+                              await api(
+                                "profiles/" + p.key,
+                                undefined,
+                                "DELETE",
+                              );
+                              await reload();
+                            }
+                          }}
+                        >
+                          {t("Remove", "حذف")}
+                        </B>
+                      )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
             <pre>{result}</pre>
             {state.role === "admin" && (
               <form

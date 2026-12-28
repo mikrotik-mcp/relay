@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollArea } from "@/components/ui/scroll-area";
 import * as React from "react";
 
 import { ArrowUp, Plus, Square } from "lucide-react";
@@ -111,10 +112,7 @@ export function PromptInput({
     if (!textarea || !measurement || textarea.value !== currentValue) return;
 
     const lineHeight = 24;
-    const nextHeight = Math.min(
-      Math.max(measurement.scrollHeight, minRows * lineHeight),
-      maxRows * lineHeight,
-    );
+    const nextHeight = Math.max(measurement.scrollHeight, minRows * lineHeight);
     const height = `${nextHeight}px`;
     if (textarea.style.height !== height) textarea.style.height = height;
   }, [currentValue, maxRows, minRows]);
@@ -181,7 +179,7 @@ export function PromptInput({
       >
         {`${currentValue}\u200b`}
       </div>
-      <textarea
+      <ScrollArea style={{maxHeight:maxRows*24}}><textarea
         ref={textareaRef}
         value={currentValue}
         disabled={disabled}
@@ -191,8 +189,8 @@ export function PromptInput({
         {...textareaProps}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={handleKeyDown}
-        className="scrollbar-hide block w-full resize-none overflow-y-auto bg-transparent px-2 pt-1.5 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/55"
-      />
+        className="block w-full resize-none overflow-hidden bg-transparent px-2 pt-1.5 text-sm leading-6 text-foreground outline-none placeholder:text-muted-foreground/55"
+      /></ScrollArea>
 
       <div className="mt-1 flex min-h-8 items-center gap-1">
         {actions.length ? (

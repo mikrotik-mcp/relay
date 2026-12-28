@@ -1,0 +1,128 @@
+[data-slot="scroll-area"] {
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  isolation: isolate;
+}
+[data-slot="scroll-area-viewport"] {
+  max-height: inherit;
+  overscroll-behavior: contain;
+}
+[data-axis="vertical"] > [data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+  min-width: 0 !important;
+}
+[data-slot="scroll-area-scrollbar"] {
+  z-index: 3;
+  touch-action: none;
+  padding: 2px;
+  transition: background 0.16s;
+}
+[data-slot="scroll-area-thumb"] {
+  background: color-mix(in srgb, var(--sub) 46%, transparent);
+  transition: background 0.16s;
+}
+[data-slot="scroll-area-thumb"]:hover,
+[data-slot="scroll-area-thumb"]:active {
+  background: var(--rx);
+}
+aside [data-slot="scroll-area-thumb"],
+.main-panel [data-slot="scroll-area-thumb"] {
+  background: #98bfb88c;
+}
+[data-orientation="horizontal"][data-slot="scroll-area-scrollbar"] {
+  height: 10px;
+}
+[data-orientation="vertical"][data-slot="scroll-area-scrollbar"] {
+  width: 10px;
+}
+.page {
+  flex: 1;
+}
+.signin-area {
+  height: 100dvh;
+}
+.signin-area .login {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+.signin-area .cover {
+  height: auto;
+  align-self: stretch;
+}
+.side-area,
+.context-area {
+  flex: 1;
+  width: 100%;
+}
+.side-area > [data-slot="scroll-area-viewport"] > div {
+  height: 100%;
+}
+.side-inner,
+.context-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.side-inner {
+  height: 100%;
+}
+.context-inner {
+  gap: 18px;
+}
+.history-area {
+  flex: 1;
+  min-height: 60px;
+}
+.shell .context,
+aside {
+  overflow: hidden;
+}
+.shell .context {
+  padding: 0;
+}
+.context-inner {
+  padding: 24px 20px;
+}
+.context-area {
+  min-height: 0;
+}
+.dialog-area {
+  max-height: calc(100dvh - 82px);
+}
+.command-area {
+  max-height: min(42dvh, 300px);
+}
+.dialog-area [cmdk-root] {
+  height: auto;
+}
+.selector-area {
+  margin-block: 24px 20px;
+}
+.bar-area {
+  padding-bottom: 5px;
+}
+.bar-area .bars button {
+  min-width: 20px;
+}
+.port-table table {
+  min-width: 100%;
+}
+.answer :is(table, pre) {
+  max-width: none;
+}
+[data-slot="scroll-area"][data-axis="horizontal"]
+  [data-slot="scroll-area-viewport"] {
+  overscroll-behavior-y: auto;
+}
+@container (max-width:660px) {
+  .selector-area {
+    margin-block: 14px;
+  }
+}
+
+.choice-area {
+  max-height: min(36dvh, 300px);
+}

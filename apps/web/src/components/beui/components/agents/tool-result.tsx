@@ -1,5 +1,6 @@
 "use client";
 
+import {ScrollArea} from "@/components/ui/scroll-area";
 import * as React from "react";
 
 import {
@@ -311,15 +312,9 @@ export function ToolResult({
       >
         <div className="pl-6 pt-1.5">
           <div className="overflow-hidden rounded-lg bg-muted/80">
-          <div
-            ref={viewportRef}
-            role="log"
-            aria-live="polite"
-            className="scrollbar-hide overflow-y-auto"
-            style={{ maxHeight }}
-          >
+          <ScrollArea className="tool-area" style={{ maxHeight }} viewport={{ref:viewportRef,role:"log","aria-live":"polite"}}>
             <div className={cn("p-3", contentClassName)}>{children}</div>
-          </div>
+          </ScrollArea>
 
             {canCopy || onRetry ? (
               <div className="flex items-center gap-0.5 px-2 pb-1.5">

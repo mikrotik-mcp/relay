@@ -1,5 +1,6 @@
 "use client";
 
+import {ScrollArea} from "@/components/ui/scroll-area";
 import * as React from "react";
 
 import { useReducedMotion } from "motion/react";
@@ -408,37 +409,19 @@ export function MessageScroller({
   );
 
   const viewport = (
-    <section
-      ref={setViewportRef}
-      aria-label={label}
-      {...restViewportProps}
-      onScroll={(event) => {
-        handleScroll();
-        onViewportScroll?.(event);
-      }}
-      onWheel={(event) => {
-        leaveLiveEdge();
-        onViewportWheel?.(event);
-      }}
-      onTouchStart={(event) => {
-        leaveLiveEdge();
-        onViewportTouchStart?.(event);
-      }}
-      onKeyDown={(event) => {
-        if (["ArrowUp", "PageUp", "Home"].includes(event.key)) {
-          leaveLiveEdge();
-        }
-        onViewportKeyDown?.(event);
-      }}
-      className={cn(
-        "h-full overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        navigation === "rail"
-          ? "[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          : "[scrollbar-gutter:stable]",
-        viewportClassName,
-        navigation === "rail" && railOverflowing && "pr-10",
-      )}
-    >
+    <ScrollArea className="h-full" viewport={{
+      ref:setViewportRef,
+      "aria-label":label,role:"region",
+      ...restViewportProps,
+      onScroll(event){handleScroll();onViewportScroll?.(event)},
+      onWheel(event){leaveLiveEdge();onViewportWheel?.(event)},
+      onTouchStart(event){leaveLiveEdge();onViewportTouchStart?.(event)},
+      onKeyDown(event){
+        if (["ArrowUp","PageUp","Home"].includes(event.key))leaveLiveEdge();
+        onViewportKeyDown?.(event)
+      },
+      className:cn("overscroll-contain [overflow-anchor:none]",viewportClassName,navigation==="rail"&&railOverflowing&&"pr-10")
+    }}>
       <div
         ref={contentRef}
         role="log"
@@ -450,7 +433,7 @@ export function MessageScroller({
       >
         {children}
       </div>
-    </section>
+    </ScrollArea>
   );
 
   return (

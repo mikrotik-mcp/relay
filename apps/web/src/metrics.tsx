@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -59,67 +60,72 @@ function FlowPlot({ m }: { m: Extract<Metric, { rows: unknown }> }) {
               <ArrowUpRight /> TX <strong>{format(selected.tx, bytes)}</strong>
             </span>
           </div>
-          <div
-            className="bars"
-            dir="ltr"
-            role="group"
-            aria-label={t("Interfaces", "رابط‌ها")}
-          >
-            {rows.map((r, i) => (
-              <button
-                type="button"
-                key={r.name + i}
-                data-rank={i + 1}
-                aria-pressed={i === index}
-                title={
-                  r.name +
-                  " · RX " +
-                  format(r.rx, bytes) +
-                  " · TX " +
-                  format(r.tx, bytes)
-                }
-                aria-label={
-                  r.name +
-                  " RX " +
-                  format(r.rx, bytes) +
-                  " TX " +
-                  format(r.tx, bytes)
-                }
-                onPointerEnter={(e) => {
-                  if (e.pointerType === "mouse") pick(i);
-                }}
-                onClick={() => pick(i)}
-                onFocus={() => pick(i)}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    (
-                      e.currentTarget.parentElement?.children[
-                        (i + (e.key === "ArrowRight" ? 1 : -1) + rows.length) %
-                          rows.length
-                      ] as HTMLElement | undefined
-                    )?.focus();
+          <ScrollArea dir="ltr" axis="horizontal" className="bar-area">
+            {" "}
+            <div
+              className="bars"
+              dir="ltr"
+              role="group"
+              aria-label={t("Interfaces", "رابط‌ها")}
+            >
+              {rows.map((r, i) => (
+                <button
+                  type="button"
+                  key={r.name + i}
+                  data-rank={i + 1}
+                  aria-pressed={i === index}
+                  title={
+                    r.name +
+                    " · RX " +
+                    format(r.rx, bytes) +
+                    " · TX " +
+                    format(r.tx, bytes)
                   }
-                }}
-              >
-                {(["rx", "tx"] as const).map((key) => (
-                  <motion.i
-                    key={key}
-                    data-direction={key}
-                    data-value={r[key]}
-                    style={{ height: (100 * r[key]) / max + "%" }}
-                    initial={still ? false : { scaleY: 0 }}
-                    animate={{ scaleY: 1 }}
-                    transition={{
-                      duration: 0.54,
-                      delay: Math.min(i * 0.024, 0.42),
-                      ease,
-                    }}
-                  />
-                ))}
-              </button>
-            ))}
-          </div>
+                  aria-label={
+                    r.name +
+                    " RX " +
+                    format(r.rx, bytes) +
+                    " TX " +
+                    format(r.tx, bytes)
+                  }
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "mouse") pick(i);
+                  }}
+                  onClick={() => pick(i)}
+                  onFocus={() => pick(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      (
+                        e.currentTarget.parentElement?.children[
+                          (i +
+                            (e.key === "ArrowRight" ? 1 : -1) +
+                            rows.length) %
+                            rows.length
+                        ] as HTMLElement | undefined
+                      )?.focus();
+                    }
+                  }}
+                >
+                  {(["rx", "tx"] as const).map((key) => (
+                    <motion.i
+                      key={key}
+                      data-direction={key}
+                      data-value={r[key]}
+                      style={{ height: (100 * r[key]) / max + "%" }}
+                      initial={still ? false : { scaleY: 0 }}
+                      animate={{ scaleY: 1 }}
+                      transition={{
+                        duration: 0.54,
+                        delay: Math.min(i * 0.024, 0.42),
+                        ease,
+                      }}
+                    />
+                  ))}
+                </button>
+              ))}
+            </div>
+          </ScrollArea>{" "}
           <div className="axis-note">
             {t("Ranked by RX + TX", "رتبه بر اساس مجموع RX و TX")}{" "}
             <bdi>
@@ -143,7 +149,7 @@ function FlowPlot({ m }: { m: Extract<Metric, { rows: unknown }> }) {
                 </bdi>
               </small>
             </summary>
-            <div className="port-table" dir="ltr">
+            <ScrollArea className="port-table" dir="ltr" axis="both">
               <table>
                 <thead>
                   <tr>
@@ -166,7 +172,7 @@ function FlowPlot({ m }: { m: Extract<Metric, { rows: unknown }> }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
           </details>
         </div>
       ) : (

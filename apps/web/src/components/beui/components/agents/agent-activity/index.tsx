@@ -1,5 +1,6 @@
 "use client";
 
+import {ScrollArea} from "@/components/ui/scroll-area";
 import * as React from "react";
 
 import { ChevronDown } from "lucide-react";
@@ -242,14 +243,7 @@ export function AgentActivity({
         open={expanded}
         openHeight={viewportHeight}
       >
-        <div
-          ref={viewportRef}
-          className={cn(
-            "scrollbar-hide pr-1",
-            capped && expanded && !working ? "overflow-y-auto" : "overflow-y-hidden",
-          )}
-          style={{ height: viewportHeight, maskImage, WebkitMaskImage: maskImage }}
-        >
+        <ScrollArea viewport={{ref:viewportRef,className:"pr-1"}} style={{height:viewportHeight,maskImage,WebkitMaskImage:maskImage}}>
           <motion.div
             ref={contentRef}
             role="list"
@@ -282,7 +276,7 @@ export function AgentActivity({
               ))}
             </AnimatePresence>
           </motion.div>
-        </div>
+        </ScrollArea>
       </AgentDisclosure>
     </div>
   );

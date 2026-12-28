@@ -48,7 +48,7 @@ html:root.dark{
 .desk-actions{flex-wrap:wrap}
 .desk .desk-actions button{border-radius:12px;padding:10px 16px}
 .desk .refresh{background:var(--ink);color:var(--surface)}
-.selectors{gap:4px;overflow-x:auto;scrollbar-width:thin;margin-block:24px 20px;border-bottom:1px solid var(--edge)}
+.selectors{gap:4px;border-bottom:1px solid var(--edge)}
 .desk .selectors button{position:relative;display:flex;align-items:center;gap:9px;min-height:53px;max-width:none;padding-inline:20px;font-size:16px;font-weight:540;white-space:nowrap;color:var(--sub)}
 .selectors button:hover{background:var(--wash);border-radius:10px 10px 0 0}
 .selectors button[aria-pressed=true]{color:var(--accent)}
@@ -81,7 +81,7 @@ html:root.dark{
 .sample span{gap:4px;color:var(--rx)}
 .sample span:last-child{color:var(--tx)}
 .sample strong{font:600 clamp(17px,1.8vw,26px)/1.25 Figtree,sans-serif;color:inherit;margin-inline-start:5px}
-.bars{height:165px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin;background:repeating-linear-gradient(to top,var(--edge) 0 1px,transparent 1px 25%);border-bottom:1px solid var(--edge)}
+.bars{height:165px;display:flex;gap:2px;background:repeating-linear-gradient(to top,var(--edge) 0 1px,transparent 1px 25%);border-bottom:1px solid var(--edge)}
 .flowplot .bars button{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:clamp(1px,.18vw,4px);padding:0 1px;height:100%;min-width:18px;position:relative;outline-offset:-2px;border-radius:6px 6px 0 0}
 .bars button:hover,.bars button[aria-pressed=true]{background:color-mix(in srgb,var(--rx) 15%,transparent)}
 .bars button[aria-pressed=true]::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--rx);border-radius:10px}
@@ -93,7 +93,7 @@ html:root.dark{
 .flowplot summary small{margin-inline-start:auto;color:var(--sub);font-size:12px}
 .flowplot summary svg{transition:transform .28s}
 .flowplot details[open] summary svg{transform:rotate(180deg)}
-.flowplot .port-table{max-height:300px;overflow:auto;scrollbar-width:thin;margin-top:10px}
+.flowplot .port-table{max-height:300px;margin-top:10px}
 .flowplot table{font-variant-numeric:tabular-nums;width:100%;font-size:13px;text-align:right;white-space:nowrap}
 .port-table td,.port-table th{border-bottom:1px solid var(--edge);padding:4px 7px}
 .port-table td:first-child,.port-table th:first-child{text-align:left}
@@ -145,7 +145,7 @@ html:root.dark{
  .instruments>div{grid-column:span 12}
  .desk-head{gap:12px}
  .desk .desk-actions button{font-size:13px;padding:8px 12px}
- .selectors{margin-block:14px}
+ .selector-area{margin-block:14px}
  .desk .selectors button{padding:6px 12px;min-height:46px;font-size:14px}
  .flow-mode{float:none;margin:14px 16px 0;width:fit-content}
  .metric{padding:18px}

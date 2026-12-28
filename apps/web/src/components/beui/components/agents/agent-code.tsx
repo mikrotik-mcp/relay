@@ -1,5 +1,6 @@
 "use client";
 
+import {ScrollArea} from "@/components/ui/scroll-area";
 import * as React from "react";
 
 import {
@@ -154,9 +155,9 @@ export function AgentCode({
   });
 
   return (
-    <pre
+    <ScrollArea axis="horizontal" dir="ltr"><pre
       className={cn(
-        "m-0 overflow-x-auto whitespace-pre font-mono text-xs leading-5 text-foreground/85",
+        "m-0 whitespace-pre font-mono text-xs leading-5 text-foreground/85",
         className,
       )}
     >
@@ -168,6 +169,6 @@ export function AgentCode({
           </Fragment>
         ))}
       </code>
-    </pre>
+    </pre></ScrollArea>
   );
 }

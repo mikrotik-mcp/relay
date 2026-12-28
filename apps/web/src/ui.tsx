@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/beui/components/motion/button/base";
 import {
   Input as BoardInput,
@@ -130,11 +131,13 @@ export function Pick({
         </span>
       </SelectTrigger>
       <SelectContent>
-        {options.map(([k, v]) => (
-          <SelectItem key={k} value={k}>
-            {v}
-          </SelectItem>
-        ))}
+        <ScrollArea className="choice-area">
+          {options.map(([k, v]) => (
+            <SelectItem key={k} value={k}>
+              {v}
+            </SelectItem>
+          ))}
+        </ScrollArea>
       </SelectContent>
     </Select>
   );
@@ -160,6 +163,8 @@ export function download(name: string, data: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 export type Chat = {
+  titleMode?: "auto" | "generating" | "failed" | "generated" | "manual";
+  titleStarted?: number;
   key: string;
   title: string;
   pinned?: boolean;
@@ -226,6 +231,7 @@ export type Plan = {
   expires: number;
 };
 export type State = {
+  subscription?: { online: boolean; enabled: boolean };
   notifications: { key: string; chat: string; seen: boolean; status: string }[];
   policy: {
     instructions: string;

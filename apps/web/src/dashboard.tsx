@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -165,30 +166,36 @@ export function Dashboard({
           </B>
         </div>
       </div>
-      <div className="selectors" aria-label={t("Select router", "انتخاب روتر")}>
-        {devices.map((d) => (
-          <button
-            type="button"
-            key={d}
-            disabled={busy}
-            aria-pressed={d === active}
-            onClick={() => {
-              select(d);
-              setBytes(false);
-            }}
-          >
-            {d === active && (
-              <motion.span
-                className="cursor-line"
-                layoutId="selector"
-                transition={{ duration: still ? 0 : 0.32 }}
-              />
-            )}
-            <Router />
-            <bdi>{d}</bdi>
-          </button>
-        ))}
-      </div>
+      <ScrollArea axis="horizontal" className="selector-area">
+        {" "}
+        <div
+          className="selectors"
+          aria-label={t("Select router", "انتخاب روتر")}
+        >
+          {devices.map((d) => (
+            <button
+              type="button"
+              key={d}
+              disabled={busy}
+              aria-pressed={d === active}
+              onClick={() => {
+                select(d);
+                setBytes(false);
+              }}
+            >
+              {d === active && (
+                <motion.span
+                  className="cursor-line"
+                  layoutId="selector"
+                  transition={{ duration: still ? 0 : 0.32 }}
+                />
+              )}
+              <Router />
+              <bdi>{d}</bdi>
+            </button>
+          ))}
+        </div>
+      </ScrollArea>
       {!!errors.length && (
         <p role="alert">
           {t(

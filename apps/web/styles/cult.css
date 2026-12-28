@@ -1,0 +1,184 @@
+.shell .composer .prompt {
+  padding: 2px;
+  isolation: isolate;
+  border-color: var(--edge);
+  background: var(--surface);
+  text-align: start;
+}
+.shell .composer .prompt:focus-within {
+  border-color: var(--rx);
+  box-shadow: 0 6px 26px #0e87741a;
+}
+.prompt::after {
+  display: none;
+}
+.composer-inset {
+  position: relative;
+  background: var(--surface);
+  border-radius: 17px;
+  padding: 14px;
+}
+.draft-area {
+  max-height: min(28dvh, 230px);
+}
+.draft-area textarea {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  resize: none;
+  outline: none;
+  border: none;
+  background: none;
+  line-height: 1.55;
+  padding: 2px 6px;
+  min-height: 54px;
+}
+.draft-area textarea::placeholder {
+  color: transparent !important;
+}
+.draft-hint {
+  position: absolute;
+  inset: 2px 6px 0;
+  pointer-events: none;
+  color: var(--sub);
+  font-size: 16px;
+}
+.draft-hint > span {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+}
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 8px;
+}
+.composer-actions .model-trigger {
+  max-width: min(40%, 280px);
+  flex-shrink: 1;
+}
+.send-slot {
+  width: 40px;
+  height: 40px;
+  position: relative;
+  margin-inline-start: auto;
+  flex: none;
+}
+.send-slot button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.send-slot button:enabled {
+  background: var(--ink);
+  color: var(--surface);
+}
+.send-slot button:disabled {
+  background: var(--wash);
+  color: var(--sub);
+  opacity: 0.85;
+}
+.send-slot button:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+.send-slot button.stop {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.send-slot .stop svg {
+  width: 11px;
+  fill: currentColor;
+}
+.send-slot > div > span > svg {
+  width: 30px;
+  height: 30px;
+}
+.library-trigger {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--accent);
+  flex: none;
+}
+.library-trigger:hover,
+.library-trigger[data-state="open"] {
+  background: var(--tint);
+}
+.prompt-library {
+  width: min(360px, calc(100vw - 28px));
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 70px #0a393725;
+  border: 1px solid var(--edge);
+  padding: 6px;
+  border-radius: 18px;
+  z-index: 60;
+}
+.prompt-library [cmdk-root] {
+  height: auto;
+}
+.prompt-library [cmdk-input] {
+  height: 42px;
+  width: 100%;
+  outline: none;
+}
+.prompt-library [cmdk-item] {
+  cursor: pointer;
+  padding: 10px 12px;
+  gap: 9px;
+  border-radius: 11px;
+}
+.prompt-library [cmdk-item][data-selected="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.prompt-library [data-slot="prompt-library-item-title"] {
+  font-size: 15px;
+  font-weight: 600;
+}
+.prompt-library [data-slot="prompt-library-item-description"] {
+  color: var(--sub);
+  font-size: 13px;
+}
+.prompt-library .command-area {
+  max-height: min(
+    40dvh,
+    320px,
+    var(--radix-popover-content-available-height) - 66px
+  );
+}
+.plan-link strong {
+  color: var(--accent);
+}
+@media (max-width: 480px) {
+  .composer-inset {
+    padding: 9px;
+  }
+  .composer-actions {
+    gap: 1px;
+  }
+  .composer-actions .model-trigger {
+    max-width: 37%;
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .model-trigger svg:first-child {
+    display: none;
+  }
+}
+
+.plan-link pre {
+  user-select: all;
+}
+.plan-link summary {
+  cursor: pointer;
+}

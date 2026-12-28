@@ -189,8 +189,18 @@ export function Reports({
             {state.profiles.find((p) => p.key === provider)?.name} ·{" "}
             {targets.join(", ") || "—"}
           </p>
+          {provider === "local-codex" && (
+            <p role="status">
+              {t(
+                "Select an API provider in chat to publish an agent.",
+                "برای انتشار عامل، در چت یک ارائه‌دهندهٔ API انتخاب کنید.",
+              )}
+            </p>
+          )}
           <B
-            disabled={!name || !input || !provider}
+            disabled={
+              !name || !input || !provider || provider === "local-codex"
+            }
             onClick={async () => {
               const r = await api("reports/publish", {
                 name,
