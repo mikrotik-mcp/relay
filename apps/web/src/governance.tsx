@@ -213,7 +213,10 @@ export default function Governance({
                       ...target,
                       note: note || undefined,
                     });
-                    reset();
+                    preview(undefined);
+                    A("");
+                    Z("");
+                    N((draft) => (draft === note ? "" : draft));
                   })
                 }
               >
