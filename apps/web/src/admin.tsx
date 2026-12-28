@@ -59,8 +59,8 @@ export function Admin({
         onClick={() => Memory(!memory)}
       >
         {t(
-          "Allow admins to search device incident history",
-          "اجازهٔ جست‌وجوی سابقهٔ روتر به مدیران",
+          "Allow admins to search incidents and review or save MCP device notes",
+          "اجازهٔ جست‌وجوی رخدادها و مشاهده و ذخیرهٔ یادداشت‌های دستگاه در MCP به مدیران",
         )}{" "}
         {memory ? "✓" : "—"}
       </B>

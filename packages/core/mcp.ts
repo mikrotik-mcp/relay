@@ -1,3 +1,4 @@
+import { decode } from "@toon-format/toon";
 import {
   describeMetric,
   interfaces,
@@ -71,6 +72,11 @@ export const controlled = [
   "remove_schedule",
   "memory_find_similar_incidents",
   "memory_get_evidence",
+] as const;
+const memoryTools = [
+  "memory_get_scope",
+  "memory_review",
+  "memory_remember",
 ] as const;
 export type Controlled = (typeof controlled)[number];
 type Args = Record<string, unknown>;
@@ -210,6 +216,7 @@ export async function openSession(
         ![
           ...reads,
           ...controlled,
+          ...memoryTools,
           write,
           "get_access_scope",
           "list_mikrotik_devices",
@@ -475,6 +482,25 @@ export async function openSession(
     }
     return {
       devices,
+      async memory(
+        name: (typeof memoryTools)[number],
+        device: string,
+        fields: Args = {},
+      ) {
+        if (!devices.includes(device) || !memoryTools.includes(name))
+          throw Error("scope");
+        const schema = await resolve(name);
+        const result = await invoke(name, {
+          ...fields,
+          entityName: device,
+          ...("device" in schema.properties ? { device } : {}),
+        });
+        if (result.structured) return result.structured;
+        // Parse before redaction so TOON fields and quoted multiline strings survive.
+        const raw = result.text.replace(/\n+Tool call ID:[^]*$/, "").trim();
+        if (raw.length > 500000) throw Error("size");
+        return raw.startsWith("{") ? JSON.parse(raw) : decode(raw);
+      },
       async availableReads() {
         const available = [];
         for (const name of reads) {

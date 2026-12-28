@@ -214,3 +214,13 @@ export const clean = (s: string) =>
       "$1[redacted]",
     )
     .replace(/\b(?:sk-|ghp_)[\w-]+/g, "[redacted]");
+
+export function safeNote(value: string) {
+  return (
+    clean(value) === value &&
+    !/(?![\t\n])\p{Cc}/u.test(value) &&
+    !/\[redacted\]|(?:password|secret|api[-_ ]?key|token|رمز عبور|توکن)\s*[:=]|:\/\/\S+:\S+@|\/export\b|-----BEGIN /i.test(
+      value,
+    )
+  );
+}

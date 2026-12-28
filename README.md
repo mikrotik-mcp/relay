@@ -58,6 +58,14 @@ Mentions replace the header selection for that message. Each tool applies only t
 
 In **Settings → Chat visualizations**, choose which MikroTik read tools show charts or summary cards in chat. All are enabled by default. These display settings apply to new and saved messages in this browser. Hiding a card keeps the tool available and its result visible in run details. Revisiting a card uses the recorded observation and makes no new router request.
 
+### Device memory in chat
+
+In workspace settings, enable incident search and MCP device notes for admins. Connect a MikroTik MCP server with memory enabled and a device-scoped entity. Use **+ → MCP Memory** to check the ten most recent active notes or write a new one. **Save answer to MCP** opens the same editor with the answer filled in. Pick the destination when there are several routers.
+
+In a single-router text chat with tools enabled, ask “Remember that this router is in rack 2.” The model can suggest a draft. Review the content and type, then select **Confirm & save**. Only this action calls `memory_remember`. No RouterOS operation runs during a save. Notes are shared according to the MCP server’s permissions. Conflicting facts may archive prior entries. Keep credentials and configuration exports out of notes. If confirmation fails, reload the notes before retrying.
+
+Relay checks `memory_get_scope` and reads `memory_review` for the selected device. It does not automatically include saved notes in model prompts. The demo provider can propose drafts, but persistent device notes require an MCP server with memory support.
+
 ### Local subscriptions and chat titles
 
 The owner can use [ChatGPT through Codex](https://developers.openai.com/codex/auth/) with Relay on a loopback HTTP origin. Run the following in the project directory on the host with the current Codex CLI, Bun and the local portal's `.env`. Select **Sign in with ChatGPT** during login.

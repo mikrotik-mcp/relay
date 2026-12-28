@@ -130,3 +130,44 @@ test("incident search is opt-in and strips unscoped event fields", async () => {
     await entries.deleteMany({ scope: workspace });
   }
 });
+
+test("MCP notes require consent, permissions and exact device scope", async () => {
+  const { deviceMemory } = await import("../../packages/core/chat-memory");
+  const target = { mcp: "lab", revision: "demo1", device: "lab-edge" };
+  const note = { kind: "fact", content: "دستگاه آزمایش\nMain rack" };
+  const request = { ...target, action: "save", note, confirmed: true };
+  const writes = () =>
+    stats.calls.filter((x) => x === "memory_remember").length;
+  const before = writes();
+  await save(workspace, "policy", "active", { memory: false });
+  await expect(deviceMemory(owner, request)).rejects.toThrow();
+  await save(workspace, "policy", "active", { memory: true });
+  try {
+    for (const invalid of [
+      { confirmed: false },
+      { device: "lab-west" },
+      { revision: "old" },
+      { run: "unknown" },
+      { note: { ...note, content: "password=hidden" } },
+    ]) {
+      await expect(
+        deviceMemory(owner, { ...request, ...invalid }),
+      ).rejects.toThrow();
+    }
+    expect(writes()).toBe(before);
+    expect(await deviceMemory(owner, { ...target, action: "review" })).toEqual({
+      items: [],
+    });
+    expect(await deviceMemory(owner, request)).toMatchObject({
+      ...target,
+      id: 1,
+    });
+    expect(writes()).toBe(before + 1);
+  } finally {
+    await entries.deleteOne({
+      scope: workspace,
+      kind: "policy",
+      key: "active",
+    });
+  }
+});

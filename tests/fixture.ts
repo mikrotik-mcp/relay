@@ -30,6 +30,13 @@ const transactions = new Map<
 >();
 const audits = new Map<string, string>();
 const fleetFields: Record<string, string[]> = {
+  ...(process.env.NODE_ENV === "test"
+    ? {
+        memory_get_scope: ["entityName"],
+        memory_review: ["entityName", "scope", "state", "limit"],
+        memory_remember: ["entityName", "kind", "content", "source"],
+      }
+    : {}),
   memory_find_similar_incidents: [
     "entityName",
     "query",
@@ -157,6 +164,24 @@ async function mcp(req: Request, full: boolean) {
       return result("  devices     : lab-edge, lab-west");
     if (name === "list_mikrotik_devices")
       return result("• lab-edge (default): fixture\n• lab-west: fixture");
+    if (name === "memory_get_scope")
+      return result(
+        "entityName: " +
+          args.entityName +
+          "\nscope: " +
+          (args.entityName === "lab-west" ? "shared" : "device"),
+      );
+    if (name === "memory_review") return result("items[0]:\ntotal: 0");
+    if (name === "memory_remember")
+      return result(
+        JSON.stringify({
+          ...args,
+          id: 1,
+          status: "active",
+          scope: "device",
+          createdAt: Date.now(),
+        }),
+      );
     if (name === "memory_find_similar_incidents")
       return result(
         JSON.stringify({ cases: [{ match: "call_1", errors: 1 }] }),
@@ -386,13 +411,24 @@ async function model(req: Request) {
       .join("\n\n");
   } else if (last.role === "tool") {
     const data = JSON.parse(last.content);
-    text = fa
-      ? "روی روتر \u2066" +
-        data.device +
-        "\u2069 مقدار \u2066" +
-        data.value.replace("uptime", "\u2069 و زمان کارکرد \u2066") +
-        "\u2069 ثبت شد."
-      : data.device + " reported " + data.value + ".";
+    text =
+      data.status === "pending user confirmation"
+        ? "Review your note before saving."
+        : fa
+          ? "روی روتر \u2066" +
+            data.device +
+            "\u2069 مقدار \u2066" +
+            data.value.replace("uptime", "\u2069 و زمان کارکرد \u2066") +
+            "\u2069 ثبت شد."
+          : data.device + " reported " + data.value + ".";
+  } else if (
+    /^remember /i.test(q) &&
+    tools?.some(
+      (t: { function: { name: string } }) =>
+        t.function.name === "suggest_memory",
+    )
+  ) {
+    call = ["suggest_memory", { kind: "fact", content: q.slice(9) }];
   } else if (/rename|اسم|نام روتر/i.test(q)) {
     const name = q.match(/(?:to |به )([\w.-]+)/)?.[1];
     if (

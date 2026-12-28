@@ -108,6 +108,8 @@ import {
 import { Dashboard, Welcome } from "./dashboard";
 import { EvidenceCharts } from "./metrics";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BookMarked } from "lucide-react";
+import { MemoryDialog, MemoryActions, type Memo } from "./chat-memory";
 import "./index.css";
 import "../styles/network.css";
 import "../styles/scroll.css";
@@ -115,6 +117,8 @@ import "../styles/cult.css";
 import "../styles/mentions.css";
 import "../styles/skills.css";
 import "../styles/shell.css";
+import "../styles/providers.css";
+import "../styles/chat-memory.css";
 
 function peerIndex(id: string) {
   return (parseInt(id[0], 16) || 0) % 7;
@@ -269,6 +273,8 @@ function App() {
     [password, W] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
   const [compose, openCompose] = useState(false);
+  const [memo, setMemo] = useState<Memo>();
+  const allowNotes = state?.role === "admin" && state.policy.memory;
   const [inspect, inspectRun] = useState("");
   const [skill, setSkill] = useState("");
   function chooseSkill(id: string) {
@@ -1292,6 +1298,39 @@ function App() {
   return (
     <Lang.Provider value={t}>
       <Interface fa={fa} reduce={display.reduce}>
+        {allowNotes && memo && (
+          <MemoryDialog
+            memo={memo}
+            servers={servers}
+            mcp={mcp}
+            device={device}
+            close={() => setMemo(undefined)}
+            saved={(receipt) =>
+              R((old) =>
+                old.map((r) =>
+                  r.key === memo.row?.key
+                    ? {
+                        ...r,
+                        config: {
+                          ...r.config,
+                          memoryReceipts: [
+                            ...(r.config.memoryReceipts ?? []).filter(
+                              (x) =>
+                                x.id !== receipt.id ||
+                                x.mcp !== receipt.mcp ||
+                                x.device !== receipt.device ||
+                                x.suggestion !== receipt.suggestion,
+                            ),
+                            receipt,
+                          ],
+                        },
+                      }
+                    : r,
+                ),
+              )
+            }
+          />
+        )}
         <div
           className="shell"
           style={
@@ -1882,6 +1921,11 @@ function App() {
                                 <Answer>{r.output}</Answer>
                               </div>
                             </StreamingResponse>
+                            {allowNotes &&
+                              r.status === "done" &&
+                              servers.length > 0 && (
+                                <MemoryActions row={r} open={setMemo} />
+                              )}
                             {r.status !== "running" && (
                               <MessageActions
                                 text={r.output}
@@ -2160,6 +2204,15 @@ function App() {
                                     sideOffset={10}
                                     collisionPadding={10}
                                   >
+                                    {allowNotes && (
+                                      <DropdownMenu.Item
+                                        disabled={!servers.length}
+                                        onSelect={() => setMemo({})}
+                                      >
+                                        <BookMarked />
+                                        {t("MCP Memory", "حافظهٔ MCP")}
+                                      </DropdownMenu.Item>
+                                    )}
                                     <DropdownMenu.Item
                                       disabled={provider === "local-codex"}
                                       onSelect={() => picker.current?.click()}

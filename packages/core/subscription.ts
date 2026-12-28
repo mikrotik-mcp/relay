@@ -5,7 +5,7 @@ import {
   type PlanOptions,
 } from "./plan-models";
 import { z } from "zod";
-import { read, profile } from "./contracts";
+import { read, profile, noteDraft } from "./contracts";
 
 export const planKey = "local-codex";
 const fallback = "ChatGPT · Codex";
@@ -61,6 +61,7 @@ const result = z.object({
   id: z.uuid(),
   answer: z.string().max(80000),
   calls: z.array(read).max(8),
+  memory: noteDraft.nullish(),
   error: z.boolean().optional(),
   usage: z
     .object({
@@ -151,11 +152,12 @@ export const planRequest = (options?: PlanOptions): typeof fetch =>
       const plan = planSettings(model, options);
       if (!body.stream || !Array.isArray(body.messages))
         throw Error("invalid local completion");
-      const inspect =
+      const offered = (name: string) =>
         body.tools?.some(
-          (t: { function?: { name: string } }) =>
-            t.function?.name === "inspect",
+          (t: { function?: { name: string } }) => t.function?.name === name,
         ) === true;
+      const inspect = offered("inspect"),
+        suggest = offered("suggest_memory");
       const id = crypto.randomUUID();
       const session = link,
         signal = init.signal;
@@ -182,6 +184,7 @@ export const planRequest = (options?: PlanOptions): typeof fetch =>
             JSON.stringify({
               id,
               inspect,
+              suggest,
               ...(plan && { model, plan }),
               messages: body.messages,
             }),
@@ -197,6 +200,18 @@ export const planRequest = (options?: PlanOptions): typeof fetch =>
         type: "function",
         function: { name: "inspect", arguments: JSON.stringify(args) },
       }));
+      if (reply.memory) {
+        if (!suggest) throw Error("memory not allowed");
+        calls.push({
+          index: calls.length,
+          id: "call_" + crypto.randomUUID(),
+          type: "function",
+          function: {
+            name: "suggest_memory",
+            arguments: JSON.stringify(reply.memory),
+          },
+        });
+      }
       const delta = calls.length
         ? { role: "assistant", tool_calls: calls }
         : { role: "assistant", content: reply.answer };

@@ -66,6 +66,11 @@ export type Profile = Omit<z.infer<typeof profile>, "models"> & {
   key: string;
   revision: string;
 };
+export const noteDraft = z.strictObject({
+  content: z.string().trim().min(1).max(8000),
+  kind: z.enum(["fact", "lesson", "constraint", "preference", "procedure"]),
+});
+export type NoteDraft = z.infer<typeof noteDraft>;
 export const mention = z.strictObject({
   mcp: id,
   revision: id,

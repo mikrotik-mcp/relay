@@ -38,6 +38,7 @@
     "@prisma/orm-mongo": "8.0.1-ea.0",
     "@prisma/orm-target-mongo": "8.0.1-ea.0",
     "@prisma/orm-toolchain": "8.0.1",
+    "@toon-format/toon": "4.4.0",
     "ai": "7.1.21",
     "ajv": "8.21.0",
     "ajv-formats": "3.0.1",

@@ -20,7 +20,6 @@ import {
   type Selection,
   type Provider,
 } from "./provider-choice";
-import "../styles/providers.css";
 type Agent = {
   name: string;
   id: string;

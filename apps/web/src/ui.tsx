@@ -202,10 +202,22 @@ export type RunEvent =
       operation: string;
     }
   | { type: "comparison"; observations: unknown[] };
+export type MemoryReceipt = {
+  mcp: string;
+  revision: string;
+  device: string;
+  id: number;
+  suggestion: boolean;
+  retired: number;
+  conflicts: number;
+};
 export type Row = {
   cursor: string;
   timeline: RunEvent[];
   config: {
+    memoryDraft?: import("../../../packages/core/contracts").NoteDraft;
+    memoryReceipts?: MemoryReceipt[];
+    mcpRevision?: string;
     model?: string;
     plan?: import("../../../packages/core/plan-models").PlanOptions;
     provider: string;

@@ -1,3 +1,4 @@
+import { deviceMemory } from "../../packages/core/chat-memory";
 import { tinyBase, tinyPacks, bundled } from "../../packages/core/tinyasr";
 import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
 import {
@@ -422,6 +423,9 @@ app.get("/api/devices/:id/live", async (c) => {
     }
   });
 });
+app.post("/api/memory", async (c) =>
+  c.json(await deviceMemory(c.get("scope"), await c.req.json())),
+);
 app.post("/api/incidents", async (c) =>
   c.json(await incidents(c.get("scope"), await c.req.json())),
 );
