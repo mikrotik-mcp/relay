@@ -105,6 +105,7 @@ app.use(
       objectSrc: ["'none'"],
       frameAncestors: ["'none'"],
       baseUri: ["'none'"],
+      mediaSrc: ["'self'", "blob:"],
       imgSrc: ["'self'", "blob:", "data:"],
     },
   }),

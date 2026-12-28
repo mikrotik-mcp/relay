@@ -26,6 +26,18 @@ test("TinyASR runs in-browser by default without opening a speech socket or post
   await expect(page.locator(".voice")).toHaveText("Listening…", {
     timeout: 12000,
   });
+  await page.locator(".voice-expand").click();
+  const session = page.locator(".kit-session");
+  const toggle = session.getByLabel("Toggle microphone");
+  await toggle.click();
+  await expect(
+    page.getByRole("button", {
+      name: "Mute",
+      exact: true,
+      includeHidden: true,
+    }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await session.getByLabel("Minimize").click();
   await page.getByRole("button", { name: "End voice" }).click();
   await expect(page.locator(".voice")).toHaveCount(0);
   await expect(draft).toHaveValue("Existing draft");
@@ -70,4 +82,26 @@ test("voice settings keep local audio on loopback and require encrypted cloud st
   }
   await url.fill("wss://example.org/asr");
   await expect(save).toBeEnabled();
+});
+
+test("the microphone sample plays from a local blob without a file upload", async ({
+  page,
+}) => {
+  const uploads: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/api/files"))
+      uploads.push(r.url());
+  });
+  await page.goto("/settings");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  await page.getByText("Record a 5s test").click();
+  const sample = page.locator('.speech-devices audio[src^="blob:"]');
+  await sample.waitFor({ state: "attached", timeout: 10000 });
+  await sample.evaluate(async (audio: HTMLAudioElement) => audio.play());
+  await expect
+    .poll(() => sample.evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(0);
+  expect(uploads).toEqual([]);
 });

@@ -12,6 +12,8 @@ import { motion, MotionConfig } from "motion/react";
 import { Chassis, CpuReading } from "./visuals";
 import {
   Blocks,
+  PanelsTopLeft,
+  SlidersHorizontal as ComposeIcon,
   PanelRight,
   X,
   Search,
@@ -98,6 +100,8 @@ import "../styles/skills.css";
 const Reports = lazy(async () => ({
   default: (await import("./reports")).Reports,
 }));
+const Compose = lazy(() => import("./workspace/compose"));
+const Workspace = lazy(() => import("./workspace"));
 const Skills = lazy(async () => ({
   default: (await import("./skills")).Skills,
 }));
@@ -179,6 +183,8 @@ function App() {
   const [login, L] = useState("owner"),
     [password, W] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
+  const [compose, openCompose] = useState(false);
+  const [inspect, inspectRun] = useState("");
   const [skill, setSkill] = useState("");
   function chooseSkill(id: string) {
     setSkill(id);
@@ -328,6 +334,7 @@ function App() {
     let live = true;
     Files([]);
     R([]);
+    inspectRun("");
     Older(true);
     T(localStorage.getItem(draft) ?? "");
     setSkill(localStorage.getItem(draft + ":skill") ?? "");
@@ -355,6 +362,13 @@ function App() {
         .then((x) => {
           if (live) {
             R(x);
+            const anchor = location.hash.slice(1);
+            if (anchor && x.some((r: Row) => r.key === anchor))
+              requestAnimationFrame(() =>
+                document
+                  .getElementById(anchor)
+                  ?.scrollIntoView({ block: "start" }),
+              );
             const config = x.at(-1)?.config;
             if (config) {
               P(config.provider);
@@ -1359,7 +1373,7 @@ function App() {
                       />
                     )}
                     {visible.map((r) => (
-                      <article key={r.key}>
+                      <article key={r.key} id={r.key}>
                         <Message from="user">
                           <MessageContent>
                             <div className="question" dir="auto">
@@ -1431,6 +1445,14 @@ function App() {
                             <div className="row">
                               <Waypoints />
                               <strong>Relay</strong>
+                              <B
+                                variant="ghost"
+                                className="inspect-run"
+                                onClick={() => inspectRun(r.key)}
+                              >
+                                <PanelsTopLeft />
+                                {t("Inspect run", "بررسی اجرا")}
+                              </B>
                               <small role="status">
                                 {!["done", "running"].includes(r.status) &&
                                   statusName(r.status)}
@@ -1676,6 +1698,20 @@ function App() {
                                 onClick={() => picker.current?.click()}
                               >
                                 <Paperclip />
+                              </B>
+                              <B
+                                type="button"
+                                className="kit-open"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={t(
+                                  "Compose options",
+                                  "گزینه‌های پیام",
+                                )}
+                                title={t("Compose options", "گزینه‌های پیام")}
+                                onClick={() => openCompose(true)}
+                              >
+                                <ComposeIcon />
                               </B>
                               <PromptLibrary
                                 onInsert={(v) =>
@@ -2008,6 +2044,54 @@ function App() {
           </main>
         </div>
       </Direction.Provider>
+      {compose && section === "chat" && selected && (
+        <Suspense fallback={null}>
+          <Compose
+            value={text}
+            update={draftText}
+            close={() => openCompose(false)}
+            send={(v) => void send(v, branch === "root" ? "" : undefined)}
+            rows={rows}
+            models={models}
+            provider={provider}
+            model={activeModel ?? ""}
+            choose={(k, m) => {
+              P(k);
+              setChoice(m);
+            }}
+            skills={enabled}
+            skill={skill}
+            activate={chooseSkill}
+            target={
+              mentions.length
+                ? mentions.flatMap((g) => g.devices).join(" · ")
+                : device
+            }
+            files={files}
+            remove={(key) => Files((prev) => prev.filter((f) => f.key !== key))}
+            upload={attach}
+            busy={busy || !!running}
+            stop={() =>
+              running && void api("runs/" + running.key + "/cancel", {})
+            }
+            voice={() =>
+              document
+                .querySelector<HTMLButtonElement>(".composer .voice-start")
+                ?.click()
+            }
+          />
+        </Suspense>
+      )}
+      {inspect && chat && (
+        <Suspense fallback={null}>
+          <Workspace
+            {...{ rows, state, chat }}
+            initial={inspect}
+            close={() => inspectRun("")}
+            append={(v) => draftText((text ? text + "\n" : "") + v)}
+          />
+        </Suspense>
+      )}
     </Lang.Provider>
   );
 }

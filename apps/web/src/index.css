@@ -1663,3 +1663,6 @@ article [aria-busy="true"] .answer p:last-child::after {
     font-size: 15px;
   }
 }
+.voice-expand{display:flex;align-items:center;gap:8px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);z-index:3}
+.voice-expand small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.voice-expand:hover{border-color:var(--accent)}

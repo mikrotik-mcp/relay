@@ -1,7 +1,9 @@
 import { preferences } from "./speech";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AudioLines, MicOff, Square } from "lucide-react";
 import { Button as B, useLang, type Row } from "./ui";
+import type { Segment } from "./workspace/session";
+const Session = lazy(() => import("./workspace/session"));
 export function Voice({
   rows,
   send,
@@ -20,6 +22,10 @@ export function Voice({
   demo: boolean;
 }) {
   const t = useLang();
+  const [expanded, expand] = useState(false),
+    [speaker, setSpeaker] = useState(true),
+    [segments, setSegments] = useState<Segment[]>([]);
+  const prefs = useRef<ReturnType<typeof preferences> | null>(null);
   const [on, O] = useState(false),
     [muted, M] = useState(false),
     [status, S] = useState("");
@@ -54,7 +60,15 @@ export function Voice({
     spoken.current = 0;
     callbacks.current.send(item.text, item.key, item.session);
   }, [queue, busy, on]);
+  function mute(v: boolean) {
+    session.current?.stream.getAudioTracks().forEach((x) => (x.enabled = !v));
+    M(v);
+  }
   function end() {
+    expand(false);
+    setSegments([]);
+    setSpeaker(true);
+    prefs.current = null;
     const s = session.current;
     session.current = null;
     attempt.current++;
@@ -72,7 +86,8 @@ export function Voice({
   }
   useEffect(() => () => end(), []);
   useEffect(() => {
-    if (!on || !last || !last.config.voice) return;
+    const p = prefs.current;
+    if (!on || !p || !last || !last.config.voice) return;
     if (!["running", "done"].includes(last.status)) {
       stopPlayback();
       return;
@@ -91,11 +106,14 @@ export function Voice({
     if (stop <= spoken.current) return;
     const sentence = text.slice(spoken.current, stop);
     spoken.current = stop;
+    if (!speaker) return;
     const synth = window.speechSynthesis,
-      lang = document.documentElement.lang;
-    const voice = synth
-      ?.getVoices()
-      .find((v) => v.localService && v.lang.startsWith(lang));
+      lang = p.lang === "auto" ? document.documentElement.lang : p.lang;
+    const voices =
+      synth
+        ?.getVoices()
+        .filter((v) => v.localService && v.lang.startsWith(lang)) ?? [];
+    const voice = voices.find((v) => v.voiceURI === p.voice) ?? voices[0];
     if (!voice) {
       S(
         t("No local voice. Text only.", "صدای محلی موجود نیست. پاسخ متنی است."),
@@ -106,9 +124,10 @@ export function Voice({
     msg.voice = voice;
     msg.lang = voice.lang;
     synth.speak(msg);
-  }, [on, last?.key, last?.status, last?.output]);
+  }, [on, speaker, last?.key, last?.status, last?.output]);
   async function begin() {
     const p = preferences(login, demo);
+    prefs.current = p;
     const lang = p.lang === "auto" ? document.documentElement.lang : p.lang;
     const direct = p.engine === "local" || p.engine === "cloud";
     const destination = direct
@@ -147,7 +166,13 @@ export function Voice({
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
+        audio: {
+          ...(p.mic && p.mic !== "default"
+            ? { deviceId: { exact: p.mic } }
+            : {}),
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
       });
       if (generation !== attempt.current) {
         stream.getTracks().forEach((x) => x.stop());
@@ -184,6 +209,8 @@ export function Voice({
       current.timeout = setTimeout(failed, 45000);
       let id: string = crypto.randomUUID();
       let finishing = false;
+      let start = performance.now(),
+        from = 0;
       async function receive(msg: {
         ready?: boolean;
         session?: string;
@@ -197,6 +224,7 @@ export function Voice({
         if (msg.error) return failed();
         if (msg.finished) return end();
         if (msg.ready) {
+          start = performance.now();
           clearTimeout(current.timeout);
           id = msg.session ?? id;
           await audio.audioWorklet.addModule("/pcm.js");
@@ -250,6 +278,14 @@ export function Voice({
         ) {
           stopPlayback();
           utterances.current.add(msg.utterance);
+          const segment = {
+            text: msg.text,
+            at: Date.now(),
+            startSecond: from,
+            endSecond: (performance.now() - start) / 1000,
+          };
+          from = segment.endSecond;
+          setSegments((history) => [...history.slice(-29), segment]);
           S(msg.text);
           if (p.mode === "draft") {
             callbacks.current.append(msg.text);
@@ -294,17 +330,13 @@ export function Voice({
           variant="ghost"
           aria-pressed={muted}
           aria-label={t("Mute", "بی‌صدا")}
-          onClick={() => {
-            session.current?.stream
-              .getAudioTracks()
-              .forEach((x) => (x.enabled = muted));
-            M(!muted);
-          }}
+          onClick={() => mute(!muted)}
         >
           <MicOff />
         </B>
       )}
       <B
+        className="voice-start"
         type="button"
         size="icon"
         variant="ghost"
@@ -329,10 +361,43 @@ export function Voice({
           <AudioLines />
         )}
       </B>
-      {status && (
-        <small className="voice" role="status">
-          {status}
-        </small>
+      {on && session.current ? (
+        <button
+          type="button"
+          className="voice voice-expand"
+          aria-label={t("Voice session", "مکالمه صوتی")}
+          onClick={() => expand(true)}
+        >
+          <AudioLines size={16} />
+          <small role="status">{status}</small>
+        </button>
+      ) : (
+        status && (
+          <small className="voice" role="status">
+            {status}
+          </small>
+        )
+      )}
+      {expanded && on && session.current && (
+        <Suspense>
+          <Session
+            stream={session.current.stream}
+            status={status}
+            segments={segments}
+            busy={busy}
+            reply={last?.output ?? ""}
+            muted={muted}
+            speaker={speaker}
+            playback={prefs.current?.mode === "chat"}
+            setSpeaker={(v) => {
+              if (!v) window.speechSynthesis?.cancel();
+              setSpeaker(v);
+            }}
+            mute={mute}
+            end={() => (session.current?.finish ?? end)()}
+            close={() => expand(false)}
+          />
+        </Suspense>
       )}
     </>
   );

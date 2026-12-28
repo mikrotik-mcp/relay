@@ -1,5 +1,7 @@
 # UI inventory
 
+See [Agents Kit coverage and operator guide](agents-kit.md) for all 113 families, including licensing and local adaptations.
+
 The Vite package uses [Agents Kit installation](https://agents-ui.github.io/agents-kit/docs/installation) and its [registry](https://agents-ui.github.io/agents-kit/c/registry.json). The pinned shadcn 4.24.1 CLI could not fetch the hosted init preset or neutral color endpoint. The Vite aliases and components.json were initialized locally with an empty baseColor and the documented namespace. The CLI resolved and installed the registry sources.
 
 Paths below are relative to apps/web/src/components. The beUI tree is MIT, revision b64c092b63b99c7340376b522325ea309156ba00. BoardUI is MIT, revision 3e76e282614b147a34b9b2a510e31b97d58a3909. License and source notices remain alongside the installed sources.

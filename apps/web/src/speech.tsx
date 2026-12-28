@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Input, Button as B, Pick, useLang } from "./ui";
 
+const Devices = lazy(() => import("./workspace/devices"));
 const defaults = {
+  mic: "",
+  voice: "",
   engine: "tiny",
   lang: "auto",
   mode: "draft",
@@ -11,6 +14,9 @@ const defaults = {
 type Speech = typeof defaults;
 function valid(p: Speech, demo: boolean) {
   if (
+    [p.mic, p.voice].some(
+      (value) => typeof value !== "string" || value.length > 512,
+    ) ||
     !["auto", "en", "fa"].includes(p.lang) ||
     !["draft", "chat"].includes(p.mode)
   )
@@ -43,7 +49,8 @@ export function preferences(login: string, demo: boolean) {
     const p = JSON.parse(
       localStorage.getItem("relay:" + login + ":speech") ?? "null",
     );
-    if (p && valid(p, demo)) return p as Speech;
+    const saved = { ...defaults, ...p };
+    if (p && valid(saved, demo)) return saved as Speech;
   } catch {
     /* Corrupt preferences must never route audio off-device. */
   }
@@ -156,6 +163,14 @@ export function SpeechSettings({
           "برای حساب شما در این مرورگر ذخیره می‌شود. با ارسال پیام، متن به سرویس چت انتخابی می‌رسد.",
         )}
       </small>
+      <Suspense>
+        <Devices
+          mic={p.mic}
+          voice={p.voice}
+          lang={p.lang === "auto" ? document.documentElement.lang : p.lang}
+          change={edit}
+        />
+      </Suspense>
       <div className="row">
         <B
           disabled={!valid(p, demo)}
