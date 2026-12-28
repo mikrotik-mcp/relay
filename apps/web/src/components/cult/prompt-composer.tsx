@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Send, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -326,7 +326,7 @@ function TrailingSendSlot({
         onClick={onClick}
         type="button"
       >
-        <Send aria-hidden className="size-4 shrink-0" />
+        <ArrowUp aria-hidden className="size-4 shrink-0" />
         <span className="sr-only">{t("Send prompt", "ارسال")}</span>
       </button>
     </motion.div>

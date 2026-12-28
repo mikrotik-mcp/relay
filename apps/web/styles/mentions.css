@@ -229,16 +229,10 @@
   --aui-border: var(--edge);
   --aui-radius: 10px;
 }
-.shell aside {
-  --aui-text: #fff;
-  --aui-foreground: #fff;
-  --aui-muted: #b8d5d4;
-  --aui-subtle: #ffffff16;
-}
 .empty-chat {
-  max-width: 180px;
-  margin: 5px auto;
-  display: block;
+ max-width:225px;
+ margin:0 auto 8px;
+ display:block;
 }
 .mention-tabs .ui-segc {
   min-width: 0;

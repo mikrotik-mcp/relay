@@ -668,10 +668,34 @@ app.get("/api/history", async (c) => {
     .limit(151)
     .maxTimeMS(3000)
     .toArray();
+  const page = rows.slice(0, 150);
+  const previews = new Map<string, string>();
+  if (kind === "chat") {
+    const heads = page.flatMap(({ data }) =>
+      typeof data.head === "string" ? [data.head] : [],
+    );
+    if (heads.length) {
+      for await (const turn of turns.find(
+        { scope, key: { $in: heads } },
+        {
+          projection: {
+            key: 1,
+            chat: 1,
+            input: { $substrCP: ["$input", 0, 100] },
+          },
+          maxTimeMS: 3000,
+        },
+      ))
+        previews.set(turn.chat + ":" + turn.key, turn.input);
+    }
+  }
   return c.json({
-    items: rows
-      .slice(0, 150)
-      .map(({ key, data, created }) => ({ key, ...data, created })),
+    items: page.map(({ key, data, created }) => ({
+      key,
+      ...data,
+      created,
+      preview: previews.get(key + ":" + data.head),
+    })),
     next: rows.length > 150 ? rows[149]._id.toHexString() : null,
   });
 });

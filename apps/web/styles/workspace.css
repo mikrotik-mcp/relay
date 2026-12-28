@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 48;
-  background: #041e2080;
+  background: #0007;
   backdrop-filter: blur(4px);
 }
 .kit {
@@ -39,7 +39,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  box-shadow: 0 24px 72px #00181c38;
+  box-shadow: 0 24px 72px #0003;
   border-radius: 22px;
   overflow: hidden;
 }

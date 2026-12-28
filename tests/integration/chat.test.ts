@@ -68,7 +68,8 @@ test("Persian evidence, idempotency, scoped event replay, plain chat", async () 
   );
   expect(
     (await api("history?kind=chat&q=lab-edge")).items.some(
-      (x: { key: string }) => x.key === key,
+      (x: { key: string; preview: string }) =>
+        x.key === key && x.preview === body.input,
     ),
   ).toBe(true);
   expect(

@@ -293,6 +293,11 @@ export function Welcome({
   }, [mcp]);
   return (
     <div className="welcome network-start">
+      <div className="team" aria-hidden>
+        {[1, 0, 3].map((n) => (
+          <img key={n} alt="" src={"/peers/" + n + ".webp"} />
+        ))}
+      </div>
       <button className="open-desk" onClick={open}>
         <Activity />
         {t("Network overview", "نمای شبکه")}

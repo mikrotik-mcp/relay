@@ -165,6 +165,7 @@ export function download(name: string, data: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 export type Chat = {
+  preview?: string;
   titleMode?: "auto" | "generating" | "failed" | "generated" | "manual";
   titleStarted?: number;
   key: string;

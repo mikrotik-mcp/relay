@@ -30,11 +30,15 @@ test("RTL mention selection, filtering, draft recovery, chart attribution and ed
   await input.press("Enter");
   await expect(page.locator(".answer")).toContainText("17%");
   await expect(page.locator(".answer")).toContainText("24%");
-  await expect(page.locator(".ui-tclc")).toHaveCount(2);
+  await expect(page.locator(".trace")).toContainText("۲ فراخوانی ابزار");
   await expect(page.locator(".metric.memory .mention-reading")).toHaveCount(2);
   await expect(chips).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".question .mention-chip")).toHaveCount(3);
+  const details = page.locator(".trace button").first();
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await details.click();
+  await expect(page.locator(".ui-tclc")).toHaveCount(2);
   await page.locator(".ui-tclc__head").first().click();
   await expect(page.locator(".ui-tclc").first()).toContainText("24%");
   await page.getByRole("button", { name: "ویرایش و انشعاب" }).click();

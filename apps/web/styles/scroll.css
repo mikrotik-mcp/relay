@@ -47,17 +47,9 @@ aside [data-slot="scroll-area-thumb"],
   min-height: 100dvh;
   overflow: visible;
 }
-.signin-area .cover {
-  height: auto;
-  align-self: stretch;
-}
-.side-area,
 .context-area {
-  flex: 1;
-  width: 100%;
-}
-.side-area > [data-slot="scroll-area-viewport"] > div {
-  height: 100%;
+ flex:1;
+ width:100%;
 }
 .side-inner,
 .context-inner {

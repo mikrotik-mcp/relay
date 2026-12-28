@@ -37,14 +37,17 @@ import {
 } from "@tanstack/react-router";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import {
-  Paperclip,
   Activity,
   Archive,
   LayoutDashboard,
   FolderPlus,
+  Pin,
+  Text,
+  Sparkles,
   Globe,
   Menu,
-  MessageSquare,
+  Bot,
+  ArrowLeft,
   Moon,
   PanelLeft,
   PenLine,
@@ -54,7 +57,6 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
-  Waypoints,
   Workflow,
   ShieldAlert,
   LogOut,
@@ -98,6 +100,17 @@ import "../styles/scroll.css";
 import "../styles/cult.css";
 import "../styles/mentions.css";
 import "../styles/skills.css";
+import "../styles/shell.css";
+
+function peerIndex(id: string) {
+  return (parseInt(id[0], 16) || 0) % 7;
+}
+function Peer({ id = "" }: { id?: string }) {
+  const n = peerIndex(id);
+  return (
+    <img alt="" className="peer" data-peer={n} src={"/peers/" + n + ".webp"} />
+  );
+}
 const Reports = lazy(async () => ({
   default: (await import("./reports")).Reports,
 }));
@@ -152,7 +165,7 @@ function App() {
     return () => mq.removeEventListener("change", resize);
   }, []);
   const toggle = useRef<HTMLButtonElement>(null);
-  const [panel, setPanel] = useState(wide);
+  const [panel, setPanel] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   function closePanel() {
     drawer.current?.close();
@@ -163,7 +176,7 @@ function App() {
     const mq = matchMedia("(min-width: 1250px)");
     function resize() {
       setWide(mq.matches);
-      setPanel(mq.matches);
+      if (!mq.matches) setPanel(false);
     }
     mq.addEventListener("change", resize);
     return () => mq.removeEventListener("change", resize);
@@ -262,6 +275,10 @@ function App() {
     (item.titleMode === "generating"
       ? t("Writing title…", "در حال ساخت عنوان…")
       : t("Untitled chat", "گفت‌وگوی بدون عنوان"));
+  const recent = useRef("");
+  useEffect(() => {
+    if (section === "chat") recent.current = chat;
+  }, [section, chat]);
   const current = allChats.find((x) => x.key === chat);
   async function previous(rows: Row[], id: string) {
     if (!rows.length) return [];
@@ -582,6 +599,7 @@ function App() {
     "Mod+K",
     () => {
       if (!wide && panel) closePanel();
+      if (section !== "chat" && !mobile) go();
       Side(true);
       setTimeout(
         () => document.querySelector<HTMLInputElement>("aside input")?.focus(),
@@ -647,9 +665,7 @@ function App() {
   );
   const brand = (
     <div className="brand">
-      <i>
-        <Waypoints />
-      </i>
+      <Peer />
       <strong>Relay</strong>
     </div>
   );
@@ -673,7 +689,7 @@ function App() {
         <main className="login">
           <section className="cover">
             {brand}
-            <Chassis />
+
             <TextReveal
               text={t(
                 "MikroTik network workspace",
@@ -691,7 +707,6 @@ function App() {
               await reload();
             }}
           >
-            {brand}
             <h1>{t("Sign in to your workspace", "ورود به فضای کاری")}</h1>
             <Input
               autoComplete="username"
@@ -720,6 +735,7 @@ function App() {
     .filter((x) => !!x.archived === arch)
     .sort((a, b) => b.updated - a.updated);
   const links = [
+    ["chat", Bot, t("Chat", "گفت‌وگو")],
     ["dashboard", LayoutDashboard, t("Overview", "نمای شبکه")],
     ["devices", Router, t("Devices", "روترها")],
     ["approvals", ShieldCheck, t("Approvals", "تأییدها")],
@@ -737,9 +753,15 @@ function App() {
     <B
       variant="ghost"
       key={k}
+      title={name}
+      aria-label={name}
       className={k === section ? "active" : ""}
       aria-current={k === section ? "page" : undefined}
-      onClick={() => go(k)}
+      onClick={() =>
+        k === "chat"
+          ? go("chat", allChats.find((c) => c.key === recent.current)?.key)
+          : go(k)
+      }
     >
       {k === section && (
         <motion.span
@@ -751,8 +773,38 @@ function App() {
       )}
       <Icon />
       <span>{name}</span>
+      {k === "agents" && state.notifications.some((n) => !n.seen) && (
+        <i className="unseen" />
+      )}
     </B>
   ));
+  const rail = (
+    <div
+      className="rail"
+      role="navigation"
+      aria-label={t("Workspace", "فضای کاری")}
+    >
+      <div className="routes">{navigation.slice(0, -1)}</div>
+      <div className="utilities">
+        {modes}
+        {navigation.at(-1)}
+        <div title={state.login} className="account">
+          <Avatar size={32} name={state.login} color="#8256de" />
+          <B
+            variant="ghost"
+            aria-label={t("Sign out", "خروج")}
+            onClick={async () => {
+              await api("logout", {});
+              location.assign("/");
+            }}
+          >
+            <LogOut />
+          </B>
+        </div>
+      </div>
+    </div>
+  );
+  const historyVisible = side && (section === "chat" || mobile);
   const head = branch || rows.at(-1)?.key || current?.head;
   const visible: Row[] = [];
   let node = rows.find((x) => x.key === head) ?? rows.at(-1);
@@ -1060,7 +1112,8 @@ function App() {
     <Lang.Provider value={t}>
       <Direction.Provider dir={fa ? "rtl" : "ltr"}>
         <div className="shell">
-          {side && (
+          {!mobile && rail}
+          {historyVisible && (
             <>
               <div className="veil" onClick={() => Side(false)} />
               <aside
@@ -1069,24 +1122,37 @@ function App() {
                   if (e.key === "Escape" && mobile) Side(false);
                 }}
               >
-                <ScrollArea className="side-area">
-                  <div className="side-inner">
-                    <div className="row">
-                      {brand}
-                      <B
-                        variant="ghost"
-                        autoFocus={mobile}
-                        aria-label={t("Hide sidebar", "بستن منو")}
-                        onClick={() => Side(false)}
-                      >
-                        <PanelLeft />
-                      </B>
-                    </div>
-                    <B className="new" onClick={() => go()}>
-                      <Plus />
-                      {t("New chat", "گفت‌وگوی جدید")}
+                {mobile && rail}
+                <div className="side-inner">
+                  <div className="history-head">
+                    {!mobile && (
+                      <>
+                        <B
+                          variant="ghost"
+                          aria-label={t("Back", "قبلی")}
+                          onClick={() => router.history.back()}
+                        >
+                          <ArrowLeft />
+                        </B>
+                        <B
+                          variant="ghost"
+                          aria-label={t("Forward", "بعدی")}
+                          onClick={() => router.history.forward()}
+                        >
+                          <ArrowRight />
+                        </B>
+                      </>
+                    )}
+                    <B
+                      variant="ghost"
+                      autoFocus={mobile}
+                      aria-label={t("Hide sidebar", "بستن منو")}
+                      onClick={() => Side(false)}
+                    >
+                      <PanelLeft />
                     </B>
-                    <div className="routes">{navigation.slice(0, -1)}</div>
+                  </div>
+                  <div className="history-actions">
                     <div className="search">
                       <Search />
                       <Input
@@ -1097,154 +1163,196 @@ function App() {
                       />
                       <Kbd keys={["mod", "K"]} />
                     </div>
-                    <div className="row">
-                      <small>
-                        {arch
-                          ? t("Archived", "بایگانی")
-                          : t("Conversations", "گفت‌وگوها")}
-                      </small>
-                      <B
-                        variant="ghost"
-                        aria-label={t("Folder", "پوشه")}
-                        onClick={async () => {
-                          const name = await ask(t("New folder", "پوشهٔ جدید"));
-                          if (name) return mutate("folders", { name });
-                        }}
-                      >
-                        <FolderPlus />
-                      </B>
-                      <B
-                        variant="ghost"
-                        aria-label={t("Archive", "بایگانی")}
-                        onClick={() => A(!arch)}
-                      >
-                        <Archive />
-                      </B>
-                    </div>
-                    <ScrollArea className="history-area">
-                      <nav>
-                        {!history.length && (
-                          <small className="empty-list">
-                            {!query && (
-                              <GhostedChat
-                                className="empty-chat"
-                                label={t("No conversations", "بدون گفت‌وگو")}
-                              />
-                            )}
-                            {query
-                              ? t("No matches", "نتیجه‌ای نیست")
-                              : t(
-                                  "No conversations yet",
-                                  "هنوز گفت‌وگویی ندارید",
-                                )}
-                          </small>
-                        )}
-                        {[
-                          { key: "pin", name: t("Pinned", "سنجاق‌شده") },
-                          ...state.folders,
-                          ...Array.from(
-                            new Set(
-                              history
-                                .filter((x) => !x.folder && !x.pinned)
-                                .map((x) =>
-                                  new Date(x.updated).toLocaleDateString(
-                                    fa ? "fa-IR" : "en-GB",
-                                  ),
-                                ),
-                            ),
-                            (name) => ({ key: "", name }),
-                          ),
-                        ].map((f) => {
-                          const items = history.filter(
-                            (x) =>
-                              (x.pinned ? "pin" : x.folder || "") === f.key &&
-                              (f.key ||
+                    <B
+                      className="new"
+                      aria-label={t("New chat", "گفت‌وگوی جدید")}
+                      title={t("New chat", "گفت‌وگوی جدید")}
+                      onClick={() => {
+                        Q("");
+                        A(false);
+                        go();
+                      }}
+                    >
+                      <Plus />
+                    </B>
+                  </div>
+                  <div className="history-filter">
+                    <B
+                      variant="ghost"
+                      aria-pressed={!arch}
+                      onClick={() => A(false)}
+                    >
+                      {t("All", "همه")}
+                    </B>
+                    <B
+                      variant="ghost"
+                      aria-pressed={arch}
+                      onClick={() => A(true)}
+                    >
+                      <Archive />
+                      {t("Archive", "بایگانی")}
+                    </B>
+                    <B
+                      variant="ghost"
+                      aria-label={t("Folder", "پوشه")}
+                      onClick={async () => {
+                        const name = await ask(t("New folder", "پوشهٔ جدید"));
+                        if (name) return mutate("folders", { name });
+                      }}
+                    >
+                      <FolderPlus />
+                    </B>
+                  </div>
+                  <ScrollArea className="history-area">
+                    <nav>
+                      {!history.length && (
+                        <small className="empty-list">
+                          {!query && (
+                            <GhostedChat
+                              className="empty-chat"
+                              label={t("No conversations", "بدون گفت‌وگو")}
+                            />
+                          )}
+                          {query
+                            ? t("No matches", "نتیجه‌ای نیست")
+                            : t(
+                                "No conversations yet",
+                                "هنوز گفت‌وگویی ندارید",
+                              )}
+                        </small>
+                      )}
+                      {[
+                        { key: "pin", name: t("Pinned", "سنجاق‌شده") },
+                        ...state.folders,
+                        ...Array.from(
+                          new Set(
+                            history
+                              .filter((x) => !x.folder && !x.pinned)
+                              .map((x) =>
                                 new Date(x.updated).toLocaleDateString(
                                   fa ? "fa-IR" : "en-GB",
-                                ) === f.name),
-                          );
-                          if (!items.length && (!f.key || f.key === "pin"))
-                            return null;
-                          return (
-                            <div key={f.key || f.name}>
-                              <div className="row">
-                                <small>{f.name}</small>
-                                {f.key && f.key !== "pin" && (
+                                ),
+                              ),
+                          ),
+                          (name) => ({ key: "", name }),
+                        ),
+                      ].map((f) => {
+                        const items = history.filter(
+                          (x) =>
+                            (x.pinned ? "pin" : x.folder || "") === f.key &&
+                            (f.key ||
+                              new Date(x.updated).toLocaleDateString(
+                                fa ? "fa-IR" : "en-GB",
+                              ) === f.name),
+                        );
+                        if (!items.length && (!f.key || f.key === "pin"))
+                          return null;
+                        return (
+                          <div key={f.key || f.name}>
+                            <div className="row">
+                              <small>{f.name}</small>
+                              {f.key && f.key !== "pin" && (
+                                <B
+                                  variant="ghost"
+                                  aria-label={t("Remove folder", "حذف پوشه")}
+                                  onClick={() =>
+                                    mutate(
+                                      "folders/" + f.key,
+                                      undefined,
+                                      "DELETE",
+                                    )
+                                  }
+                                >
+                                  <Trash2 />
+                                </B>
+                              )}
+                            </div>
+                            <AISidebar
+                              activeId={chat}
+                              items={items.map((x) => ({
+                                kind: "file",
+                                id: x.key,
+                                label: titleFor(x),
+                              }))}
+                              onActiveChange={(id) => go("chat", id)}
+                              renderIcon={({ id }) => {
+                                const item = items.find((x) => x.key === id);
+                                if (!item) return null;
+                                return (
+                                  <>
+                                    <Peer id={id} />
+                                    <time>
+                                      {new Date(
+                                        item.updated,
+                                      ).toLocaleTimeString(
+                                        t("en-GB", "fa-IR"),
+                                        { hour: "2-digit", minute: "2-digit" },
+                                      )}
+                                    </time>
+                                    <span dir="auto" className="preview">
+                                      {item.preview ||
+                                        (item.head
+                                          ? t("Conversation", "گفت‌وگو")
+                                          : t("New chat", "گفت‌وگوی جدید"))}
+                                    </span>
+                                  </>
+                                );
+                              }}
+                              onRename={(x, title) =>
+                                mutate("chats/" + x.id, { title }, "PATCH")
+                              }
+                              renderMenu={({ id }, actions) => (
+                                <div
+                                  className="conversation-actions"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onKeyDown={(e) => e.stopPropagation()}
+                                >
+                                  <B variant="ghost" onClick={actions.rename}>
+                                    <PenLine />
+                                    {t("Rename", "تغییر عنوان")}
+                                  </B>
                                   <B
                                     variant="ghost"
-                                    aria-label={t("Remove folder", "حذف پوشه")}
-                                    onClick={() =>
-                                      mutate(
-                                        "folders/" + f.key,
-                                        undefined,
-                                        "DELETE",
-                                      )
-                                    }
+                                    onClick={() => {
+                                      actions.close();
+                                      go("manage", id);
+                                    }}
                                   >
-                                    <Trash2 />
+                                    <Settings2 />
+                                    {t("Manage chat", "مدیریت چت")}
                                   </B>
-                                )}
-                              </div>
-                              <AISidebar
-                                activeId={chat}
-                                items={items.map((x) => ({
-                                  kind: "file",
-                                  id: x.key,
-                                  label: titleFor(x),
-                                }))}
-                                onActiveChange={(id) => go("chat", id)}
-                                renderIcon={() => <MessageSquare />}
-                                onRename={(x, title) =>
-                                  mutate("chats/" + x.id, { title }, "PATCH")
-                                }
-                                renderMenu={() => null}
-                              />
-                            </div>
-                          );
-                        })}
-                        {more && (
-                          <B
-                            variant="ghost"
-                            onClick={async () => {
-                              const r = await api(
-                                "history?kind=chat&before=" +
-                                  more +
-                                  "&q=" +
-                                  encodeURIComponent(query),
-                              );
-                              Results((v) => [...v, ...r.items]);
-                              More(r.next);
-                            }}
-                          >
-                            {t("Load older chats", "گفت‌وگوهای قدیمی‌تر")}
-                          </B>
-                        )}
-                      </nav>
-                    </ScrollArea>
-                    <footer>{navigation.at(-1)}</footer>
-                    <div className="row">
-                      <Avatar size={32} name={state.login} color="#145e5c" />
-                      <bdi>{state.login}</bdi>
-                      {modes}
-                      <B
-                        variant="ghost"
-                        aria-label={t("Sign out", "خروج")}
-                        onClick={async () => {
-                          await api("logout", {});
-                          location.assign("/");
-                        }}
-                      >
-                        <LogOut />
-                      </B>
-                    </div>
-                  </div>
-                </ScrollArea>
+                                </div>
+                              )}
+                            />
+                          </div>
+                        );
+                      })}
+                      {more && (
+                        <B
+                          variant="ghost"
+                          onClick={async () => {
+                            const r = await api(
+                              "history?kind=chat&before=" +
+                                more +
+                                "&q=" +
+                                encodeURIComponent(query),
+                            );
+                            Results((v) => [...v, ...r.items]);
+                            More(r.next);
+                          }}
+                        >
+                          {t("Load older chats", "گفت‌وگوهای قدیمی‌تر")}
+                        </B>
+                      )}
+                    </nav>
+                  </ScrollArea>
+                </div>
               </aside>
             </>
           )}
           <main ref={main} inert={mobile && side}>
             <header>
-              {!side && (
+              {!historyVisible && (mobile || section === "chat") && (
                 <B
                   variant="ghost"
                   aria-label={t("Menu", "منو")}
@@ -1254,13 +1362,14 @@ function App() {
                 </B>
               )}
               <div className="location">
-                {section === "chat" ? <MessageSquare /> : <Waypoints />}
+                {section === "chat" && <Peer id={chat} />}
                 <span>
                   {section === "chat"
                     ? current
                       ? titleFor(current)
                       : t("New chat", "گفت‌وگوی جدید")
-                    : t("Workspace", "فضای کاری")}
+                    : (links.find(([k]) => k === section)?.[2] ??
+                      t("Manage chat", "مدیریت چت"))}
                 </span>
               </div>
               {section === "dashboard" && servers.length > 0 && (
@@ -1303,12 +1412,7 @@ function App() {
                       : t("Read only", "فقط خواندن")}
                   </B>
                 </>
-              ) : (
-                <B variant="ghost" onClick={() => go()}>
-                  <MessageSquare />
-                  {t("Chat", "گفت‌وگو")}
-                </B>
-              )}
+              ) : null}
               {state.demo && (
                 <small className="tag">
                   {mcp && mcp !== "lab"
@@ -1377,6 +1481,7 @@ function App() {
                     )}
                     {visible.map((r) => (
                       <article key={r.key} id={r.key}>
+                        <time className="turn-time">{date(r.created)}</time>
                         <Message from="user">
                           <MessageContent>
                             <div className="question" dir="auto">
@@ -1391,7 +1496,6 @@ function App() {
                           </MessageContent>
                         </Message>
                         <div className="row meta">
-                          <small>{date(r.created)}</small>
                           {r.config.files?.map((k) => {
                             const f = state.files.find((x) => x.key === k);
                             return f ? (
@@ -1446,7 +1550,7 @@ function App() {
                         <Message from="assistant">
                           <MessageContent>
                             <div className="row">
-                              <Waypoints />
+                              <Peer id={chat} />
                               <strong>Relay</strong>
                               <B
                                 variant="ghost"
@@ -1739,10 +1843,12 @@ function App() {
                                 size="icon"
                                 type="button"
                                 disabled={provider === "local-codex"}
+                                className="add-file"
+                                title={t("Attach", "پیوست")}
                                 aria-label={t("Attach", "پیوست")}
                                 onClick={() => picker.current?.click()}
                               >
-                                <Paperclip />
+                                <Plus />
                               </B>
                               <B
                                 type="button"
@@ -1777,11 +1883,8 @@ function App() {
                             </>
                           }
                           className="prompt"
-                          minRows={2}
-                          placeholder={t(
-                            "Ask about your network or type @ to mention…",
-                            "دربارهٔ شبکه بپرس یا با @ منشن کن…",
-                          )}
+                          minRows={1}
+                          placeholder={t("Message Relay…", "پیام به Relay…")}
                           aria-label={t("Message", "پیام")}
                           value={text}
                           onValueChange={draftText}
@@ -1795,12 +1898,14 @@ function App() {
                             void api("runs/" + running.key + "/cancel", {})
                           }
                         />
-                        <small>
-                          {t(
-                            "Check live data before acting. Changes require approval.",
-                            "داده‌های زنده را بررسی کنید. هر تغییر نیاز به تأیید دارد.",
-                          )}
-                        </small>
+                        {change && (
+                          <small>
+                            {t(
+                              "Check live data before acting. Changes require approval.",
+                              "داده‌های زنده را بررسی کنید. هر تغییر نیاز به تأیید دارد.",
+                            )}
+                          </small>
+                        )}
                       </>
                     )}
                   </div>
@@ -1853,7 +1958,7 @@ function App() {
               </ScrollArea>
             ) : (
               <ScrollArea className="page" key={section}>
-                <div className="workspace">
+                <div className="workspace" data-page={section}>
                   <h1>
                     {links.find((x) => x[0] === section)?.[2] ??
                       t("Conversation", "گفت‌وگو")}
@@ -1874,14 +1979,18 @@ function App() {
                     ))}
                   {section === "manage" && (
                     <>
-                      <B onClick={() => go("chat", key)}>
+                      <B variant="ghost" onClick={() => go("chat", key)}>
+                        <ArrowLeft />
                         {t("Back", "بازگشت")}
                       </B>
                       {allChats
                         .filter((c) => c.key === key)
                         .map((c) => (
-                          <div key={key} className="stack">
-                            <h2>{titleFor(c)}</h2>
+                          <div key={key} className="stack manage-chat">
+                            <h2>
+                              <Peer id={key} />
+                              <bdi>{titleFor(c)}</bdi>
+                            </h2>
                             {c.titleMode === "failed" && (
                               <small role="status">
                                 {t(
@@ -1892,6 +2001,7 @@ function App() {
                             )}
                             {c.head && (
                               <B
+                                variant="ghost"
                                 disabled={
                                   c.titleMode === "generating" &&
                                   Date.now() - (c.titleStarted ?? 0) < 90000
@@ -1900,6 +2010,7 @@ function App() {
                                   mutate("chats/" + key + "/title", {})
                                 }
                               >
+                                <Sparkles />
                                 {t(
                                   "Generate title with AI",
                                   "ساخت عنوان با هوش مصنوعی",
@@ -1907,6 +2018,7 @@ function App() {
                               </B>
                             )}
                             <B
+                              variant="ghost"
                               onClick={async () => {
                                 const history: Row[] = await api(
                                   "chats/" + key,
@@ -1917,16 +2029,22 @@ function App() {
                                 go("agents");
                               }}
                             >
+                              <Workflow />
                               {t(
                                 "Review last prompt as agent",
                                 "بازبینی آخرین درخواست برای ساخت عامل",
                               )}
                             </B>
                             {Object.entries({
-                              pinned: t("Toggle pin", "تغییر سنجاق"),
-                              archived: t("Toggle archive", "تغییر بایگانی"),
+                              pinned: c.pinned
+                                ? t("Unpin", "برداشتن سنجاق")
+                                : t("Pin", "سنجاق کردن"),
+                              archived: c.archived
+                                ? t("Unarchive", "خروج از بایگانی")
+                                : t("Archive", "بایگانی"),
                             }).map(([field, name]) => (
                               <B
+                                variant="ghost"
                                 key={field}
                                 onClick={() =>
                                   mutate(
@@ -1936,6 +2054,7 @@ function App() {
                                   )
                                 }
                               >
+                                {field === "pinned" ? <Pin /> : <Archive />}
                                 {name}
                               </B>
                             ))}
@@ -1957,6 +2076,7 @@ function App() {
                               ]}
                             />
                             <B
+                              variant="ghost"
                               onClick={async () => {
                                 const title = await ask(
                                   t("Rename", "تغییر عنوان"),
@@ -1970,9 +2090,11 @@ function App() {
                                   );
                               }}
                             >
+                              <PenLine />
                               {t("Rename", "تغییر عنوان")}
                             </B>
                             <B
+                              variant="ghost"
                               onClick={async () => {
                                 const instructions = await ask(
                                   t("Chat instructions", "دستورهای چت"),
@@ -1986,39 +2108,45 @@ function App() {
                                   );
                               }}
                             >
+                              <Text />
                               {t("Instructions", "دستورها")}
                             </B>
-                            {["json", "md"].map((ext) => (
-                              <B
-                                key={ext}
-                                onClick={async () => {
-                                  let data: Row[] = await api("chats/" + key);
-                                  while (
-                                    data.length &&
-                                    data.length % 150 === 0
-                                  ) {
-                                    const page = await previous(data, key);
-                                    if (!page.length) break;
-                                    data = [...page, ...data];
-                                  }
-                                  download(
-                                    "relay." + ext,
-                                    ext === "json"
-                                      ? JSON.stringify(data, null, 2)
-                                      : data
-                                          .map(
-                                            (r) => r.input + "\n\n" + r.output,
-                                          )
-                                          .join("\n\n"),
-                                  );
-                                }}
-                              >
-                                <Download />
-                                {ext}
-                              </B>
-                            ))}
+                            <div className="export-chat">
+                              {["json", "md"].map((ext) => (
+                                <B
+                                  variant="ghost"
+                                  key={ext}
+                                  onClick={async () => {
+                                    let data: Row[] = await api("chats/" + key);
+                                    while (
+                                      data.length &&
+                                      data.length % 150 === 0
+                                    ) {
+                                      const page = await previous(data, key);
+                                      if (!page.length) break;
+                                      data = [...page, ...data];
+                                    }
+                                    download(
+                                      "relay." + ext,
+                                      ext === "json"
+                                        ? JSON.stringify(data, null, 2)
+                                        : data
+                                            .map(
+                                              (r) =>
+                                                r.input + "\n\n" + r.output,
+                                            )
+                                            .join("\n\n"),
+                                    );
+                                  }}
+                                >
+                                  <Download />
+                                  {ext}
+                                </B>
+                              ))}
+                            </div>
                             <B
-                              variant="outline"
+                              className="delete-chat"
+                              variant="ghost"
                               onClick={async () => {
                                 if (
                                   confirm(

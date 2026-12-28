@@ -300,8 +300,11 @@ export function Settings({
       <div className="stack usage">
         <section className="sheet stack">
           <h2>
-            {t("Requests this month", "درخواست‌های این ماه")} · {state.requests}{" "}
-            / {state.policy.limit}
+            {t("Requests this month", "درخواست‌های این ماه")}
+            <bdi dir="ltr">
+              <strong>{state.requests.toLocaleString("en-US")}</strong> /{" "}
+              {state.policy.limit.toLocaleString("en-US")}
+            </bdi>
           </h2>
           <Meter value={state.requests} limit={state.policy.limit} />
           <p role="status">

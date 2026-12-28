@@ -156,7 +156,11 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
       : null;
   if (!running && !steps.length && !row.evidence.length) return null;
   return (
-    <ChainOfThought defaultOpen={running || calls.length > 0} className="trace">
+    <ChainOfThought
+      key={row.status === "done" ? "summary" : "progress"}
+      defaultOpen={row.status !== "done"}
+      className="trace"
+    >
       <ChainOfThoughtHeader>
         {running ? (
           <ThinkingLoader
@@ -171,7 +175,10 @@ export function Trace({ row, progress }: { row: Row; progress: string }) {
             {calls.length > 0 && (
               <small>
                 {" "}
-                · {number(calls.length)} {t("tool calls", "فراخوانی ابزار")}
+                · {number(calls.length)}{" "}
+                {calls.length === 1
+                  ? t("tool call", "فراخوانی ابزار")
+                  : t("tool calls", "فراخوانی ابزار")}
               </small>
             )}
             {tokens != null && (

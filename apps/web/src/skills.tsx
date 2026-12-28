@@ -9,8 +9,27 @@ import { TextField } from "@/components/affect/text-field";
 import { Checkbox } from "@/components/affect/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { reads } from "../../../packages/core/catalog";
-import { Blocks, Download, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Activity,
+  Cable,
+  Route,
+  ShieldCheck,
+  Settings2,
+  Blocks,
+  Download,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
+
+const icons: Record<string, typeof Blocks> = {
+  system: Activity,
+  links: Cable,
+  routes: Route,
+  vpn: ShieldCheck,
+  config: Settings2,
+};
 
 type Skill = State["skills"][number];
 
@@ -312,77 +331,85 @@ export function Skills({
         <p role="status">{t("No matching skills.", "مهارتی پیدا نشد.")}</p>
       )}
       <div className="skill-grid">
-        {visible.map((s) => (
-          <article key={s.id} className="sheet" data-skill={s.id}>
-            <h3 className="row">
-              <Blocks />
-              <bdi>{t(s.name, s.fa)}</bdi> <small>v{s.version}</small>
-              {s.group === "custom" && (
-                <small className="skill-tag">{t("Personal", "شخصی")}</small>
-              )}
-            </h3>
-            <p dir="auto">{t(s.instruction, s.descriptionFa)}</p>
-            <div className="skill-tools">
-              {s.tools.map((tool) => (
-                <code key={tool}>{tool}</code>
-              ))}
-            </div>
-            <div className="row">
-              {s.enabled === null ? (
-                <B
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => update(s.id, true)}
-                >
-                  <Download />
-                  {t("Install", "نصب")}
-                </B>
-              ) : (
-                <>
-                  {s.enabled && (
-                    <B disabled={busy} onClick={() => useSkill(s.id)}>
-                      {t("Use in chat", "استفاده در چت")}
-                    </B>
-                  )}
+        {visible.map((s) => {
+          const Icon = icons[s.group] ?? Blocks;
+          return (
+            <article
+              key={s.id}
+              className="sheet"
+              data-group={s.group}
+              data-skill={s.id}
+            >
+              <h3 className="row">
+                <Icon />
+                <bdi>{t(s.name, s.fa)}</bdi> <small>v{s.version}</small>
+                {s.group === "custom" && (
+                  <small className="skill-tag">{t("Personal", "شخصی")}</small>
+                )}
+              </h3>
+              <p dir="auto">{t(s.instruction, s.descriptionFa)}</p>
+              <div className="skill-tools">
+                {s.tools.map((tool) => (
+                  <code key={tool}>{tool}</code>
+                ))}
+              </div>
+              <div className="row">
+                {s.enabled === null ? (
                   <B
                     variant="outline"
                     disabled={busy}
-                    onClick={() => update(s.id, !s.enabled)}
+                    onClick={() => update(s.id, true)}
                   >
-                    {s.enabled
-                      ? t("Disable", "غیرفعال‌سازی")
-                      : t("Enable", "فعال‌سازی")}
+                    <Download />
+                    {t("Install", "نصب")}
                   </B>
-                  {s.group === "custom" && (
+                ) : (
+                  <>
+                    {s.enabled && (
+                      <B disabled={busy} onClick={() => useSkill(s.id)}>
+                        {t("Use in chat", "استفاده در چت")}
+                      </B>
+                    )}
                     <B
                       variant="outline"
                       disabled={busy}
-                      onClick={() => edit(s)}
+                      onClick={() => update(s.id, !s.enabled)}
                     >
-                      <Pencil />
-                      {t("Edit", "ویرایش")}
+                      {s.enabled
+                        ? t("Disable", "غیرفعال‌سازی")
+                        : t("Enable", "فعال‌سازی")}
                     </B>
-                  )}
-                  <B
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      if (s.group === "custom") {
-                        setError(false);
-                        remove(s);
-                      } else void update(s.id, null);
-                    }}
-                  >
-                    <Trash2 />
-                    {s.group === "custom"
-                      ? t("Delete", "حذف")
-                      : t("Uninstall", "حذف")}
-                  </B>
-                </>
-              )}
-            </div>
-          </article>
-        ))}
+                    {s.group === "custom" && (
+                      <B
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => edit(s)}
+                      >
+                        <Pencil />
+                        {t("Edit", "ویرایش")}
+                      </B>
+                    )}
+                    <B
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        if (s.group === "custom") {
+                          setError(false);
+                          remove(s);
+                        } else void update(s.id, null);
+                      }}
+                    >
+                      <Trash2 />
+                      {s.group === "custom"
+                        ? t("Delete", "حذف")
+                        : t("Uninstall", "حذف")}
+                    </B>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </div>
   );

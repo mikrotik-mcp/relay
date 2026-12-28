@@ -223,6 +223,9 @@ test("network context follows the selected router and exits change mode", async 
   await page.goto("/chat");
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
   await page.locator("input[type=password]").press("Enter");
+  const toggle = page.getByRole("button", { name: "Network context" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
   const context = page.getByRole("region", { name: "Network context" });
   await expect(
     context.getByRole("button", { name: "lab-edge" }),
@@ -331,6 +334,9 @@ test("kit field dialogs, bidirectional composition and tool history work in Pers
   await input.press("Enter");
   await expect(page.locator(".answer")).toContainText("17%");
   await page.reload();
+  const details = page.locator(".trace button").first();
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await details.click();
   const tool = page.locator(".trace .result");
   await expect(tool).toHaveAttribute("data-state", "success");
   await tool.locator("button").first().click();
@@ -362,4 +368,41 @@ test("streamed proposal can be rejected without a write", async ({ page }) => {
   await expect(card).toHaveAttribute("data-state", "denied");
   await page.reload();
   await expect(card).toHaveAttribute("data-state", "denied");
+});
+
+test("conversation previews, the navigation rail and the history toggle keep the active chat", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1125, height: 820 });
+  await page.goto("/chat");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const input = "CPU lab-edge " + Date.now();
+  await page.locator("textarea").fill(input);
+  await page.locator("textarea").press("Enter");
+  await expect(page.locator(".answer")).toContainText("17%");
+  const active = page.locator('aside [role="treeitem"][aria-selected="true"]');
+  await expect(active.locator(".preview")).toHaveText(input);
+  await expect(active.locator(".peer")).toHaveAttribute(
+    "src",
+    (await page.locator("header .peer").getAttribute("src")) as string,
+  );
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  await expect(page.locator("aside")).toHaveCount(0);
+  const rail = page.getByRole("navigation", { name: "Workspace" });
+  await rail.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator(".settings")).toBeVisible();
+  await rail.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.locator(".question")).toContainText(input);
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.locator("aside input")).toBeFocused();
+  await active.hover();
+  await active.getByRole("button").click();
+  await page
+    .locator(".conversation-actions")
+    .getByRole("button", { name: "Manage chat" })
+    .click();
+  await expect(page.locator(".manage-chat")).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(active.locator(".preview")).toHaveText(input);
 });

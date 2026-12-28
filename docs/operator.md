@@ -6,6 +6,14 @@ Keep this preview on a private host. The generated owner has an Argon2 password 
 
 The owner can create viewers and operators and disable accounts in Settings. Login names are unique. Each account has private history, files, usage and schedules. The owner shares individual connections with a restricted device list. The underlying upstream credential is copied into an authenticated, separately encrypted grant. Issue a dedicated least-privilege upstream identity for each operator. Revoking the grant removes that copy. Editing or removing the original connection revokes member grants. Regrant explicitly after rotating it. Logout invalidates the member's sessions. The master key must remain stable until every credential can be re-entered or re-encrypted. There is no automatic master key rollover.
 
+## Navigate the workspace
+
+Use the icon rail to switch sections. On small screens, open **Menu** to reach the rail and conversation list. **Chat** restores the last selected conversation. Use **+** by the search field to start a new one. Press **Ctrl/⌘ K** to search and **Ctrl/⌘ B** to toggle the conversation list.
+
+The list shows up to 100 characters of the latest prompt on each conversation’s active branch. Hide it before screen sharing if your prompts contain private details. Open a row’s **…** menu to rename or manage the conversation. **Archive** shows archived chats.
+
+In chat, use **Network context** in the top bar to inspect the selected router. Finished replies keep charts visible. Expand **Run details** to inspect the tool calls and their results. In the message bar, **+** attaches a file, **@** selects routers or tools, the waveform opens **Voice Agent**, and the microphone dictates text.
+
 ## Real services
 
 Set DEMO=false and recreate the web and worker containers after changing deployment variables. Existing demo history remains in its original database. Use a separate deployment and new secrets for real data.
