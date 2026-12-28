@@ -8,8 +8,43 @@ export const alias = z
   .max(63);
 export const identityName = z.string().regex(/^[a-zA-Z0-9_.-]{1,63}$/);
 export const label = z.string().trim().min(1).max(100);
+export const modelSpec = z.strictObject({
+  id: label,
+  name: z.string().trim().max(100).default(""),
+  context: z.number().int().positive().max(10000000).optional(),
+  output: z.number().int().positive().max(10000000).optional(),
+  effort: z
+    .enum(["off", "none", "minimal", "low", "medium", "high", "xhigh", "max"])
+    .optional(),
+  images: z.boolean(),
+});
+export type ModelSpec = z.infer<typeof modelSpec>;
 export const profile = z.strictObject({
   name: label,
+  brand: z
+    .string()
+    .regex(/^[a-z-]{1,32}$/)
+    .optional(),
+  providerId: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,80}$/)
+    .optional(),
+  models: z
+    .array(modelSpec)
+    .max(100)
+    .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+    .optional(),
+  headers: z
+    .record(
+      z
+        .string()
+        .regex(
+          /^(?:authorization|x-(?!forwarded|real-ip|original|rewrite|http-method|relay)[a-z0-9-]{1,64})$/i,
+        ),
+      z.string().regex(/^[ -~]{1,2048}$/),
+    )
+    .refine((v) => Object.keys(v).length <= 12)
+    .optional(),
   adapter: z.enum(["openai", "responses", "anthropic", "google", "mcp"]),
   url: z.url().max(512),
   model: z.string().max(100),

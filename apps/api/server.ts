@@ -347,6 +347,20 @@ app.get("/api/state", async (c) => {
     login: scope.split("/")[1],
     profiles,
     subscription,
+    ...(c.get("role") === "admin"
+      ? {
+          providerUrls: (process.env.PROVIDER_URLS || "")
+            .split(",")
+            .filter((raw) => {
+              try {
+                endpoint(raw, "openai");
+                return true;
+              } catch {
+                return false;
+              }
+            }),
+        }
+      : {}),
     chats: await rows("chat"),
     folders: await rows("folder"),
     instructions:
@@ -485,19 +499,87 @@ app.post("/api/devices/:id/check", async (c) => {
   }
   return c.json(result);
 });
+// Fetch the public catalog only on demand. Search terms stay in the browser.
+app.get("/api/acp-registry", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const r = await fetch(
+    "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
+    { redirect: "error", signal: AbortSignal.timeout(8000) },
+  );
+  if (!r.ok || !r.body) return c.body(null, 502);
+  const reader = r.body.getReader(),
+    chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 4_000_000) throw Error("size");
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel();
+  }
+  const data = z
+    .object({
+      agents: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          version: z.string().optional(),
+          repository: z.string().optional(),
+          description: z.string().optional(),
+        }),
+      ),
+    })
+    .parse(JSON.parse(Buffer.concat(chunks).toString()));
+  return c.json(data.agents);
+});
+const profileInput = profile.extend({
+  key: z.uuid().optional(),
+  keepKey: z.boolean().optional(),
+  keepHeaders: z.array(z.string()).max(12).optional(),
+});
+async function readProfile(scope: string, raw: unknown) {
+  const { key = uid(), keepKey, keepHeaders, ...p } = profileInput.parse(raw);
+  endpoint(p.url, p.adapter);
+  if (p.adapter === "mcp" && (p.headers || p.models || p.providerId))
+    throw Error("profile");
+  if (keepKey || keepHeaders?.length) {
+    const old = await connection(scope, key);
+    if (old.url !== p.url || old.adapter !== p.adapter) throw Error("profile");
+    if (keepKey) p.secret = old.secret;
+    for (const name of keepHeaders ?? []) {
+      if (!Object.hasOwn(old.headers ?? {}, name)) throw Error("profile");
+      (p.headers ??= {})[name] = old.headers![name]!;
+    }
+    profile.parse(p);
+  }
+  return { ...p, key };
+}
+app.post("/api/provider-models", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const p = await readProfile(c.get("scope"), await c.req.json());
+  if (p.adapter === "mcp") return c.body(null, 400);
+  return c.json({ models: await discover({ ...p, revision: uid() }) });
+});
 app.post("/api/profiles", async (c) => {
   if (c.get("role") !== "admin") return c.body(null, 403);
-  const scope = c.get("scope"),
-    { key = uid(), ...p } = profile
-      .extend({ key: z.uuid().optional() })
-      .parse(await c.req.json());
-  endpoint(p.url, p.adapter);
+  const scope = c.get("scope");
+  const { key, headers, ...p } = await readProfile(scope, await c.req.json());
   if (
     (p.clientId || p.issuer || p.oauthScope) &&
     !(p.adapter === "mcp" && p.issuer && p.clientId && p.oauthScope && p.secret)
   )
     return c.body(null, 400);
-  if (p.adapter !== "mcp" && !p.model.trim()) return c.body(null, 400);
+  if (
+    p.adapter !== "mcp" &&
+    (!p.model.trim() ||
+      (p.models?.length && !p.models.some((m) => m.id === p.model)))
+  )
+    return c.body(null, 400);
+  const names = Object.keys(headers ?? {});
   if (await get(scope, "profile", key))
     await entries.deleteMany({
       scope: { $ne: scope, $regex: "^" + scope.split("/")[0] + "/" },
@@ -506,7 +588,11 @@ app.post("/api/profiles", async (c) => {
     });
   await save(scope, "profile", key, {
     ...p,
-    secret: await encrypt(p.secret, scope + key),
+    headerNames: names,
+    secret: await encrypt(
+      names.length ? JSON.stringify({ secret: p.secret, headers }) : p.secret,
+      scope + key,
+    ),
     revision: uid(),
   });
   return c.json({ key });

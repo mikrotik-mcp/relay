@@ -20,6 +20,10 @@ export async function decrypt(token: string, context: string) {
   );
 }
 const localMcp = "http://127.0.0.1:8000/mcp";
+const localModels = new Set([
+  "http://127.0.0.1:11434/v1",
+  "http://127.0.0.1:1234/v1",
+]);
 export function endpoint(raw: string, kind: string) {
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -35,7 +39,7 @@ export function endpoint(raw: string, kind: string) {
     url.hash
   )
     throw Error("endpoint");
-  if (kind === "mcp" && raw === localMcp) return url;
+  if (kind === "mcp" ? raw === localMcp : localModels.has(raw)) return url;
   if (!isIP(host)) {
     if (
       url.hostname === "mikrotik-mcp" &&
@@ -66,12 +70,17 @@ export function endpoint(raw: string, kind: string) {
 export function transport(p: Profile) {
   if (p.key === planKey) return localRequest;
   if (p.key !== "demo" && p.key !== "lab") endpoint(p.url, p.adapter);
-  return pinned(p.url, p.adapter === "mcp");
+  return pinned(p.url, p.adapter === "mcp", p.headers);
 }
-export function pinned(url: string, internal = false) {
+export function pinned(
+  url: string,
+  internal = false,
+  extra?: Record<string, string>,
+) {
   const base = new URL(url);
   const bridge =
-    internal && url === localMcp && process.env.MCP_HOST_BRIDGE === "true";
+    (internal ? url === localMcp : localModels.has(url)) &&
+    process.env.MCP_HOST_BRIDGE === "true";
   return Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(input instanceof Request ? input.url : input);
@@ -84,6 +93,15 @@ export function pinned(url: string, internal = false) {
         )
       )
         throw Error("endpoint");
+      if (extra) {
+        const headers = new Headers(
+          init?.headers ??
+            (input instanceof Request ? input.headers : undefined),
+        );
+        for (const [name, value] of Object.entries(extra))
+          headers.set(name, value);
+        init = { ...init, headers };
+      }
       const options = {
         ...init,
         redirect: "error" as const,
@@ -149,11 +167,15 @@ export async function connection(scope: string, k: string): Promise<Profile> {
   }
   const doc = await get(scope, "profile", k);
   if (!doc) throw Error("profile");
-  const { revision, ...data } = doc.data;
+  const { revision, headerNames, ...data } = doc.data;
+  const clear = await decrypt(doc.data.secret, scope + k);
+  const credentials = headerNames?.length
+    ? JSON.parse(clear)
+    : { secret: clear };
   return {
     ...profile.parse({
       ...data,
-      secret: await decrypt(doc.data.secret, scope + k),
+      ...credentials,
     } as object),
     key: k,
     revision,
