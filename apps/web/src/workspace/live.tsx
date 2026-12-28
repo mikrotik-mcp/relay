@@ -1,3 +1,4 @@
+import { languageFor } from "../asr";
 import { useState, useRef, useEffect } from "react";
 import { Dialog } from "radix-ui";
 import {
@@ -79,8 +80,11 @@ export default function Live({
     : server && selected
       ? [{ mcp, revision: server.revision, devices: [selected], tools: [] }]
       : [];
+  const speechCode = languageFor(prefs.lang)?.code;
   const [lang, language] = useState(
-    prefs.lang === "interface" ? document.documentElement.lang : prefs.lang,
+    speechCode === "fa" || speechCode === "en"
+      ? speechCode
+      : document.documentElement.lang,
   );
   const [status, set] = useState<"idle" | "connecting" | "active" | "ended">(
     "idle",

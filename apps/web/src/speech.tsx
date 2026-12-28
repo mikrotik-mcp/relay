@@ -1,6 +1,8 @@
+import { languageFor } from "./asr";
 import { lazy, Suspense, useState } from "react";
 import { Input, Button as B, Pick, useLang } from "./ui";
 
+const ModelLibrary = lazy(() => import("./workspace/asr-models"));
 const Devices = lazy(() => import("./workspace/devices"));
 const defaults = {
   mic: "",
@@ -17,7 +19,8 @@ function valid(p: Speech, demo: boolean) {
     [p.mic, p.voice].some(
       (value) => typeof value !== "string" || value.length > 512,
     ) ||
-    !["interface", "en", "fa"].includes(p.lang) ||
+    (!["interface", "en", "fa"].includes(p.lang) &&
+      (p.engine !== "tiny" || !languageFor(p.lang))) ||
     !["draft", "chat"].includes(p.mode)
   )
     return false;
@@ -68,6 +71,7 @@ export function SpeechSettings({
 }) {
   const t = useLang();
   const [p, set] = useState(() => preferences(login, demo));
+  const [available, ready] = useState(false);
   const [saved, done] = useState(false);
   const custom = ["local", "cloud"].includes(p.engine);
   function edit(fields: Partial<Speech>) {
@@ -80,7 +84,14 @@ export function SpeechSettings({
       <Pick
         label={t("Speech model", "مدل گفتار")}
         value={p.engine}
-        set={(engine) => edit({ engine, url: "", model: "" })}
+        set={(engine) =>
+          edit({
+            engine,
+            url: "",
+            model: "",
+            lang: ["interface", "fa", "en"].includes(p.lang) ? p.lang : "fa",
+          })
+        }
         options={[
           ["tiny", "Telegram TinyASR · " + t("On device", "روی دستگاه")],
           ["local", t("Custom local model", "مدل محلی دلخواه")],
@@ -92,12 +103,13 @@ export function SpeechSettings({
       />
       {p.engine === "tiny" && (
         <>
-          <p>
-            {t(
-              "English and Persian run in this browser. The first use loads about 32 MB from Relay. Microphone audio stays on this device.",
-              "فارسی و انگلیسی در همین مرورگر پردازش می‌شوند. بار اول حدود ۳۲ مگابایت از Relay دریافت می‌شود. صدا روی دستگاه شما می‌ماند.",
-            )}
-          </p>
+          <Suspense>
+            <ModelLibrary
+              selected={p.lang}
+              select={(lang) => edit({ lang, voice: "" })}
+              ready={ready}
+            />
+          </Suspense>
           <small dir="ltr">
             <a href="/tinyasr/LICENSE.txt">TinyASR · GPLv3+</a> ·{" "}
             <a href="/tinyasr/Silero.txt">Silero VAD · MIT</a>
@@ -140,16 +152,18 @@ export function SpeechSettings({
           </small>
         </>
       )}
-      <Pick
-        label={t("Speech language", "زبان گفتار")}
-        value={p.lang}
-        set={(lang) => edit({ lang })}
-        options={[
-          ["interface", t("Match interface", "همان زبان رابط")],
-          ["fa", "فارسی"],
-          ["en", "English"],
-        ]}
-      />
+      {p.engine !== "tiny" && (
+        <Pick
+          label={t("Speech language", "زبان گفتار")}
+          value={p.lang}
+          set={(lang) => edit({ lang })}
+          options={[
+            ["interface", t("Match interface", "همان زبان رابط")],
+            ["fa", "فارسی"],
+            ["en", "English"],
+          ]}
+        />
+      )}
       <Pick
         label={t("After recognition", "پس از تشخیص")}
         value={p.mode}
@@ -175,7 +189,7 @@ export function SpeechSettings({
       </Suspense>
       <div className="row">
         <B
-          disabled={!valid(p, demo)}
+          disabled={!valid(p, demo) || (p.engine === "tiny" && !available)}
           onClick={() => {
             localStorage.setItem(
               "relay:" + login + ":speech",

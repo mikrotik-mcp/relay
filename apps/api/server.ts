@@ -1,3 +1,4 @@
+import { tinyBase, tinyPacks, bundled } from "../../packages/core/tinyasr";
 import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
 import {
   attach,
@@ -151,6 +152,24 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
   if (Number(await redis.get(key)) > (login ? 24 : 300))
     return c.body(null, 429);
   await next();
+});
+// Only serve known model weights. Browser storage owns installation and deletion.
+app.get("/api/tinyasr/:pack", async (c) => {
+  const pack = tinyPacks.find((p) => p.id === c.req.param("pack"));
+  if (!pack || bundled(pack)) return c.body(null, 404);
+  const signal = AbortSignal.any([
+    c.req.raw.signal,
+    AbortSignal.timeout(180000),
+  ]);
+  const response = await fetch(tinyBase + "models/" + pack.id + ".tzf.gz", {
+    redirect: "error",
+    signal,
+  });
+  if (!response.ok || !response.body) return c.body(null, 502);
+  return c.body(response.body, 200, {
+    "Content-Type": "application/octet-stream",
+    "Content-Length": String(pack.bytes),
+  });
 });
 app.get(
   "/api/live",

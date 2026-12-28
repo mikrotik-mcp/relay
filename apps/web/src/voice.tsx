@@ -1,3 +1,4 @@
+import { languageFor, languageLabel, localVoice, modelBytes } from "./asr";
 import { preferences } from "./speech";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Mic, AudioLines, MicOff, Square } from "lucide-react";
@@ -43,6 +44,7 @@ export function Voice({
   } | null>(null);
   const callbacks = useRef({ send, interrupt, append });
   callbacks.current = { send, interrupt, append };
+  const download = useRef<AbortController | null>(null);
   const attempt = useRef(0),
     lastId = useRef(""),
     spoken = useRef(0),
@@ -77,6 +79,8 @@ export function Voice({
     const s = session.current;
     session.current = null;
     attempt.current++;
+    download.current?.abort();
+    download.current = null;
     lastId.current = "";
     Queue([]);
     utterances.current.clear();
@@ -117,7 +121,7 @@ export function Voice({
     const voices =
       synth
         ?.getVoices()
-        .filter((v) => v.localService && v.lang.startsWith(lang)) ?? [];
+        .filter((v) => v.localService && localVoice(v.lang, lang)) ?? [];
     const voice = voices.find((v) => v.voiceURI === p.voice) ?? voices[0];
     if (!voice) {
       S(
@@ -135,6 +139,7 @@ export function Voice({
     prefs.current = p;
     const lang =
       p.lang === "interface" ? document.documentElement.lang : p.lang;
+    const language = languageFor(lang);
     const direct = p.engine === "local" || p.engine === "cloud";
     const destination = direct
       ? p.model + " · " + new URL(p.url).href
@@ -146,7 +151,12 @@ export function Voice({
     if (
       !confirm(
         destination +
-          (lang === "fa" ? " · فارسی" : " · English") +
+          " · " +
+          (lang === "fa"
+            ? "فارسی"
+            : lang === "en"
+              ? "English"
+              : languageLabel(lang, t("en", "fa") === "fa")) +
           "\n" +
           (direct || p.engine === "vosk"
             ? t(
@@ -169,6 +179,26 @@ export function Voice({
     S(t("Starting speech recognition…", "در حال آماده‌سازی مدل گفتار…"));
     const generation = ++attempt.current;
     O(true);
+    let weights: ArrayBuffer | undefined;
+    if (p.engine === "tiny" && language) {
+      const controller = new AbortController();
+      download.current = controller;
+      try {
+        weights = await modelBytes(language.pack, controller.signal);
+        if (generation !== attempt.current) return;
+        download.current = null;
+      } catch {
+        if (generation !== attempt.current) return;
+        end();
+        S(
+          t(
+            "Download this model in Settings → Voice before dictating.",
+            "ابتدا مدل را از تنظیمات ← گفتار دانلود کنید.",
+          ),
+        );
+        return;
+      }
+    }
     let recording: AudioContext | undefined;
     let stream: MediaStream | undefined;
     try {
@@ -317,12 +347,16 @@ export function Voice({
       if (worker) {
         worker.onerror = failed;
         worker.onmessage = (e) => void receive(e.data).catch(failed);
-        worker.postMessage({
-          init: true,
-          lang,
-          url: direct ? p.url : "",
-          model: direct ? p.model : "",
-        });
+        worker.postMessage(
+          {
+            init: true,
+            lang: language?.code ?? lang,
+            weights,
+            url: direct ? p.url : "",
+            model: direct ? p.model : "",
+          },
+          weights ? [weights] : [],
+        );
         if (p.engine === "tiny") await capture();
       } else if (ws) {
         ws.onclose = failed;

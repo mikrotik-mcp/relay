@@ -9,6 +9,7 @@ COPY packages/core/package.json packages/core/
 
 FROM manifests AS web-build
 RUN bun install --frozen-lockfile
+COPY packages/core/tinyasr.ts packages/core/
 COPY scripts/tinyasr.ts scripts/
 COPY apps/web/public/tinyasr apps/web/public/tinyasr
 RUN bun scripts/tinyasr.ts

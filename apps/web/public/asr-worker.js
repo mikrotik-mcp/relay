@@ -1,7 +1,10 @@
 // TinyASR C ABI, pinned in scripts/tinyasr.ts. One worker owns one session and its WASM heap.
-async function tiny(lang) {
-  async function asset(file, compressed = true) {
-    const response = await fetch("/tinyasr/" + file);
+async function tiny(lang, weights) {
+  async function asset(source, compressed = true) {
+    const response =
+      typeof source === "string"
+        ? await fetch("/tinyasr/" + source)
+        : new Response(source);
     if (!response.ok) throw Error("ASR asset unavailable");
     const data = compressed
       ? new Response(response.body.pipeThrough(new DecompressionStream("gzip")))
@@ -10,7 +13,7 @@ async function tiny(lang) {
   }
   const [wasm, model, vad] = await Promise.all([
     asset("runtime.wasm", false),
-    asset(lang === "fa" ? "fa.bin" : "en-fa.bin"),
+    asset(weights),
     asset("vad.bin"),
   ]);
   const { instance } = await WebAssembly.instantiate(wasm, {
@@ -113,7 +116,7 @@ self.onmessage = async ({ data }) => {
     if (data.init) {
       if (data.url) push = remote(data.url, data.model, data.lang);
       else {
-        loading = tiny(data.lang);
+        loading = tiny(data.lang, data.weights);
         push = await loading;
         postMessage({ ready: true });
       }

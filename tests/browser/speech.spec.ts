@@ -216,3 +216,83 @@ test("Voice Agent streams Persian captions and PCM, reports MCP activity and rel
   ).toBe("ended");
   await expect(page.locator("textarea")).toHaveValue("Keep my draft");
 });
+
+test("TinyASR installs one shared model, reuses it and deletes only its browser copy", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const tab = page.getByRole("button", { name: "Voice", exact: true });
+  await tab.click();
+  const library = page.locator(".asr-library");
+  const shared = library.locator('[data-model="en-fa"]');
+  await expect(library.locator(".asr-pack")).toHaveCount(38);
+  const search = library.locator('input[type="search"]');
+  await search.fill("العربية");
+  await expect(
+    library.locator('[data-model="ar"] .asr-langs button'),
+  ).toHaveCount(12);
+  await search.fill("English");
+  let requests = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/tinyasr/en-fa.bin")) requests++;
+  });
+  const remove = shared.getByText("Delete", { exact: true });
+  await shared.getByText("Download", { exact: true }).click();
+  await expect(remove).toBeVisible({ timeout: 8000 });
+  await shared.getByRole("button", { name: "English", exact: true }).click();
+  await page.getByText("Save voice settings").click();
+  await page.goto("/chat");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  await expect(page.locator(".voice")).toHaveText("Listening…", {
+    timeout: 8000,
+  });
+  expect(requests).toBe(1);
+  await page.getByRole("button", { name: "End voice" }).click();
+  await expect(page.locator(".voice")).toHaveCount(0);
+  await page.goto("/settings");
+  await tab.click();
+  await library.getByText("Downloaded", { exact: true }).click();
+  await expect(library.locator(".asr-pack")).toHaveCount(1);
+  page.once("dialog", (d) => d.dismiss());
+  await remove.click();
+  await expect(remove).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await remove.click();
+  await expect(library.locator(".asr-pack")).toHaveCount(0);
+  await page.reload();
+  await tab.click();
+  await expect(shared.getByText("Download", { exact: true })).toBeVisible();
+  await expect(library).toContainText("0 / 38");
+});
+
+test("cancelled or invalid TinyASR downloads never become selectable", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  const library = page.locator(".asr-library");
+  const pack = library.locator('[data-model="fr-de"]');
+  await library.locator("input").fill("German");
+  const button = pack.getByText("Download", { exact: true });
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
+  await page.route("**/api/tinyasr/fr-de", async (route) => {
+    await wait;
+    await route.fulfill({ body: "incomplete" });
+  });
+  await button.click();
+  await pack.getByText(/Cancel/).click();
+  release();
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(library.getByRole("alert")).toBeVisible();
+  await expect(pack.getByRole("button", { name: "German" })).toBeDisabled();
+  await expect(library).toContainText("0 / 38");
+  const invalid = await page.request.get("/api/tinyasr/not-a-model");
+  expect(invalid.status()).toBe(404);
+});

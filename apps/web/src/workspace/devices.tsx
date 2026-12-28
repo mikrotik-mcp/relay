@@ -1,3 +1,4 @@
+import { localVoice } from "../asr";
 import { useEffect, useRef, useState } from "react";
 import {
   MicSelector,
@@ -55,7 +56,7 @@ export default function Devices({
       load(
         window.speechSynthesis
           ?.getVoices()
-          .filter((v) => v.localService && v.lang.startsWith(lang)) ?? [],
+          .filter((v) => v.localService && localVoice(v.lang, lang)) ?? [],
       );
     refresh();
     window.speechSynthesis?.addEventListener("voiceschanged", refresh);
