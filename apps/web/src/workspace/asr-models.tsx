@@ -82,9 +82,13 @@ export default function ModelLibrary({
       transfer.current?.abort();
     };
   }, [unavailable]);
-  const usable = !!active && (bundled(active) || models.includes(active));
+  const usable =
+    selected === "detect"
+      ? models.length > 0
+      : !!active && (bundled(active) || models.includes(active));
   useEffect(() => ready(usable), [ready, usable]);
   const options: [string, string][] = [
+    ["detect", t("Auto-detect", "تشخیص خودکار")],
     ["interface", t("Match interface", "همان زبان رابط")],
   ];
   for (const { pack, choices } of rows) {
@@ -154,13 +158,27 @@ export default function ModelLibrary({
         set={select}
         options={options}
       />
-      {!usable && (
+      {selected === "detect" ? (
         <small role="status">
-          {t(
-            "Download the selected model or choose another language.",
-            "مدل زبان انتخابی را دانلود یا زبان دیگری انتخاب کنید.",
-          )}
+          {models.length
+            ? t(
+                "Each recording starts by identifying the language from your downloaded models.",
+                "در شروع هر ضبط، زبان گفتار از بین مدل‌های دانلودشده تشخیص داده می‌شود.",
+              )
+            : t(
+                "Download a model to start automatic detection.",
+                "برای تشخیص خودکار، ابتدا یک مدل دانلود کنید.",
+              )}
         </small>
+      ) : (
+        !usable && (
+          <small role="status">
+            {t(
+              "Download the selected model or choose another language.",
+              "مدل زبان انتخابی را دانلود یا زبان دیگری انتخاب کنید.",
+            )}
+          </small>
+        )
       )}
       <section className="asr-library" aria-label="TinyASR">
         <div className="asr-title">
@@ -173,8 +191,8 @@ export default function ModelLibrary({
         </div>
         <p>
           {t(
-            "Download a model, select a language and save. Models are shared by users of this browser. Audio stays on this device.",
-            "مدل را دانلود کنید، زبان را انتخاب و تنظیمات را ذخیره کنید. مدل‌ها بین کاربران این مرورگر مشترک‌اند. صدا روی دستگاه می‌ماند.",
+            "Download the models you need and save. Models are shared by users of this browser. Audio stays on this device.",
+            "مدل‌های موردنیاز را دانلود و تنظیمات را ذخیره کنید. مدل‌ها بین کاربران این مرورگر مشترک‌اند. صدا روی دستگاه می‌ماند.",
           )}
         </p>
         <div className="asr-tools">

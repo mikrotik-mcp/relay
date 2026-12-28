@@ -80,7 +80,8 @@ export default function Live({
     : server && selected
       ? [{ mcp, revision: server.revision, devices: [selected], tools: [] }]
       : [];
-  const speechCode = languageFor(prefs.lang)?.code;
+  const speechCode =
+    prefs.lang === "detect" ? "fa" : languageFor(prefs.lang)?.code;
   const [lang, language] = useState(
     speechCode === "fa" || speechCode === "en"
       ? speechCode

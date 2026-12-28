@@ -103,7 +103,14 @@ export default function Devices({
       )}
       <Sample key={mic} mic={mic} />
       <h3>{t("Local playback voice", "صدای محلی پاسخ")}</h3>
-      {mobile ? (
+      {lang === "detect" ? (
+        <small>
+          {t(
+            "Playback follows the detected language when a local voice is available.",
+            "در صورت وجود صدای محلی، پاسخ به زبان تشخیص‌داده‌شده خوانده می‌شود.",
+          )}
+        </small>
+      ) : mobile ? (
         <VoiceSelector open={dialog} onOpenChange={set}>
           <VoiceSelectorTrigger asChild>
             <B variant="outline">{selected.name}</B>
@@ -133,7 +140,7 @@ export default function Devices({
           onValueChange={(voice) => change({ voice })}
         />
       )}
-      {!voices.length && (
+      {lang !== "detect" && !voices.length && (
         <small>
           {t(
             "No offline voice installed for this language. Responses will be text only.",

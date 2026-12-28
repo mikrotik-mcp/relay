@@ -1,5 +1,12 @@
-import { languageFor, languageLabel, localVoice, modelBytes } from "./asr";
-import { preferences } from "./speech";
+import {
+  detectionLanguages,
+  installedModels,
+  languageFor,
+  languageLabel,
+  localVoice,
+  modelBytes,
+} from "./asr";
+import { defaults, preferences } from "./speech";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Mic, AudioLines, MicOff, Square } from "lucide-react";
 import { Button as B, useLang, type Row } from "./ui";
@@ -34,7 +41,9 @@ export function Voice({
   const prefs = useRef<ReturnType<typeof preferences> | null>(null);
   const [on, O] = useState(false),
     [muted, M] = useState(false),
-    [status, S] = useState("");
+    [status, S] = useState(""),
+    [detected, setDetected] = useState("");
+  const caption = detected ? detected + " · " + status : status;
   const session = useRef<{
     audio: AudioContext;
     stream: MediaStream;
@@ -76,6 +85,7 @@ export function Voice({
     setSegments([]);
     setSpeaker(true);
     prefs.current = null;
+    setDetected("");
     const s = session.current;
     session.current = null;
     attempt.current++;
@@ -135,8 +145,20 @@ export function Voice({
     synth.speak(msg);
   }, [on, speaker, last?.key, last?.status, last?.output]);
   async function begin() {
-    const p = preferences(login, demo);
-    prefs.current = p;
+    const generation = ++attempt.current;
+    let p = preferences(login, demo);
+    const candidates = detectionLanguages(
+      p.lang === "detect" ? await installedModels().catch(() => []) : [],
+    );
+    if (generation !== attempt.current) return;
+    const firstUse = p === defaults && !candidates.size;
+    if (firstUse) p = { ...p, lang: "fa" };
+    const automatic = p.lang === "detect";
+    const missing = t(
+      "Download a model in Settings → Voice before dictating.",
+      "ابتدا یک مدل را از تنظیمات ← گفتار دانلود کنید.",
+    );
+    if (automatic && !candidates.size) return S(missing);
     const lang =
       p.lang === "interface" ? document.documentElement.lang : p.lang;
     const language = languageFor(lang);
@@ -152,11 +174,21 @@ export function Voice({
       !confirm(
         destination +
           " · " +
-          (lang === "fa"
-            ? "فارسی"
-            : lang === "en"
-              ? "English"
-              : languageLabel(lang, t("en", "fa") === "fa")) +
+          (firstUse
+            ? t(
+                "No downloaded models. Load Persian for this recording?",
+                "مدلی دانلود نشده است. برای این ضبط مدل فارسی بارگیری شود؟",
+              )
+            : automatic
+              ? t(
+                  "Auto-detect from downloaded models",
+                  "تشخیص خودکار از مدل‌های دانلودشده",
+                )
+              : lang === "fa"
+                ? "فارسی"
+                : lang === "en"
+                  ? "English"
+                  : languageLabel(lang, t("en", "fa") === "fa")) +
           "\n" +
           (direct || p.engine === "vosk"
             ? t(
@@ -177,7 +209,7 @@ export function Voice({
     )
       return;
     S(t("Starting speech recognition…", "در حال آماده‌سازی مدل گفتار…"));
-    const generation = ++attempt.current;
+    prefs.current = p;
     O(true);
     let weights: ArrayBuffer | undefined;
     if (p.engine === "tiny" && language) {
@@ -190,12 +222,7 @@ export function Voice({
       } catch {
         if (generation !== attempt.current) return;
         end();
-        S(
-          t(
-            "Download this model in Settings → Voice before dictating.",
-            "ابتدا مدل را از تنظیمات ← گفتار دانلود کنید.",
-          ),
-        );
+        S(missing);
         return;
       }
     }
@@ -297,6 +324,8 @@ export function Voice({
       }
       async function receive(msg: {
         ready?: boolean;
+        detected?: string;
+        uncertain?: boolean;
         session?: string;
         error?: boolean;
         finished?: boolean;
@@ -307,13 +336,54 @@ export function Voice({
         if (session.current !== current) return;
         if (msg.error) return failed();
         if (msg.finished) return end();
+        if (msg.uncertain) {
+          end();
+          return S(
+            t(
+              "Language unclear. Speak longer or check your downloaded models.",
+              "زبان مشخص نشد. بیشتر صحبت کنید یا مدل‌های دانلودشده را بررسی کنید.",
+            ),
+          );
+        }
+        if (msg.detected && worker) {
+          const match = candidates.get(msg.detected);
+          if (!match) return failed();
+          prefs.current = { ...p, lang: match.key };
+          setDetected(languageLabel(match.key, t("en", "fa") === "fa"));
+          S(t("Loading model…", "در حال بارگیری مدل…"));
+          if (!finishing) current.timeout = setTimeout(failed, 15000);
+          const controller = new AbortController();
+          download.current = controller;
+          try {
+            const bytes = await modelBytes(
+              match.pack,
+              controller.signal,
+              "cached",
+            );
+            if (session.current !== current) return;
+            download.current = null;
+            worker.postMessage(
+              { use: true, lang: match.code, weights: bytes },
+              [bytes],
+            );
+          } catch {
+            if (session.current !== current) return;
+            end();
+            S(missing);
+          }
+          return;
+        }
         if (msg.ready) {
-          start = performance.now();
+          if (!automatic) start = performance.now();
           if (!finishing) clearTimeout(current.timeout);
           id = msg.session ?? id;
           if (p.engine !== "tiny") await capture();
           if (session.current === current && !finishing)
-            S(t("Listening…", "در حال شنیدن…"));
+            S(
+              automatic && prefs.current?.lang === "detect"
+                ? t("Detecting language…", "در حال تشخیص زبان…")
+                : t("Listening…", "در حال شنیدن…"),
+            );
         }
         if (!finishing && !stream?.getAudioTracks()[0]?.enabled) return;
         if (msg.partial?.trim()) {
@@ -350,6 +420,7 @@ export function Voice({
         worker.postMessage(
           {
             init: true,
+            codes: automatic ? [...candidates.keys()] : undefined,
             lang: language?.code ?? lang,
             weights,
             url: direct ? p.url : "",
@@ -443,7 +514,7 @@ export function Voice({
           onClick={() => expand(true)}
         >
           <AudioLines size={16} />
-          <small role="status">{status}</small>
+          <small role="status">{caption}</small>
         </button>
       ) : (
         status && (
@@ -456,7 +527,7 @@ export function Voice({
         <Suspense>
           <Session
             stream={session.current.stream}
-            status={status}
+            status={caption}
             segments={segments}
             busy={busy}
             reply={last?.output ?? ""}

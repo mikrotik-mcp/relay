@@ -4,11 +4,11 @@ import { Input, Button as B, Pick, useLang } from "./ui";
 
 const ModelLibrary = lazy(() => import("./workspace/asr-models"));
 const Devices = lazy(() => import("./workspace/devices"));
-const defaults = {
+export const defaults = {
   mic: "",
   voice: "",
   engine: "tiny",
-  lang: "fa",
+  lang: "detect",
   mode: "draft",
   model: "",
   url: "",
@@ -20,7 +20,7 @@ function valid(p: Speech, demo: boolean) {
       (value) => typeof value !== "string" || value.length > 512,
     ) ||
     (!["interface", "en", "fa"].includes(p.lang) &&
-      (p.engine !== "tiny" || !languageFor(p.lang))) ||
+      (p.engine !== "tiny" || (p.lang !== "detect" && !languageFor(p.lang)))) ||
     !["draft", "chat"].includes(p.mode)
   )
     return false;

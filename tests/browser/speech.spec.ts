@@ -296,3 +296,59 @@ test("cancelled or invalid TinyASR downloads never become selectable", async ({
   const invalid = await page.request.get("/api/tinyasr/not-a-model");
   expect(invalid.status()).toBe(404);
 });
+
+test("Auto-detect uses downloaded models only and keeps the draft intact on silence or deletion", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
+  await page.locator("input[type=password]").press("Enter");
+  const tab = page.getByRole("button", { name: "Voice", exact: true });
+  await tab.click();
+  const pack = page.locator('[data-model="en-fa"]');
+  const save = page.getByText("Save voice settings");
+  await expect(
+    page.getByRole("button", { name: "Speech language · Auto-detect" }),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  await pack.getByText("Download", { exact: true }).click();
+  await expect(save).toBeEnabled({ timeout: 12000 });
+  await save.click();
+
+  const downloads: string[] = [];
+  page.on("request", (r) => {
+    if (/\/tinyasr\/(fa\.bin|en-fa\.bin)|\/api\/tinyasr\//.test(r.url()))
+      downloads.push(r.url());
+  });
+  // Keep the real worker, detector and VAD while silencing Chromium's fake microphone.
+  await page.route("**/pcm.js", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      "process(inputs) {",
+      "process(inputs) { inputs[0][0]?.fill(0);",
+    );
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/chat");
+  const draft = page.locator("textarea");
+  await draft.fill("Existing draft");
+  page.once("dialog", (d) => d.accept());
+  await page.locator(".voice-start").click();
+  await expect(page.locator(".voice")).toHaveText("Detecting language…", {
+    timeout: 12000,
+  });
+  await page.getByRole("button", { name: "End voice" }).click();
+  await expect(page.locator(".voice")).toContainText("Language unclear");
+  await expect(draft).toHaveValue("Existing draft");
+
+  await page.goto("/settings");
+  await tab.click();
+  page.once("dialog", (d) => d.accept());
+  await pack.getByText("Delete", { exact: true }).click();
+  await expect(save).toBeDisabled();
+  await page.goto("/chat");
+  await page.locator(".voice-start").click();
+  await expect(page.locator(".voice")).toContainText("Download a model");
+  await expect(page.locator(".voice-expand")).toHaveCount(0);
+  expect(downloads).toEqual([]);
+});

@@ -1,5 +1,5 @@
 // TinyASR C ABI, pinned in scripts/tinyasr.ts. One worker owns one session and its WASM heap.
-async function tiny(lang, weights) {
+async function engine(weights) {
   async function asset(source, compressed = true) {
     const response =
       typeof source === "string"
@@ -25,6 +25,11 @@ async function tiny(lang, weights) {
     new Uint8Array(x.memory.buffer, p, bytes.length).set(bytes);
     return p;
   }
+  return { x, put, model, vad };
+}
+
+async function tiny(lang, weights) {
+  const { x, put, model, vad } = await engine(weights);
   const m = put(model),
     v = put(vad),
     err = x.tinyasr_alloc(512);
@@ -79,6 +84,65 @@ async function tiny(lang, weights) {
   };
 }
 
+// Replay the original PCM, including a possible flush, after choosing a decoder.
+const pending = [];
+async function detect(codes) {
+  const { x, put, model, vad } = await engine("lid.bin");
+  const handle = x.tinylid_load(put(model), model.length);
+  if (!handle || x.tinylid_set_vad(handle, put(vad), vad.length) !== 0)
+    throw Error("Language detection unavailable");
+  const choices = put(new TextEncoder().encode(codes.join(",") + "\0"));
+  const limit = 16000 * 15;
+  const pcm = x.tinylid_alloc(limit * 4);
+  const speech = x.tinylid_alloc(limit * 4);
+  const result = x.tinylid_alloc(36);
+  let length = 0,
+    selected = false;
+  return (data) => {
+    if (pending.length >= 150) throw Error("Decoder stalled");
+    pending.push(data);
+    if (selected) return;
+    const finish = data === "finish";
+    if (!finish) {
+      const samples = new Float32Array(x.memory.buffer, pcm, limit);
+      for (const sample of data) samples[length++] = sample / 32768;
+      if (length % 16000 !== 0) return;
+    }
+    const seconds =
+      Number(x.tinylid_speech(handle, pcm, length, speech)) / 16000;
+    const last = finish || length >= limit;
+    if (seconds >= 1 || (last && seconds > 0)) {
+      const rc = x.tinylid_detect(
+        handle,
+        pcm,
+        length,
+        choices,
+        result,
+        32,
+        result + 32,
+      );
+      if (rc < 0) throw Error("Language detection failed");
+      const threshold = last || seconds >= 3 ? 0.4 : seconds >= 2 ? 0.75 : 0.85;
+      if (
+        rc === 1 &&
+        new Float32Array(x.memory.buffer, result + 32, 1)[0] >= threshold
+      ) {
+        const bytes = new Uint8Array(x.memory.buffer, result, 32);
+        const detected = new TextDecoder().decode(
+          bytes.subarray(0, bytes.indexOf(0)),
+        );
+        selected = true;
+        postMessage({ detected });
+        return;
+      }
+    }
+    if (last) {
+      selected = true;
+      postMessage({ uncertain: true });
+    }
+  };
+}
+
 function remote(url, model, lang) {
   let finishing = false;
   const socket = new WebSocket(url);
@@ -113,12 +177,16 @@ let push;
 let loading;
 self.onmessage = async ({ data }) => {
   try {
-    if (data.init) {
+    if (data.init || data.use) {
       if (data.url) push = remote(data.url, data.model, data.lang);
       else {
-        loading = tiny(data.lang, data.weights);
+        push = undefined;
+        loading = data.codes
+          ? detect(data.codes)
+          : tiny(data.lang, data.weights);
         push = await loading;
         postMessage({ ready: true });
+        for (const chunk of pending.splice(0)) push(chunk);
       }
     } else {
       // Preserve the first words while the local recognizer loads.

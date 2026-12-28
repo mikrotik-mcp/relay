@@ -15,6 +15,15 @@ export const languages = tinyPacks.flatMap((pack) =>
         : pack.id + ":" + code,
   })),
 );
+// Prefer the catalog's primary decoder when two installed packs share a code.
+export function detectionLanguages(packs: TinyPack[]) {
+  const choices = new Map<string, (typeof languages)[number]>();
+  for (const language of languages)
+    if (packs.includes(language.pack) && !choices.has(language.code))
+      choices.set(language.code, language);
+  return choices;
+}
+
 export const languageFor = (key: string) =>
   languages.find((l) => l.key === key);
 
@@ -73,7 +82,7 @@ export async function removeModel(pack: TinyPack) {
 export async function modelBytes(
   pack: TinyPack,
   signal: AbortSignal,
-  progress?: (percent: number) => void,
+  progress?: ((percent: number) => void) | "cached",
 ) {
   const key = url(pack);
   const auto = !progress && bundled(pack);
@@ -86,7 +95,8 @@ export async function modelBytes(
   if (saved) bytes = await saved.arrayBuffer();
   else {
     // Only the two bundled files may be loaded automatically on first dictation.
-    if (!progress && !bundled(pack)) throw Error("missing");
+    if (progress === "cached" || (!progress && !bundled(pack)))
+      throw Error("missing");
     const source = bundled(pack)
       ? "/tinyasr/" + pack.id + ".bin"
       : "/api/tinyasr/" + pack.id;

@@ -5,6 +5,11 @@ const assets = [
     "runtime.wasm",
     "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
   ],
+  [
+    "models/tinylid.bin.gz",
+    "lid.bin",
+    "3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79",
+  ],
   ...tinyPacks
     .filter(bundled)
     .map((p) => ["models/" + p.id + ".tzf.gz", p.id + ".bin", p.sha256]),

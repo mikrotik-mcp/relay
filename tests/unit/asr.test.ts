@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import {
   languages,
+  detectionLanguages,
   languageFor,
   languageLabel,
   speechLocale,
@@ -31,4 +32,17 @@ test("TinyASR preserves all pinned model codes and both Norwegian written standa
   expect(languageFor("en")?.pack.id).toBe("en-fa");
   expect(languageFor("bn")?.pack.id).toBe("bn");
   expect(languageFor("../ar")).toBeUndefined();
+});
+
+test("detection offers only downloaded language codes, once per decoder choice", () => {
+  const fa = languageFor("fa")!.pack;
+  const shared = languageFor("en")!.pack;
+  expect(detectionLanguages([]).size).toBe(0);
+  expect([...detectionLanguages([fa]).keys()]).toEqual(["fa"]);
+  expect(detectionLanguages([shared]).get("fa")?.key).toBe("en-fa:fa");
+  const choices = detectionLanguages([shared, fa]);
+  expect(choices.size).toBe(2);
+  expect(choices.get("fa")?.pack).toBe(fa);
+  expect(choices.get("en")?.pack).toBe(shared);
+  expect(detectionLanguages(tinyPacks).size).toBe(94);
 });
