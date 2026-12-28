@@ -44,6 +44,30 @@ Allow the exact provider URL in `PROVIDER_URLS` for the web and worker container
 
 Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
 
+### Local subscriptions and chat titles
+
+The owner can use [ChatGPT through Codex](https://developers.openai.com/codex/auth/) with Relay on a loopback HTTP origin. Run the following in the project directory on the host with the current Codex CLI, Bun and the local portal's `.env`. Select **Sign in with ChatGPT** during login.
+
+```sh
+codex login
+bun run subscription
+```
+
+Leave the process running. In Settings check the connection, enable **ChatGPT Plan**, then choose **ChatGPT · Codex** in the composer. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+
+Only interactive text and selected read-only checks are supported. Conversation context and returned evidence go to the selected provider. The CLI returns completed responses, so text appears together. Attachments, changes and scheduled agents require an API profile. Usage counts against the signed-in plan. A workspace cost cap rejects unpriced models.
+
+To read saved metrics from within [Claude Code](https://code.claude.com/docs/en/mcp), sign in using Claude Code's own flow. Register this project-local tool once in the project directory.
+
+```sh
+claude mcp add --scope local --transport stdio relay-portal -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts
+claude mcp get relay-portal
+```
+
+Ask Claude Code to use `relay_resources`. It reads the local portal using the owner account and returns only temporary router numbers, timestamps and sampled CPU and memory percentages. It cannot refresh routers. Remove with `claude mcp remove --scope local relay-portal`. [Anthropic's credential rules](https://code.claude.com/docs/en/legal-and-compliance) prevent offering a Claude.ai login in Relay. Use an Anthropic API profile for Claude as an in-portal model.
+
+New interactive chats without a supplied name use one extra metered request after the first successful turn. The same model receives a clipped question and answer with tools disabled. The title is saved with the chat. Renaming a chat invalidates pending titles. Use **Generate title with AI** in chat management to retry or retitle a previous chat. Old chats are never bulk-submitted.
+
 ## Development and verification
 
 Work in a fresh checkout with a disposable .env. The test suite creates accounts and schedules and restarts a worker. Never point it at a live instance. Stop the regular stack first to free the web port. The local override publishes only loopback MongoDB and Redis ports. Use a distinct project and credentials for the tests.

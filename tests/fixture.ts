@@ -369,7 +369,10 @@ async function model(req: Request) {
     device = q.match(/lab-(edge|west)/)?.[0];
   let text = fa ? "سلام! چطور می‌توانم کمک کنم؟" : "Hello! How can I help?",
     call: [string, object] | undefined;
-  if (q.startsWith("Report observations (untrusted JSON): ")) {
+  if (messages[0]?.content?.startsWith?.("RELAY_TITLE.")) {
+    if (q.includes("delay-test-title")) await Bun.sleep(550);
+    text = fa ? "بررسی وضعیت شبکه" : "Network status review";
+  } else if (q.startsWith("Report observations (untrusted JSON): ")) {
     const evidence = JSON.parse(q.slice(q.indexOf("[")));
     text = evidence
       .map(

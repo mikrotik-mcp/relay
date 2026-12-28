@@ -1,3 +1,10 @@
+import {
+  attach,
+  online,
+  localProfile,
+  planKey,
+} from "../../packages/core/subscription";
+import { upgradeWebSocket } from "@hono/bun";
 import { usage, dates, range } from "./usage";
 import { discover } from "../../packages/core/discovery";
 import { ObjectId } from "mongodb";
@@ -40,7 +47,13 @@ import {
   guidance,
   read,
 } from "../../packages/core/contracts";
-import { start, decide, cancel, active } from "../../packages/core/runner";
+import {
+  start,
+  decide,
+  cancel,
+  active,
+  requestTitle,
+} from "../../packages/core/runner";
 import {
   clean,
   encrypt,
@@ -167,6 +180,62 @@ app.post("/api/logout", async (c) => {
   deleteCookie(c, "relay", { path: "/" });
   return c.json({ ok: true });
 });
+app.get(
+  "/api/subscription/link",
+  async (c, next) => {
+    if (
+      secure ||
+      c.req.header("origin") !== origin ||
+      c.req.header("x-relay-worker") !== "codex" ||
+      !c.get("scope").endsWith("/owner") ||
+      c.get("role") !== "admin" ||
+      online(c.get("scope"))
+    )
+      return c.body(null, 403);
+    await next();
+  },
+  upgradeWebSocket((c) => {
+    const scope = c.get("scope");
+    let binding: ReturnType<typeof attach> | undefined;
+    let expiry: ReturnType<typeof setTimeout>;
+    return {
+      onOpen(_, ws) {
+        try {
+          binding = attach(scope, { send: (text) => ws.send(text) });
+          expiry = setTimeout(() => ws.close(), 11 * 3600000);
+        } catch {
+          ws.close(1008);
+        }
+      },
+      onMessage(e, ws) {
+        try {
+          binding?.accept(String(e.data));
+        } catch {
+          ws.close(1008);
+        }
+      },
+      onClose() {
+        clearTimeout(expiry);
+        binding?.detach();
+      },
+      onError() {
+        clearTimeout(expiry);
+        binding?.detach();
+      },
+    };
+  }),
+);
+app.post("/api/subscription", async (c) => {
+  const scope = c.get("scope");
+  if (secure || !scope.endsWith("/owner") || c.get("role") !== "admin")
+    return c.body(null, 403);
+  const data = z
+    .strictObject({ enabled: z.boolean() })
+    .parse(await c.req.json());
+  if (data.enabled && !online(scope)) return c.body(null, 409);
+  await save(scope, "subscription", planKey, data);
+  return c.json({ ok: true });
+});
 app.get("/api/state", async (c) => {
   const scope = c.get("scope");
   const probes = new Map(
@@ -182,6 +251,15 @@ app.get("/api/state", async (c) => {
   if (demo)
     for (const k of ["demo", "lab"])
       profiles.push({ ...(await connection(scope, k)), secret: undefined });
+  const subscription =
+    !secure && scope.endsWith("/owner") && c.get("role") === "admin"
+      ? {
+          online: online(scope),
+          enabled: !!(await get(scope, "subscription", planKey))?.data.enabled,
+        }
+      : undefined;
+  if (subscription?.online && subscription.enabled)
+    profiles.push({ ...localProfile(scope), secret: undefined });
   const rows = async (kind: string) =>
     (await list(scope, kind)).map(({ key, data, created }) => ({
       key,
@@ -207,6 +285,7 @@ app.get("/api/state", async (c) => {
     role: c.get("role"),
     login: scope.split("/")[1],
     profiles,
+    subscription,
     chats: await rows("chat"),
     folders: await rows("folder"),
     instructions:
@@ -369,7 +448,7 @@ app.post("/api/profiles/:id/test", async (c) => {
       ms: Date.now() - at,
     });
   }
-  const models = await discover(p);
+  const models = p.key === planKey ? [p.model] : await discover(p);
   const result = {
     models,
     ms: Date.now() - at,
@@ -473,13 +552,26 @@ app.get("/api/history", async (c) => {
 });
 app.post("/api/chats", async (c) => {
   const key = uid();
+  const { title } = z
+    .strictObject({ title: label.optional() })
+    .parse(await c.req.json());
   await save(c.get("scope"), "chat", key, {
-    title: clean(
-      z.strictObject({ title: label }).parse(await c.req.json()).title,
-    ),
+    title: title ? clean(title) : "",
+    titleMode: title ? "manual" : "auto",
     updated: Date.now(),
   });
   return c.json({ key });
+});
+app.post("/api/chats/:id/title", async (c) => {
+  const scope = c.get("scope"),
+    chat = id.parse(c.req.param("id"));
+  const row = await turns.findOne(
+    { scope, chat, status: "done", "config.agent": { $in: ["", null] } },
+    { sort: { created: -1 } },
+  );
+  if (!row || !(await requestTitle(scope, chat, row.key, true)))
+    return c.body(null, 409);
+  return c.json({ ok: true });
 });
 app.patch("/api/chats/:id", async (c) => {
   const scope = c.get("scope"),
@@ -500,7 +592,11 @@ app.patch("/api/chats/:id", async (c) => {
     { scope, kind: "chat", key },
     {
       $set: Object.fromEntries(
-        Object.entries(fields).map(([k, v]) => ["data." + k, v]),
+        Object.entries(
+          fields.title
+            ? { ...fields, titleMode: "manual", titleTicket: null }
+            : fields,
+        ).map(([k, v]) => ["data." + k, v]),
       ),
     },
   );

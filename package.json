@@ -11,6 +11,7 @@
     "mongodb": "8.0.0"
   },
   "scripts": {
+    "subscription": "bun scripts/subscription.ts",
     "dev": "bun --watch apps/api/server.ts",
     "build": "cd apps/web && bun --bun vite build",
     "typecheck": "tsc --noEmit",

@@ -1,3 +1,4 @@
+import { localProfile, planKey, localRequest } from "./subscription";
 import { z } from "zod";
 import { lookup } from "node:dns/promises";
 import { EncryptJWT, jwtDecrypt } from "jose";
@@ -63,6 +64,7 @@ export function endpoint(raw: string, kind: string) {
   return url;
 }
 export function transport(p: Profile) {
+  if (p.key === planKey) return localRequest;
   if (p.key !== "demo" && p.key !== "lab") endpoint(p.url, p.adapter);
   return pinned(p.url, p.adapter === "mcp");
 }
@@ -123,6 +125,11 @@ export function pinned(url: string, internal = false) {
   );
 }
 export async function connection(scope: string, k: string): Promise<Profile> {
+  if (k === planKey) {
+    if (!(await get(scope, "subscription", k))?.data.enabled)
+      throw Error("disabled");
+    return localProfile(scope);
+  }
   if (demo && (k === "demo" || k === "lab")) {
     const { fixtureURL } = await import("../../tests/fixture");
     const mcp = k === "lab";

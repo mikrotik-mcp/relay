@@ -7,7 +7,7 @@ import { connection } from "./security";
 export const agent = z.strictObject({
   name: label,
   input: z.string().trim().min(1).max(4000),
-  provider: id,
+  provider: id.refine((k) => k !== "local-codex"),
   mcp: id.or(z.literal("")),
   devices: z.array(alias).max(8),
   previous: id.optional(),
