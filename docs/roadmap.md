@@ -20,3 +20,11 @@ Open /network, choose the MCP connection and router and use Sample now. A sample
 The worker expires hourly buckets after 30 days. Reads enforce the cutoff even before cleanup. Short histories preserve individual measurements. Longer histories show up to 240 time buckets with minimum, mean, maximum and count. CSV uses UTC and base units. Failed measurements stay missing. A sum of interface rates can include both an overlay and its underlying link.
 
 Verified with unit, isolated Mongo/MCP and Playwright tests. Two manual samples per real router returned all eight readings each. Tested router selection and one-hour graphs in Chromium including a 390 px viewport. Scheduled reads and grant revocation were exercised only in the isolated lab.
+
+## 2. Network map
+
+Use Network map inside /network. The map refreshes from stored measurements every 30 seconds. Use Sample now or the existing opt-in schedule for new readings. The selected router fans out to up to five interfaces, with one active on small screens. Select any other interface from the comparison table. Flow direction is based on the larger instantaneous rate. Stale or failed samples stop moving. The 24-hour table shows running observations, transitions between adjacent observations, RX/TX means and passive RTT p95 where provided. No active latency probe runs.
+
+Remote peers require a manual link between two observed ports. These notes are scoped to the Relay login and connection revision. Simulate outage highlights the measured rates at risk on the selected interface and the mapped endpoint. This does not predict alternate routing. No action is dispatched to RouterOS.
+
+Verified tunnel filtering and simulation on 32, 12 and 18 interfaces across the three real routers. Repeated observations covered 9, 9 and 12 tunnel interfaces respectively. No passive RTT was returned. Local lab tests also cover permission denial, invalid endpoints, link management and missing data.

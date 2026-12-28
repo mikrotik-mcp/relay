@@ -96,9 +96,9 @@ export async function connect(
   const current = await openSession(p, signal, progress);
   return {
     ...current,
-    observe: async (name: string, device: string) => {
+    observe: async (name: string, device: string, inventory = false) => {
       try {
-        return await current.observe(name, device);
+        return await current.observe(name, device, inventory);
       } catch (e) {
         if (!(
           e instanceof StreamableHTTPError &&
@@ -108,7 +108,7 @@ export async function connect(
           throw e;
         const refreshed = await openSession(p, signal, progress);
         try {
-          return await refreshed.observe(name, device);
+          return await refreshed.observe(name, device, inventory);
         } finally {
           await refreshed.close();
         }
@@ -291,7 +291,7 @@ export async function openSession(
           .digest("hex"),
       };
     }
-    async function observe(name: string, device: string) {
+    async function observe(name: string, device: string, inventory = false) {
       if (!reads.some((x) => x === name)) throw Error("denied");
       const started = Date.now();
       const fetchReading = async (tool: string, ports?: string[]) => {
@@ -370,6 +370,9 @@ export async function openSession(
         value,
         at: new Date().toISOString(),
         metric,
+        ...(inventory && name === "list_interfaces"
+          ? { ports: interfaces(raw).ports }
+          : {}),
         call: calls.at(-1),
         ...(calls.length > 1 ? { calls } : {}),
         ref: uid(),

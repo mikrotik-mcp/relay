@@ -1,4 +1,4 @@
-import type { Reading, Flow } from "./telemetry";
+import type { Reading, Flow, Port } from "./telemetry";
 import { parseDuration } from "./duration";
 
 export const sampleTools = [
@@ -36,6 +36,7 @@ export type Sample = {
   source: "manual" | "watch";
   values: Partial<Record<Measure, number>>;
   flows?: Flow[];
+  ports?: Port[];
   omitted?: number;
   errors: SampleTool[];
   times: Partial<Record<SampleTool, number>>;

@@ -118,7 +118,9 @@ export async function history(
         },
       },
       {
-        projection: flows ? { "data.samples": 1 } : { "data.samples.flows": 0 },
+        projection: flows
+          ? { "data.samples": 1 }
+          : { "data.samples.flows": 0, "data.samples.ports": 0 },
       },
     )
     .sort({ created: 1 });
@@ -179,7 +181,8 @@ export async function capture(
         if (version) await checkWatch(scope, mcp, version);
         await allowed(scope, mcp, revision, [device]);
         try {
-          const reading = await session.observe(tool, device);
+          const reading = await session.observe(tool, device, true);
+          if (reading.ports) sample.ports = reading.ports;
           if (measure(sample, reading))
             sample.times[tool] = Date.parse(reading.at);
           else sample.errors.push(tool);

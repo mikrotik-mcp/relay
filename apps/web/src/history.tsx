@@ -9,8 +9,9 @@ import {
   type Sample,
   type Point,
 } from "../../../packages/core/history";
-import { parseDuration, durationLabel } from "./duration";
+import { metricValue } from "./metric-value";
 import "../styles/history.css";
+import MapPanel from "./twin";
 
 type Config = {
   revision: string;
@@ -45,28 +46,6 @@ const names: Record<Measure, [string, string]> = {
   routes4: ["Active IPv4 routes", "مسیرهای فعال IPv4"],
   routes6: ["Active IPv6 routes", "مسیرهای فعال IPv6"],
 };
-export function metricValue(
-  value: number | undefined,
-  key: Measure,
-  fa = false,
-) {
-  if (value === undefined) return "—";
-  if (key === "uptime") {
-    const d = parseDuration(Math.round(value) + "s", true);
-    if (d) return (d.days ? durationLabel(d.days, fa) + " · " : "") + d.time;
-  }
-  if (units[key] === "bit/s") {
-    const i = Math.min(4, Math.floor(Math.log10(Math.max(1, value)) / 3));
-    return (
-      +(value / 1000 ** i).toFixed(2) +
-      " " +
-      ["", "k", "M", "G", "T"][i] +
-      "bit/s"
-    );
-  }
-  return +value.toFixed(2) + units[key];
-}
-
 function Trace({ series, field }: { series: Series; field: Measure }) {
   const t = useLang(),
     fa = t("en", "fa") === "fa";
@@ -288,6 +267,7 @@ export default function Network({
     [version, reload] = useState(0);
   const [minutes, setMinutes] = useState(0),
     [selected, setSelected] = useState<string[]>([]);
+  const [view, setView] = useState("history");
   useEffect(() => {
     let active = true;
     api(base)
@@ -375,7 +355,11 @@ export default function Network({
     <div className="nt">
       <div className="nt-row">
         <div>
-          <h1>{t("Network history", "تاریخچهٔ شبکه")}</h1>
+          <h1>
+            {view === "map"
+              ? t("Network map", "نقشهٔ شبکه")
+              : t("Network history", "تاریخچهٔ شبکه")}
+          </h1>
           <small>
             {t(
               "Read only · 30 days of history",
@@ -423,65 +407,99 @@ export default function Network({
       )}
       {config && device && (
         <>
-          <div className="nt-filters">
-            <FieldSelect
-              label={t("Router", "روتر")}
-              value={device}
-              options={config.devices.map((d) => [d, d])}
-              onChange={(v) => {
-                pick(v);
-                onPort("");
+          <nav className="nt-range nt-nav">
+            <button
+              aria-pressed={view === "history"}
+              onClick={() => setView("history")}
+            >
+              {t("History", "تاریخچه")}
+            </button>
+            <button
+              aria-pressed={view === "map"}
+              onClick={() => setView("map")}
+            >
+              {t("Network map", "نقشهٔ شبکه")}
+            </button>
+          </nav>
+          {view === "map" ? (
+            <MapPanel
+              base={base}
+              revision={config.revision}
+              version={version}
+              device={device}
+              pick={pick}
+              readonly={role === "viewer"}
+              inspect={(name) => {
+                choose("rx");
+                onPort(name);
+                setView("history");
               }}
             />
-            <FieldSelect
-              label={t("Metric", "شاخص")}
-              value={field}
-              options={Object.entries(names).map(([v, label]) => [
-                v,
-                t(...label),
-              ])}
-              onChange={(v) => {
-                choose(v as Measure);
-                onPort("");
-              }}
-            />
-            {traffic && (
-              <FieldSelect
-                label={t("Interface", "رابط")}
-                value={port}
-                options={[
-                  ["", t("All interfaces", "همهٔ رابط‌ها")],
-                  ...[...new Set([port, ...(series?.ports ?? [])])]
-                    .filter(Boolean)
-                    .map((v): [string, string] => [v, v]),
-                ]}
-                onChange={onPort}
-              />
-            )}
-            <div className="nt-range" dir="ltr">
-              {[1, 24, 168, 720].map((n, i) => (
-                <button
-                  key={n}
-                  aria-pressed={hours === n}
-                  onClick={() => range(n)}
-                >
-                  {["1h", "24h", "7d", "30d"][i]}
-                </button>
-              ))}
-            </div>
-          </div>
-          {traffic && !port && (
-            <small>
-              {t(
-                "Interface totals may count both tunnel and transport traffic.",
-                "مجموع رابط‌ها ممکن است ترافیک تونل و مسیر زیرین را هم‌زمان بشمارد.",
-              )}
-            </small>
-          )}
-          {series ? (
-            <Trace key={query} series={series} field={field} />
           ) : (
-            !error && <p role="status">{t("Loading…", "در حال بارگیری…")}</p>
+            <>
+              <div className="nt-filters">
+                <FieldSelect
+                  label={t("Router", "روتر")}
+                  value={device}
+                  options={config.devices.map((d) => [d, d])}
+                  onChange={(v) => {
+                    pick(v);
+                    onPort("");
+                  }}
+                />
+                <FieldSelect
+                  label={t("Metric", "شاخص")}
+                  value={field}
+                  options={Object.entries(names).map(([v, label]) => [
+                    v,
+                    t(...label),
+                  ])}
+                  onChange={(v) => {
+                    choose(v as Measure);
+                    onPort("");
+                  }}
+                />
+                {traffic && (
+                  <FieldSelect
+                    label={t("Interface", "رابط")}
+                    value={port}
+                    options={[
+                      ["", t("All interfaces", "همهٔ رابط‌ها")],
+                      ...[...new Set([port, ...(series?.ports ?? [])])]
+                        .filter(Boolean)
+                        .map((v): [string, string] => [v, v]),
+                    ]}
+                    onChange={onPort}
+                  />
+                )}
+                <div className="nt-range" dir="ltr">
+                  {[1, 24, 168, 720].map((n, i) => (
+                    <button
+                      key={n}
+                      aria-pressed={hours === n}
+                      onClick={() => range(n)}
+                    >
+                      {["1h", "24h", "7d", "30d"][i]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {traffic && !port && (
+                <small>
+                  {t(
+                    "Interface totals may count both tunnel and transport traffic.",
+                    "مجموع رابط‌ها ممکن است ترافیک تونل و مسیر زیرین را هم‌زمان بشمارد.",
+                  )}
+                </small>
+              )}
+              {series ? (
+                <Trace key={query} series={series} field={field} />
+              ) : (
+                !error && (
+                  <p role="status">{t("Loading…", "در حال بارگیری…")}</p>
+                )
+              )}
+            </>
           )}
           <details className="nt-watch">
             <summary>

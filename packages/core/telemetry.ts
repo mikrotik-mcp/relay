@@ -68,7 +68,15 @@ export function memory(
 }
 
 const validName = /^[\w.-][\w. -]{0,62}$/;
+export type Port = {
+  name: string;
+  type: string;
+  running: boolean;
+  disabled: boolean;
+  rtt?: number;
+};
 export function interfaces(raw: string) {
+  const ports: Port[] = [];
   const flags: string[] = [],
     names: string[] = [];
   for (const line of raw.split(/\r?\n/)) {
@@ -76,6 +84,22 @@ export function interfaces(raw: string) {
     if (!row) continue;
     flags.push(row[1]);
     const name = line.match(/(?:^| )name=(.+?) (?:default-name|type)=/)?.[1];
+    if (
+      name &&
+      validName.test(name) &&
+      ports.length < 128 &&
+      !ports.some((p) => p.name === name)
+    ) {
+      const type = line.match(/ type=([\w-]{1,32})(?: |$)/)?.[1] ?? "unknown";
+      const ms = line.match(/ (?:last-)?rtt=(\d{1,6}(?:\.\d+)?)ms(?: |$)/)?.[1];
+      ports.push({
+        name,
+        type,
+        running: row[1].includes("R"),
+        disabled: row[1].includes("X"),
+        ...(ms ? { rtt: Number(ms) } : {}),
+      });
+    }
     if (
       row[1].includes("R") &&
       name &&
@@ -85,7 +109,7 @@ export function interfaces(raw: string) {
       names.push(name);
   }
   if (!flags.length) throw Error("interfaces");
-  return { flags, names };
+  return { flags, names, ports };
 }
 export function rates(raw: string, names: string[]): Flow[] {
   const field = (key: string) =>
