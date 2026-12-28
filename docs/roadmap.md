@@ -82,3 +82,11 @@ Admins can set proposal lifetime and require a second authorized operator on cha
 Optional workspace privacy masks common secret patterns, addresses and known aliases before text generation, titles and analyses. It refuses chat changes and attachments. Voice audio, existing history, notification delivery and free-form identifiers are outside this text filter. Do not rely on pattern matching for anonymization.
 
 Fixture tests covered independent approval, expiry, rotation, scope, missing data and preview with zero writes. Live captures recorded 35, 15 and 21 fields respectively. The home router reported drift but snapshot diff was unavailable. The Netherlands routers had no usable drift result. No router was modified.
+
+## 9. Model routing and knowledge
+
+In Settings → AI & knowledge, opt into routing simple and complex prompts to approved models. Eligible text chats can try a fallback on quota, timeout, network or server errors before output or tool execution. Each attempt checks its policy and budget. Changes, voice, file, Plan and scheduled runs stay on their original path. [OpenAI](https://ai-sdk.dev/providers/ai-sdk-providers/openai) and [Anthropic](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) prompt cache hits depend on the provider. The short-lived answer cache covers standalone definitions only and separates device, profile revision, sources and policy.
+
+Import reviewed RouterOS and organization documents as text or Markdown or save a reviewed chat report. Retrieval uses local vocabulary matching by default. For local embeddings allow the [Ollama](https://docs.ollama.com/openai) or LM Studio OpenAI-compatible endpoint in PROVIDER_URLS, register the provider, choose an embedding model and reindex. The address must be reachable from the API container. Retrieved passages can be sent to the selected chat model.
+
+Benchmarks compare four fields from the same observation. All three live router inputs matched the saved samples. The deterministic lab provider scored 0/4 on each because it returned canned prose. This checks scoring and rejected answers only. Neither external inference nor a running local embedding server was tested on the live stack.

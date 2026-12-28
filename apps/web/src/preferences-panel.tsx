@@ -8,6 +8,7 @@ import {
   Keyboard,
   Network,
   Plug,
+  Brain,
   Sparkles,
   Palette,
   Search,
@@ -485,6 +486,12 @@ export function PreferencesPanel({
           "mcp server router devices روتر سرور میکروتیک",
         ],
         [
+          "intelligence",
+          Brain,
+          t("AI & knowledge", "هوش مصنوعی و دانش"),
+          "model routing cache benchmark local AI Ollama RAG",
+        ],
+        [
           "integrations",
           Plug,
           t("Integrations", "یکپارچه‌سازی‌ها"),
@@ -500,14 +507,20 @@ export function PreferencesPanel({
     },
   ] as const;
   const allowed = (id: string) =>
-    !["workspace", "integrations"].includes(id) || state.role === "admin";
+    id === "intelligence"
+      ? state.role !== "viewer"
+      : !["workspace", "integrations"].includes(id) || state.role === "admin";
   const pages = groups
     .flatMap((g) => [...g.items])
     .filter(([id]) => allowed(id));
   const active = pages.find(([id]) => id === tab) ?? pages[0];
-  const server = ["providers", "mcp", "integrations", "workspace"].includes(
-    active[0],
-  );
+  const server = [
+    "providers",
+    "mcp",
+    "integrations",
+    "intelligence",
+    "workspace",
+  ].includes(active[0]);
   const term = query.trim().toLowerCase();
   const found = pages.filter(([id, , name, words]) =>
     (id + " " + name + " " + words).toLowerCase().includes(term),

@@ -384,7 +384,12 @@ async function mcp(req: Request, full: boolean) {
 }
 async function model(req: Request) {
   stats.models++;
-  const { messages, tools } = await req.json();
+  const { messages, tools, model: requested } = await req.json();
+  if (process.env.NODE_ENV === "test" && requested === "quota-fixture")
+    return Response.json(
+      { error: { message: "quota", type: "rate_limit_error" } },
+      { status: 429 },
+    );
   const last = messages.at(-1),
     q = String(
       messages.filter((x: { role: string }) => x.role === "user").at(-1)

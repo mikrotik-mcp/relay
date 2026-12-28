@@ -75,6 +75,15 @@ export function Trace({
       {steps.map((event, i) => {
         switch (event.type) {
           case "phase":
+            if (event.phase === "routing")
+              return (
+                <ChainOfThoughtStep
+                  key={i}
+                  icon={Sparkles}
+                  label={event.model ?? ""}
+                  status="complete"
+                />
+              );
             return event.phase === "reasoning-start" ? (
               <ChainOfThoughtStep
                 key={i}

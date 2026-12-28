@@ -34,6 +34,7 @@ import { reports } from "./reports";
 import { bridge, integrations } from "./integrations";
 import { metrics } from "./history";
 import { governance } from "./governance";
+import { intelligence } from "./intelligence";
 import { studio } from "./studio";
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
@@ -1288,6 +1289,7 @@ app.post("/api/notifications/:id", async (c) => {
 });
 app.route("/api/metrics", metrics);
 app.route("/api/governance", governance);
+app.route("/api/intelligence", intelligence);
 app.route("/api/studio", studio);
 app.route("/api/reports", reports);
 app.route("/api/integrations", integrations);

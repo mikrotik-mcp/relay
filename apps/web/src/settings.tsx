@@ -11,6 +11,7 @@ import { ServerList } from "./apps";
 import { PlanCard, type Plan } from "./plan";
 import { Providers } from "./providers";
 import Integrations from "./integrations";
+import Intelligence from "./intelligence";
 import type { Selection } from "./provider-choice";
 import { CodeBlock } from "@/components/affect/code-block";
 import { Separator } from "@/components/affect/separator";
@@ -455,6 +456,9 @@ export function Settings({
   if (section !== "settings") return null;
   return (
     <PreferencesPanel {...{ state, tab, setTab, preferences }}>
+      {tab === "intelligence" && state.role !== "viewer" && (
+        <Intelligence state={state} />
+      )}
       {tab === "speech" && (
         <SpeechSettings login={state.login} demo={state.demo} />
       )}
