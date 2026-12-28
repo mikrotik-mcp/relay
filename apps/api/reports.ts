@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { id } from "../../packages/core/contracts";
+import { saveFlow, preview, enqueue } from "../../packages/core/workflow";
 import {
   launch,
   publish,
@@ -33,6 +34,13 @@ reports.get("/", async (c) => {
   );
   return c.json({
     versions,
+    flows: (await list(scope, "workflow")).map(({ key, data }) => ({
+      key,
+      ...data,
+    })),
+    runs: (await list(scope, "workflow-run"))
+      .slice(0, 40)
+      .map(({ key, data, created }) => ({ key, ...data, created })),
     history,
     jobs: jobs.map((j) => ({
       key: j.key,
@@ -41,6 +49,36 @@ reports.get("/", async (c) => {
       active: j.active,
     })),
   });
+});
+reports.post("/flows/preview", async (c) =>
+  c.json(await preview(c.get("scope"), await c.req.json())),
+);
+reports.post("/flows", async (c) => {
+  const { key, version, spec } = z
+    .strictObject({
+      key: id.optional(),
+      version: id.optional(),
+      spec: z.unknown(),
+    })
+    .parse(await c.req.json());
+  if (!!key !== !!version) return c.body(null, 400);
+  return c.json(await saveFlow(c.get("scope"), spec, key, version));
+});
+reports.post("/flows/:id/run", async (c) => {
+  const { version } = z.strictObject({ version: id }).parse(await c.req.json());
+  return c.json({
+    key: await enqueue(c.get("scope"), id.parse(c.req.param("id")), version),
+  });
+});
+reports.delete("/flows/:id", async (c) => {
+  if (c.get("role") === "viewer") return c.body(null, 403);
+  const r = await entries.deleteOne({
+    scope: c.get("scope"),
+    kind: "workflow",
+    key: id.parse(c.req.param("id")),
+    "data.version": id.parse(c.req.query("version")),
+  });
+  return r.deletedCount ? c.json({ ok: true }) : c.body(null, 409);
 });
 reports.post("/publish", async (c) =>
   c.json({

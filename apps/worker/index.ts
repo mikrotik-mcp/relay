@@ -1,14 +1,21 @@
 import { Worker, Queue } from "bullmq";
 import { tick } from "../../packages/core/automation";
+import { workflowTick } from "../../packages/core/workflow";
 import { sampleDue, expireSamples } from "../../packages/core/collector";
 import { diagnoseNext } from "../../packages/core/watcher";
 import { client } from "../../packages/db";
 const connection = { url: process.env.REDIS_URL! };
 const name = "relay-reports";
 let collecting: Promise<void> | undefined;
+let flows: Promise<void> | undefined;
 let diagnosing: Promise<void> | undefined;
 let cleanup = 0;
 const monitor = setInterval(() => {
+  flows ??= workflowTick()
+    .catch(() => console.error("Workflow check failed"))
+    .finally(() => {
+      flows = undefined;
+    });
   diagnosing ??= diagnoseNext()
     .catch(() => console.error("Alert analysis unavailable"))
     .finally(() => {
@@ -48,6 +55,7 @@ process.on("SIGTERM", async () => {
   clearInterval(monitor);
   await worker.close();
   await collecting;
+  await flows;
   await diagnosing;
   await queue.close();
   await client.close();

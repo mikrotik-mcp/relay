@@ -333,6 +333,7 @@ function App() {
     } else localStorage.removeItem(draft + ":mentions");
   }
   const [agentInput, AgentInput] = useState("");
+  const [agentSource, sourceForAgent] = useState<Row[]>([]);
   const [files, Files] = useState<
     { key: string; name: string; image: boolean; preview: string }[]
   >([]);
@@ -2063,6 +2064,27 @@ function App() {
                             >
                               <PenLine />
                             </B>
+                            <B
+                              variant="ghost"
+                              aria-label={t(
+                                "Create agent from here",
+                                "ساخت عامل از اینجا",
+                              )}
+                              onClick={() => {
+                                const chain: Row[] = [];
+                                let item: Row | undefined = r;
+                                while (item && !chain.includes(item)) {
+                                  chain.unshift(item);
+                                  const parent: string = item.parent;
+                                  item = rows.find((x) => x.key === parent);
+                                }
+                                sourceForAgent(chain);
+                                AgentInput(r.input.slice(0, 4000));
+                                go("agents");
+                              }}
+                            >
+                              <Workflow />
+                            </B>
                           </div>
                           <Message from="assistant">
                             <MessageContent>
@@ -2704,6 +2726,7 @@ function App() {
                                 AgentInput(
                                   history.at(-1)?.input.slice(0, 4000) ?? "",
                                 );
+                                sourceForAgent(history);
                                 go("agents");
                               }}
                             >
@@ -2870,6 +2893,7 @@ function App() {
                     {section === "agents" && (
                       <Reports
                         initial={agentInput}
+                        source={agentSource}
                         reload={reload}
                         {...{ provider, state, mcp, device }}
                         open={(id) => {

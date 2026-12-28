@@ -4,6 +4,8 @@ import { TextField } from "@/components/affect/text-field";
 import { TextArea } from "@/components/affect/text-area";
 import { NumberInput } from "@/components/affect/number-input";
 import { reads } from "../../../packages/core/catalog";
+import WorkflowEditor, { type FlowData } from "./workflow";
+import type { Row } from "./ui";
 import { useEffect, useState } from "react";
 import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
 type Version = {
@@ -33,6 +35,7 @@ type Job = {
 export function Reports({
   state,
   initial,
+  source,
   reload,
   provider,
   mcp,
@@ -41,6 +44,7 @@ export function Reports({
 }: {
   state: State;
   initial: string;
+  source: Row[];
   reload: () => Promise<void>;
   provider: string;
   mcp: string;
@@ -49,11 +53,14 @@ export function Reports({
 }) {
   const t = useLang();
   const [archived, Archive] = useState(false);
-  const [data, set] = useState<{
-    versions: Version[];
-    jobs: Job[];
-    history: { key: string; status: string; due: string }[];
-  }>({ versions: [], jobs: [], history: [] });
+  const [parts, selectParts] = useState<string[]>([]);
+  const [data, set] = useState<
+    FlowData & {
+      versions: Version[];
+      jobs: Job[];
+      history: { key: string; status: string; due: string }[];
+    }
+  >({ versions: [], jobs: [], history: [], flows: [], runs: [] });
   const [timeout, Timeout] = useState("60"),
     [tokens, Tokens] = useState("1400"),
     [format, Format] = useState("brief");
@@ -103,7 +110,7 @@ export function Reports({
                 onClick: async () => {
                   await api("notifications/" + n.key, {});
                   await reload();
-                  open(n.chat);
+                  if (n.chat) open(n.chat);
                 },
               },
             }))}
@@ -113,9 +120,54 @@ export function Reports({
           }}
         />
       )}
+      {state.role !== "viewer" && (
+        <WorkflowEditor {...{ state, device, mcp, data, refresh, open }} />
+      )}
       <div className="split reports">
         <div className="stack sheet">
           <h2>{t("Report builder", "ساخت گزارش")}</h2>
+          {!!source.length && (
+            <details>
+              <summary>{t("Select chat context", "انتخاب متن گفتگو")}</summary>
+              {source
+                .flatMap((r) => [r.input, r.output])
+                .filter(Boolean)
+                .map((text, i) => (
+                  <label className="row" key={i}>
+                    <input
+                      type="checkbox"
+                      checked={parts.includes(String(i))}
+                      onChange={(e) =>
+                        selectParts(
+                          e.target.checked
+                            ? [...parts, String(i)]
+                            : parts.filter((p) => p !== String(i)),
+                        )
+                      }
+                    />
+                    <bdi>{text.slice(0, 120)}</bdi>
+                  </label>
+                ))}
+              <B
+                disabled={!parts.length}
+                onClick={() =>
+                  I(
+                    source
+                      .flatMap((r) => [r.input, r.output])
+                      .filter(Boolean)
+                      .filter((_, i) => parts.includes(String(i)))
+                      .join("\n\n")
+                      .slice(0, 4000),
+                  )
+                }
+              >
+                {t(
+                  "Replace draft · first 4,000 characters",
+                  "جایگزینی پیش‌نویس · ۴۰۰۰ نویسهٔ اول",
+                )}
+              </B>
+            </details>
+          )}
           <TextField
             label={t("Agent name", "نام عامل")}
             value={name}
