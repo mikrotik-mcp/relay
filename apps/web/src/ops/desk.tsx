@@ -1,3 +1,5 @@
+import { Brief } from "./brief";
+import { Sunrise } from "lucide-react";
 import { Inspector } from "./inspector";
 import { Braces } from "lucide-react";
 import { Memory } from "./memory";
@@ -63,6 +65,7 @@ export function OperationsDesk(
     ],
     ["memory", BrainCircuit, t("Network memory", "حافظهٔ شبکه"), Memory],
     ["inspector", Braces, t("MCP inspector", "بازرس MCP"), Inspector],
+    ["brief", Sunrise, t("Morning briefing", "گزارش صبحگاهی"), Brief],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];

@@ -30,6 +30,9 @@ integrations.get("/", async (c) => {
   const channels = (await list(scope, "integration")).map(({ key, data }) => ({
     key,
     name: data.name,
+    brief: data.brief,
+    mcp: data.mcp,
+    revision: data.revision,
     kind: data.kind,
     devices: data.devices,
     enabled: data.enabled,

@@ -1,3 +1,4 @@
+import { brief, daily } from "./brief";
 import { suppressed } from "./inbox";
 import { serverSettings } from "./server-settings";
 import * as webpush from "web-push";
@@ -338,17 +339,20 @@ export async function inbound(ctx: Context, eventId: string) {
 export async function deliver(
   ctx: Context,
   event?: { key: string; device: string; state: string; at: number },
+  report?: string,
 ) {
   const { s, scope } = ctx;
-  const text = event
-    ? event.device +
-      " · " +
-      event.state +
-      " · " +
-      new Date(event.at).toISOString()
-    : "Relay · " + s.name;
+  const text =
+    report ??
+    (event
+      ? event.device +
+        " · " +
+        event.state +
+        " · " +
+        new Date(event.at).toISOString()
+      : "Relay · " + s.name);
   if (s.kind === "telegram") {
-    await telegram(ctx, event ? text : "/status");
+    await telegram(ctx, event || report ? text : "/status");
     return;
   }
   if (s.kind === "push") {
@@ -398,7 +402,10 @@ export async function deliver(
     const r = await request(
       s.target,
       "",
-      { event: event ?? { state: "test" }, name: s.name },
+      {
+        event: event ?? (report ? { state: "brief", text } : { state: "test" }),
+        name: s.name,
+      },
       auth,
     );
     await r.body?.cancel();
@@ -444,6 +451,62 @@ export async function deliver(
   } else throw Error("type");
 }
 export async function deliverTick(now = Date.now()) {
+  const due = entries
+    .find({
+      kind: "integration",
+      "data.enabled": true,
+      "data.brief.due": { $lte: now },
+    })
+    .limit(4);
+  for await (const row of due) {
+    const job = row.data.brief,
+      next = daily(now, job.hour);
+    if (
+      !(
+        await entries.updateOne(
+          { _id: row._id, "data.enabled": true, "data.brief.due": job.due },
+          { $set: { "data.brief.due": next } },
+        )
+      ).modifiedCount
+    )
+      continue;
+    let status = "failed";
+    try {
+      const ctx = await resolveChannel(row.key, row.scope),
+        s = ctx.s;
+      const rows = await Promise.all(
+        s.devices.map(async (device) => ({
+          device,
+          frames: await history(
+            row.scope,
+            s.mcp,
+            s.revision,
+            device,
+            now - 24 * hour,
+            now,
+            false,
+          ),
+        })),
+      );
+      if (
+        await entries.findOne({
+          _id: row._id,
+          "data.enabled": true,
+          "data.brief.due": next,
+        })
+      ) {
+        await deliver(ctx, undefined, brief(rows, job.fa));
+        status = "sent";
+      }
+    } catch {
+      status = "failed";
+    }
+    await entries.updateOne(
+      { _id: row._id, "data.brief.due": next },
+      { $set: { "data.brief.status": status } },
+    );
+  }
+
   const jobs = entries
     .find({
       kind: "integration",

@@ -272,3 +272,30 @@ ops.post("/inspect", async (c) => {
         : undefined,
   });
 });
+import { daily } from "../../packages/core/brief";
+ops.post("/brief", async (c) => {
+  const scope = c.get("scope");
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const { key, hour, fa } = z
+    .strictObject({
+      key: id,
+      hour: z.number().int().min(-1).max(23),
+      fa: z.boolean(),
+    })
+    .parse(await c.req.json());
+  const result = await entries.updateOne(
+    {
+      scope,
+      kind: "integration",
+      key,
+      "data.kind": {
+        $in: ["telegram", "slack", "discord", "email", "outgoing"],
+      },
+    },
+    hour === -1
+      ? { $unset: { "data.brief": "" } }
+      : { $set: { "data.brief": { hour, fa, due: daily(Date.now(), hour) } } },
+  );
+  if (!result.matchedCount) return c.body(null, 404);
+  return c.json({ ok: true });
+});
