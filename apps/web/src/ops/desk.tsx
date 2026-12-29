@@ -1,3 +1,5 @@
+import { Simulator } from "./twin";
+import { Route } from "lucide-react";
 import { Mobile } from "./mobile";
 import { Smartphone } from "lucide-react";
 import { Learning } from "./learning";
@@ -82,6 +84,7 @@ export function useOperationPages() {
       Learning,
     ],
     ["mobile", Smartphone, t("Mobile", "موبایل"), Mobile],
+    ["twin", Route, t("Digital twin", "شبیه‌ساز شبکه"), Simulator],
   ] as const;
   return pages;
 }
