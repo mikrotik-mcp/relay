@@ -1,3 +1,4 @@
+import "./browser-validation";
 import {Rating} from "./ops/learning"
 import {OperationsDesk,useOperationPages} from "./ops/desk";
 import {ListChecks} from "lucide-react";

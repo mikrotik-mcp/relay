@@ -5,6 +5,11 @@ test("a saved answer renders RTL math and interactive durations without altering
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      if (event.blockedURI === "eval") throw new Error("Blocked dynamic evaluation");
+    });
+  });
   await page.goto("/chat");
   await page.getByText("فارسی", { exact: true }).click();
   await page.locator("input[type=password]").fill(process.env.OWNER_PASSWORD!);
