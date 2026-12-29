@@ -12,6 +12,8 @@ Administrators can refresh service health and download a numeric snapshot under 
 
 Select a server and device. The top strip uses the last recorded sample within 24 hours. Tool buttons issue individual scoped reads, while Sample now records a full sample and may trigger configured notifications. Chat with device switches the chat target. Open AI insights to send numeric history to a configured model. This catalog exposes DHCP aggregates and read history. Firewall rules are not exposed. A dash means no value was observed.
 
+MCP sessions allow up to 30 seconds for the initial handshake and each catalog page. The eight sampled read operations allow up to 45 seconds per tool call. A shorter parent deadline still applies, including the 70-second limit on a collector cycle. On a slow link, read the sample error list before comparing devices.
+
 ## 4. Live topology
 
 Open Operations → Live topology. Select a node, zoom and pan, switch to chat, or drill into the existing port map. The map polls stored data every 30 seconds. Animated links require fresh readings and measured traffic. Suggest tunnel matches shows dotted candidates for unique matching tunnel names and types. Only manually recorded peer links count as dependencies. Replay never animates the fleet graph. RTT needs actual measurements. Link thickness reflects observed interface activity, not measured end-to-end capacity.

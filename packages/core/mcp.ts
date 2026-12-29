@@ -1,3 +1,4 @@
+import { sampleTools } from "./history";
 import { decode } from "@toon-format/toon";
 import {
   describeMetric,
@@ -158,21 +159,24 @@ export async function openSession(
     await client.close();
   };
   try {
-    await client.connect(remote, { timeout: 10000, signal });
-    const catalog = await toolCatalog(client, signal);
+    await client.connect(remote, { timeout: 30000, signal });
+    const catalog = await toolCatalog(client, signal, 30000);
     const listed = new Set(catalog.keys());
     async function call(name: string, args: Args) {
       if (invalid) throw Error("stale");
       validate(catalog.get(name)!, args);
+      const operation = name === "invoke_tool" ? args.name : name;
       const r = await client.callTool({ name, arguments: args }, undefined, {
         signal,
         timeout:
           dispatching ||
           ["config_check_drift", "diff_config_snapshots"].includes(
-            String(name === "invoke_tool" ? args.name : name),
+            String(operation),
           )
             ? 70000
-            : 15000,
+            : sampleTools.some((tool) => tool === operation)
+              ? 45000
+              : 15000,
         onprogress: (x) => progress?.(x.progress),
       });
       const text = z
