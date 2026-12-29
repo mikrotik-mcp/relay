@@ -1,3 +1,4 @@
+import { ops } from "./ops";
 import { serverSettings } from "../../packages/core/server-settings";
 import { inspectApp, launchOptions } from "../../packages/core/mcp-client";
 import { appIcon, cacheIcon, iconKey, previewProfile } from "./app-icons";
@@ -1328,6 +1329,7 @@ app.post("/api/notifications/:id", async (c) => {
   );
   return c.json({ ok: true });
 });
+app.route("/api/ops", ops);
 app.route("/api/metrics", metrics);
 app.route("/api/governance", governance);
 app.route("/api/intelligence", intelligence);

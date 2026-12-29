@@ -1,3 +1,5 @@
+import { SystemHealth } from "./system";
+import { HeartPulse } from "lucide-react";
 import { useState } from "react";
 import {
   Check,
@@ -27,6 +29,7 @@ export function OperationsDesk(
   const t = useLang();
   const pages = [
     ["setup", ListChecks, t("Setup", "راه‌اندازی"), Setup],
+    ["system", HeartPulse, t("System health", "سلامت سامانه"), SystemHealth],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];

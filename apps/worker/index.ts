@@ -6,6 +6,7 @@ import { sampleDue, expireSamples } from "../../packages/core/collector";
 import { diagnoseNext } from "../../packages/core/watcher";
 import { client } from "../../packages/db";
 const connection = { url: process.env.REDIS_URL! };
+const heartbeat = new Bun.RedisClient(connection.url);
 const name = "relay-reports";
 let collecting: Promise<void> | undefined;
 let flows: Promise<void> | undefined;
@@ -51,6 +52,12 @@ const worker = new Worker(
   name,
   async () => {
     await tick();
+    await heartbeat.send("SET", [
+      "relay:heartbeat",
+      String(Date.now()),
+      "EX",
+      "120",
+    ]);
     await Bun.write("/tmp/relay-tick", String(Date.now()));
   },
   { connection, concurrency: 1 },
@@ -65,6 +72,7 @@ process.on("SIGTERM", async () => {
   await flows;
   await sending;
   await diagnosing;
+  heartbeat.close();
   await queue.close();
   await client.close();
   process.exit();

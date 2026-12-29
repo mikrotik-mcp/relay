@@ -34,6 +34,7 @@ RUN mkdir -p /app/.data && chown bun:bun /app/.data
 COPY compose.yml compose.prod.yml relay /opt/relay/
 ARG VERSION=dev
 ARG REVISION=unknown
+RUN printf "%s" "$VERSION" > /opt/relay/version
 LABEL org.opencontainers.image.title="MikroTik MCP Relay" \
       org.opencontainers.image.description="Self-hosted MikroTik chat, diagnostics and automation" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/relay" \

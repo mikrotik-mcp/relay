@@ -1,0 +1,90 @@
+import { Hono } from "hono";
+import { statfs } from "node:fs/promises";
+import { db, entries, events } from "../../packages/db";
+
+export const ops = new Hono<{ Variables: { scope: string; role: string } }>();
+const redis = new Bun.RedisClient(process.env.REDIS_URL!);
+ops.get("/health", async (c) => {
+  const scope = c.get("scope");
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const since = new Date(Date.now() - 86400000);
+  const started = performance.now(),
+    baseline = process.cpuUsage();
+  const [tick, wait, active, failed, disk, usage, tools, ping] =
+    await Promise.all([
+      redis.get("relay:heartbeat"),
+      redis.send("LLEN", ["bull:relay-reports:wait"]),
+      redis.send("LLEN", ["bull:relay-reports:active"]),
+      redis.send("ZCARD", ["bull:relay-reports:failed"]),
+      statfs(".data").catch(() => null),
+      entries
+        .aggregate([
+          {
+            $match: {
+              scope,
+              kind: "usage",
+              created: { $gte: since },
+              "data.ms": { $gte: 0 },
+            },
+          },
+          {
+            $group: { _id: null, ms: { $avg: "$data.ms" }, count: { $sum: 1 } },
+          },
+        ])
+        .next(),
+      events
+        .aggregate([
+          {
+            $match: {
+              scope,
+              created: { $gte: since },
+              "data.type": { $in: ["call", "evidence", "unavailable"] },
+            },
+          },
+          { $group: { _id: "$data.type", n: { $sum: 1 } } },
+        ])
+        .toArray(),
+      db.command({ ping: 1 }),
+      Bun.sleep(125),
+    ]);
+  const cpu = process.cpuUsage(baseline),
+    counts = Object.fromEntries(tools.map((t) => [t._id, t.n]));
+  return c.json({
+    at: Date.now(),
+    version: await Bun.file("/opt/relay/version")
+      .text()
+      .catch(() => "dev"),
+    web: true,
+    mongo: ping.ok === 1,
+    redis: true,
+    workerAt: tick ? Number(tick) : null,
+    waiting: Number(wait),
+    active: Number(active),
+    failed: Number(failed),
+    free: disk ? disk.bavail * disk.bsize : null,
+    cpu: Math.round(
+      (cpu.system + cpu.user) / (performance.now() - started) / 10,
+    ),
+    rss: process.memoryUsage().rss,
+    ms: usage ? Math.round(usage.ms) : null,
+    requests: usage?.count ?? 0,
+    calls: counts.call ?? 0,
+    evidence: counts.evidence ?? 0,
+    unavailable: counts.unavailable ?? 0,
+  });
+});
+ops.get("/release", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const r = await fetch(
+    "https://api.github.com/repos/mikrotik-mcp/relay/releases/latest",
+    {
+      signal: AbortSignal.timeout(6000),
+      redirect: "error",
+      headers: { "User-Agent": "Relay" },
+    },
+  );
+  if (!r.ok) throw Error();
+  const { tag_name } = await r.json();
+  if (!/^v?\d+\.\d+\.\d+[-.\w]*$/.test(tag_name)) throw Error();
+  return c.json({ tag: tag_name });
+});
