@@ -26,6 +26,7 @@ type Data = {
     kind: Kind;
     name: string;
     enabled: boolean;
+    assistant?: string;
     devices: string[];
     status: string;
     last?: number;
@@ -181,6 +182,37 @@ export default function Integrations({ state }: { state: State }) {
               <code dir="ltr" style={{ overflowWrap: "anywhere" }}>
                 {location.origin + "/bridge/" + c.key + "/" + path}
               </code>
+            )}
+            {c.kind === "telegram" && (
+              <div className="op-stack">
+                <small>
+                  {t(
+                    "Opt in to send private /ask, /incident and /skill requests and stored readings to a provider.",
+                    "برای ارسال درخواست‌های خصوصی و نمونه‌های ذخیره‌شده، یک مدل انتخاب کنید.",
+                  )}
+                </small>
+                <Select
+                  label="Telegram AI"
+                  value={c.assistant ?? "off"}
+                  options={[
+                    ["off", t("Off", "خاموش")],
+                    ...state.profiles
+                      .filter(
+                        (p) => p.adapter !== "mcp" && p.key !== "local-codex",
+                      )
+                      .map((p) => [p.key, p.name] as [string, string]),
+                  ]}
+                  onChange={(v) =>
+                    act(async () => {
+                      await api(
+                        "integrations/" + c.key + "/assistant",
+                        { provider: v === "off" ? null : v },
+                        "PUT",
+                      );
+                    })
+                  }
+                />
+              </div>
             )}
             {c.kind === "telegram" && (
               <small>

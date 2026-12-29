@@ -42,6 +42,31 @@ async function refresh() {
         if (label === "uptime") p.append(" s");
       }
     }
+    const input=add(main,"textarea","")
+    input.dir="auto";input.placeholder="Ask Relay · پرسش از Relay"; input.maxLength=790
+    const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition
+    if(Recognizer)for(const lang of ["fa-IR","en-US"]){
+      const mic=add(main,"button","🎙 "+lang)
+      mic.onclick=()=>{
+        if(!confirm("Use browser speech recognition? Audio may be sent to its provider."))return
+        const r=new Recognizer();r.lang=lang;r.onresult=e=>{input.value=e.results[0][0].transcript.slice(0,790)}
+        r.onerror=()=>{input.placeholder="Microphone unavailable"};r.start()
+      }
+    }
+    const ask=add(main,"button","Ask"),out=add(main,"article","")
+    out.dir="auto"
+    ask.onclick=async()=>{
+      if(!input.value.trim())return
+      ask.disabled=true
+      try{
+        const r=await fetch("/bridge/"+encodeURIComponent(key)+"/ask",{method:"POST",credentials:"omit",headers:{"content-type":"application/json"},body:JSON.stringify({init,text:input.value})})
+        if(!r.ok)throw Error()
+        out.textContent=(await r.json()).answer
+      }catch{out.textContent="Check Telegram AI settings or reopen Relay."}finally{ask.disabled=false}
+    }
+    const print=add(main,"button","Print / PDF");print.onclick=()=>window.print()
+    const speak=add(main,"button","Listen");speak.disabled=!window.speechSynthesis
+    speak.onclick=()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance([...main.querySelectorAll("article")].map(a=>a.innerText).join(". ")))}
   } catch {
     main.textContent =
       "Open Relay again from your private Telegram conversation.";
