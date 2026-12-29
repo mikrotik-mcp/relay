@@ -1,3 +1,5 @@
+import { Memory } from "./memory";
+import { BrainCircuit } from "lucide-react";
 import { Security } from "./security";
 import { ShieldEllipsis } from "lucide-react";
 import { Inbox } from "./inbox";
@@ -57,6 +59,7 @@ export function OperationsDesk(
       t("Security and privacy", "امنیت و حریم خصوصی"),
       Security,
     ],
+    ["memory", BrainCircuit, t("Network memory", "حافظهٔ شبکه"), Memory],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];
