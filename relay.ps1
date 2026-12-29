@@ -35,7 +35,22 @@ function Start-RelayStack($ReleaseHash) {
     Write-Host '  >> Waiting for the database, migrations and services' -ForegroundColor Cyan
     Invoke-RelayCompose $ReleaseHash up -d --no-build --wait --wait-timeout 180
     Invoke-RelayCompose $ReleaseHash exec -T web bun -e "fetch('http://127.0.0.1:4391/health').then(r=>r.json()).then(h=>process.exit(h.ready && h.demo===false ? 0 : 1))"
-    Write-Host "  OK   $($config.ORIGIN)   /   owner   /   demo off" -ForegroundColor Green
+    Write-Host '  OK   Ready   /   demo off' -ForegroundColor Green
+    Write-Host "     Dashboard   $($config.ORIGIN)"
+    if ($Action -eq 'install') {
+        Write-Host '     Username    owner'
+        if ([Console]::IsOutputRedirected) {
+            Write-Host "     Password    See OWNER_PASSWORD in $settings"
+        } else {
+            foreach ($line in [IO.File]::ReadLines($settings)) {
+                if ($line.StartsWith('OWNER_PASSWORD=')) {
+                    [Console]::WriteLine('     Password    ' + ($line -split '=', 2)[1])
+                    break
+                }
+            }
+            Write-Host "`n     Save this initial password in your password manager."
+        }
+    }
 }
 
 function New-RelayBackup {
@@ -151,7 +166,6 @@ try {
             New-RelaySettings
             $config.ORIGIN = ([IO.File]::ReadAllLines($settings)[1] -split '=',2)[1]
         }
-        Write-Host "  Sign in as owner with OWNER_PASSWORD from $settings"
         Invoke-RelayCompose $next config --quiet
         if ($env:RELAY_OFFLINE -ne '1') { Invoke-RelayCompose $next pull --policy missing mongo redis }
     }

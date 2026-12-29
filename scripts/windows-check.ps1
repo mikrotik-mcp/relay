@@ -29,7 +29,9 @@ function docker {
 
 if (Test-Path -LiteralPath $root) { throw 'Test directory already in use.' }
 try {
-    & $controller install 0.4.1
+    $output = & $controller install 0.4.1 6>&1 | Out-String -Width 512
+    if ($output -notmatch 'Dashboard\s+http://localhost:4495' -or $output -notmatch 'Username\s+owner') { throw 'Missing sign-in details.' }
+    if ([Console]::IsOutputRedirected -and ($output -notmatch 'See OWNER_PASSWORD in' -or $output -match 'Password\s+[0-9a-f]{64}')) { throw 'Unexpected redirected password output.' }
     if ($env:MASTER_KEY -ne 'must-be-restored') { throw 'Shell environment changed.' }
     if ((Get-Content -LiteralPath "$root/current") -ne $digest) { throw 'Digest not pinned.' }
     if (!(Test-Path -LiteralPath "$root/$($digest.Replace(':','-'))/compose.prod.yml")) { throw 'Invalid Windows path.' }

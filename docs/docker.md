@@ -14,7 +14,9 @@ curl -fsS http://localhost:4391/health
 # {"ready":true,"demo":false}
 ```
 
-Read `OWNER_PASSWORD` privately from the indicated settings file and sign in as `owner`. Changing that entry after bootstrap does not reset the stored password. Never regenerate `MASTER_KEY` on a populated deployment.
+After the health checks pass, **Install** shows the dashboard address, username (`owner`) and generated password in the terminal. Save it before closing the terminal. Keep this output private. When standard output is redirected, the script prints the location of `OWNER_PASSWORD` instead. Later starts, upgrades and status checks do not display the password.
+
+The settings file contains the initial password. Changing that entry after bootstrap does not reset the stored password. Never regenerate `MASTER_KEY` on a populated deployment.
 
 | First-launch setting | Default | Purpose |
 | --- | --- | --- |

@@ -8,7 +8,10 @@ unset RELAY_ORIGIN
 root=$XDG_DATA_HOME/relay/$RELAY_INSTANCE
 tag=${1:?pass the locally built release tag}
 echo "Test state   $root"
-./relay install "$tag"
+output=$(./relay install "$tag")
+[[ $output == *"Dashboard   http://localhost:$RELAY_PORT"* && $output == *"Username    owner"* ]]
+[[ $output == *"See OWNER_PASSWORD in $root/.env"* ]]
+[[ $output != *"$(sed -n 's/^OWNER_PASSWORD=//p' "$root/.env")"* ]]
 ./relay status
 cp "$root/.env" "$root/expected"
 ./relay upgrade "$tag" | grep 'Already on'

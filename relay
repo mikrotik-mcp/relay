@@ -69,7 +69,17 @@ up() {
   step "Starting services and waiting for health checks"
   compose "$1" up -d --no-build --wait --wait-timeout 180 || die "Startup failed. Inspect ./relay logs and the last backup before retrying."
   compose "$1" exec -T web bun -e 'const r=await fetch("http://127.0.0.1:4391/health");const h=await r.json();if(!r.ok||!h.ready||h.demo!==false)process.exit(1)'
-  step "Ready   $(sed -n 's/^ORIGIN=//p' "$envfile")   •   owner   •   demo off"
+  step "Ready   •   demo off"
+  printf '     Dashboard   %s\n' "$(sed -n 's/^ORIGIN=//p' "$envfile")"
+  if [[ $action == install ]]; then
+    printf '     Username    owner\n'
+    if [[ -t 1 ]]; then
+      sed -n 's/^OWNER_PASSWORD=/     Password    /p' "$envfile"
+      printf '\n     Save this initial password in your password manager.\n'
+    else
+      printf '     Password    See OWNER_PASSWORD in %s\n' "$envfile"
+    fi
+  fi
 }
 backup() {
   local dir
@@ -134,7 +144,6 @@ case $action in
       mv "$envfile.new" "$envfile"
     fi
     compose "$next" config --quiet
-    [[ $action == upgrade ]] || step "Sign in as owner   •   OWNER_PASSWORD in $envfile"
     if [[ ${RELAY_OFFLINE:-0} != 1 ]]; then compose "$next" pull --policy missing mongo redis; fi
     if [[ -n $current ]]; then
       step "Pausing writes for a cold backup"

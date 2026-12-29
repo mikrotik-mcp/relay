@@ -49,7 +49,9 @@ Run `.\relay.ps1` to open the menu. No Bash or WSL shell is required. If Windows
 
 ### Sign in and manage Relay
 
-Open **[localhost:4391](http://localhost:4391)** and sign in as `owner`. Read `OWNER_PASSWORD` from the private file printed by the controller. The default locations are `~/.local/share/relay/production/.env` on Linux and macOS and `%LOCALAPPDATA%\Relay\production\.env` on Windows. The production stack starts with its own database and demo mode disabled.
+**After installation, both scripts show the dashboard URL, username and initial password in your terminal.** Open the displayed URL (default [localhost:4391](http://localhost:4391)), sign in as `owner` and save the password in a password manager.
+
+Redirected output shows where to find `OWNER_PASSWORD` instead. The default files are `~/.local/share/relay/production/.env` on Linux and macOS and `%LOCALAPPDATA%\Relay\production\.env` on Windows. Starts and upgrades keep your existing credentials private.
 
 ```text
   ◉───╮   R E L A Y   / relay-production
