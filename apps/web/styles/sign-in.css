@@ -127,6 +127,8 @@
 }
 .sign-card .sign-passkey svg{color:var(--accent);width:20px;height:20px}
 .sign-card button.sign-passkey:enabled:hover{background:var(--chip);border-color:var(--accent)}
+.sign-card .sign-another{color:var(--accent);font-size:13px;align-self:center}
+.sign-card .sign-another:enabled:hover{text-decoration:underline}
 @media(max-width:760px) and (min-height:621px) and (max-height:780px){
   .sign-stage:has(.sign-passkey){padding-block:clamp(110px,calc(100svh - 505px),190px) 18px}
   .sign-card:has(.sign-passkey){padding-block:22px;gap:15px}

@@ -52,13 +52,15 @@ These endpoints use the same origin and request headers as password login. Optio
 
 | Route | Request and result |
 | --- | --- |
-| `POST /api/login/passkey/options` | Send `{}` for discoverable authentication options. The ticket expires in ten minutes. |
+| `POST /api/login/passkey/options` | Send `{}` for discoverable authentication, or `{ hint: passkeyHint }` to limit the explicit picker to the returning account’s registered keys. The ticket expires in ten minutes. |
 | `POST /api/login/passkey` | Send `{ ticket, response }` from explicit or conditional authentication. Successful verification issues the same session cookie as password login. |
 | `GET /api/passkeys` | List the signed-in account’s key IDs, names, creation and last-use times, device and backup flags. When recorded, `aaguid` identifies the authenticator type. Known IDs include a `provider` object with `name` and optional `icon` and `iconDark` image data URLs. |
 | `POST /api/passkeys/options` | Send `{ password }` to confirm the current account and get registration options valid for three minutes. |
 | `POST /api/passkeys` | Send `{ ticket, name, response }` to register a verified credential. |
 | `PATCH /api/passkeys/:id` | Send `{ name }` with a trimmed name of 1–60 characters. |
 | `DELETE /api/passkeys/:id` | Send `{ password }` to revoke the key. Use the ID from the account list. |
+
+Successful login, registration and logout responses include an encrypted, origin-specific `passkeyHint` valid for 30 days. It can select credential IDs for a picker but cannot create a session. Missing, invalid or expired hints and accounts without keys use discoverable login. For a filtered request the server binds the account to the single-use ticket and checks credential ownership. Discoverable login requires a matching user handle. Both modes require a verified signature and user verification.
 
 ## Stream a chat turn
 

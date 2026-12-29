@@ -3,7 +3,7 @@ import {
   startAuthentication,
   WebAuthnAbortService,
 } from "@simplewebauthn/browser";
-import { canUsePasskeys } from "./webauthn";
+import { canUsePasskeys, readPicker, rememberPicker } from "./webauthn";
 import { useEffect, useEffectEvent, useState } from "react";
 import {
   ArrowRight,
@@ -35,7 +35,8 @@ export function SignIn({
   const [login, setLogin] = useState("owner");
   const [password, setPassword] = useState("");
   const [visible, reveal] = useState(false);
-  const [busy, setBusy] = useState<"" | "password" | "passkey">("");
+  const [busy, setBusy] = useState<"" | "password" | "passkey" | "another">("");
+  const [hint] = useState(readPicker);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState("");
   const choices = [
@@ -48,6 +49,7 @@ export function SignIn({
   useEffect(() => {
     if (!canUsePasskeys || busy === "password") return;
     const automatic = busy === "";
+    if (automatic && error) return;
     let closed = false;
     let timer: ReturnType<typeof setTimeout>;
     async function listen() {
@@ -55,7 +57,10 @@ export function SignIn({
       try {
         if (automatic && !(await browserSupportsWebAuthnAutofill())) return;
         if (closed) return;
-        const { ticket, options } = await api("login/passkey/options", {});
+        const { ticket, options } = await api(
+          "login/passkey/options",
+          busy === "passkey" && hint ? { hint } : {},
+        );
         if (closed) return;
         // A conditional request can outlive the server challenge on an idle tab.
         if (automatic)
@@ -72,10 +77,20 @@ export function SignIn({
         setVerifying(true);
         clearTimeout(timer);
         const result = await api("login/passkey", { ticket, response });
-        if (!closed && result.ok) await finish();
+        if (!closed && result.ok) {
+          rememberPicker(result);
+          await finish();
+        }
       } catch (e) {
         if (closed || (automatic && !selected)) return;
-        setError(e instanceof Error && e.message === "429" ? "429" : "passkey");
+        const status = e instanceof Error ? e.message : "";
+        setError(
+          status === "429"
+            ? "429"
+            : selected && status === "401"
+              ? "rejected"
+              : "passkey",
+        );
         setBusy("");
       } finally {
         if (selected && !closed) setVerifying(false);
@@ -87,14 +102,14 @@ export function SignIn({
       clearTimeout(timer);
       WebAuthnAbortService.cancelCeremony();
     };
-  }, [busy]);
+  }, [busy, hint, error]);
 
   async function submit() {
     if (busy || verifying || !login.trim() || !password) return;
     setBusy("password");
     setError("");
     try {
-      await api("login", { login: login.trim(), password });
+      rememberPicker(await api("login", { login: login.trim(), password }));
       setPassword("");
       await onSignedIn();
     } catch (e) {
@@ -190,25 +205,30 @@ export function SignIn({
           </div>
           {error && (
             <div role="alert">
-              {error === "passkey"
+              {error === "rejected"
                 ? t(
-                    "Passkey sign-in didn’t finish. Try again or use your password.",
-                    "ورود با کلید عبور کامل نشد. دوباره تلاش کنید یا از گذرواژه استفاده کنید.",
+                    "Passkey sign-in failed. Choose the key saved for this Relay. If several keys appear, sign in with your password once, then sign out and use the passkey button.",
+                    "ورود با این کلید انجام نشد. کلید همین Relay را انتخاب کنید. اگر چند کلید می‌بینید، یک‌بار با گذرواژه وارد شوید، خارج شوید و دکمهٔ ورود با کلید عبور را بزنید.",
                   )
-                : error === "401" || error === "400"
+                : error === "passkey"
                   ? t(
-                      "Check your username and password and try again.",
-                      "نام کاربری و گذرواژه را بررسی و دوباره تلاش کنید.",
+                      "Passkey sign-in didn’t finish. Try again or use your password.",
+                      "ورود با کلید عبور کامل نشد. دوباره تلاش کنید یا از گذرواژه استفاده کنید.",
                     )
-                  : error === "429"
+                  : error === "401" || error === "400"
                     ? t(
-                        "Too many attempts. Try again later.",
-                        "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.",
+                        "Check your username and password and try again.",
+                        "نام کاربری و گذرواژه را بررسی و دوباره تلاش کنید.",
                       )
-                    : t(
-                        "Couldn’t sign in. Check your connection and try again.",
-                        "ورود انجام نشد. اتصال را بررسی و دوباره تلاش کنید.",
-                      )}
+                    : error === "429"
+                      ? t(
+                          "Too many attempts. Try again later.",
+                          "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.",
+                        )
+                      : t(
+                          "Couldn’t sign in. Check your connection and try again.",
+                          "ورود انجام نشد. اتصال را بررسی و دوباره تلاش کنید.",
+                        )}
             </div>
           )}
           <Button
@@ -242,6 +262,19 @@ export function SignIn({
               )}
               {t("Sign in with a passkey", "ورود با کلید عبور")}
             </Button>
+          )}
+          {canUsePasskeys && hint && (
+            <button
+              type="button"
+              className="sign-another"
+              disabled={!!busy || verifying}
+              onClick={() => {
+                setError("");
+                setBusy("another");
+              }}
+            >
+              {t("Use another account’s passkey", "ورود با کلید حساب دیگر")}
+            </button>
           )}
         </form>
       </div>

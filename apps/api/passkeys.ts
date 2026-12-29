@@ -13,7 +13,7 @@ import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { accounts, entries, entry, uid } from "../../packages/db";
 import { active } from "../../packages/core/runner";
-import { encrypt, scopeOf } from "../../packages/core/security";
+import { decrypt, encrypt, scopeOf } from "../../packages/core/security";
 
 type Env = { Variables: { scope: string; role: string } };
 const password = z.string().min(1).max(200);
@@ -26,7 +26,31 @@ const proof = z.object({
     .passthrough(),
 });
 
-export async function signedIn(c: Context<Env>, scope: string, epoch: number) {
+// WebAuthn RP IDs span ports. A picker hint lets a returning browser narrow
+// the list without exposing credential IDs to anyone who knows a username.
+const hintAudience = "passkey-picker:" + process.env.ORIGIN;
+export async function pickerHint(owner: ObjectId) {
+  const expires = Date.now() + 30 * 86_400_000;
+  return encrypt(JSON.stringify({ owner, expires }), hintAudience);
+}
+
+async function hintedOwner(hint: unknown) {
+  if (typeof hint !== "string" || hint.length > 1024) return;
+  try {
+    const { owner, expires } = JSON.parse(await decrypt(hint, hintAudience));
+    if (expires > Date.now() && ObjectId.isValid(owner))
+      return new ObjectId(owner);
+  } catch {
+    // A changed installation or master key falls back to discoverable login.
+  }
+}
+
+export async function signedIn(
+  c: Context<Env>,
+  scope: string,
+  epoch: number,
+  owner: ObjectId,
+) {
   setCookie(
     c,
     "relay",
@@ -42,7 +66,7 @@ export async function signedIn(c: Context<Env>, scope: string, epoch: number) {
       maxAge: 43200,
     },
   );
-  return c.json({ ok: true });
+  return c.json({ ok: true, passkeyHint: await pickerHint(owner) });
 }
 
 export function passkeys(origin: string, redis: Bun.RedisClient) {
@@ -67,45 +91,64 @@ export function passkeys(origin: string, redis: Bun.RedisClient) {
     purpose: string,
     options: T,
     ttl: number,
+    owner?: ObjectId,
   ) {
     const ticket = uid();
     await redis.set(
       [scope, purpose, ticket].join(":"),
-      options.challenge,
+      JSON.stringify({ challenge: options.challenge, owner }),
       "EX",
       ttl,
     );
     return { ticket, options };
   }
-  async function consume(purpose: string, ticket: string) {
-    return (await redis.send("GETDEL", [
+  async function consume(
+    purpose: string,
+    ticket: string,
+  ): Promise<{ challenge: string; owner?: string } | null> {
+    const stored = (await redis.send("GETDEL", [
       [scope, purpose, ticket].join(":"),
     ])) as string | null;
+    if (!stored) return null;
+    // Tickets issued immediately before an upgrade contain only the challenge.
+    return stored.startsWith("{") ? JSON.parse(stored) : { challenge: stored };
   }
 
   app.post("/login/passkey/options", async (c) => {
+    const body = await c.req.json<{ hint?: unknown }>().catch(() => null);
+    const owner = await hintedOwner(body?.hint);
+    const keys = owner
+      ? await entries.find(mine(owner)).project({ key: 1 }).toArray()
+      : [];
     const options = await generateAuthenticationOptions({
       rpID,
       userVerification: "required",
+      allowCredentials: keys.map(({ key }) => ({ id: key })),
     });
-    return c.json(await issue("login", options, 600));
+    return c.json(
+      await issue("login", options, 600, keys.length ? owner : undefined),
+    );
   });
   app.post("/login/passkey", async (c) => {
     const { ticket, response } = proof.parse(await c.req.json());
-    const expectedChallenge = await consume("login", ticket);
-    if (!expectedChallenge) return c.body(null, 401);
+    const pending = await consume("login", ticket);
+    if (!pending) return c.body(null, 401);
     const record = await entries.findOne({ scope, kind, key: response.id });
     if (!record) return c.body(null, 401);
     const { owner, publicKey, counter } = record.data;
     const assertion = response as unknown as AuthenticationResponseJSON;
+    // A named credential can omit userHandle only on an account-bound ticket.
+    const handle = assertion.response?.userHandle;
+    if (pending.owner && pending.owner !== owner) return c.body(null, 401);
     if (
-      assertion.response?.userHandle !==
-      Buffer.from(owner).toString("base64url")
+      handle == null
+        ? !pending.owner
+        : handle !== Buffer.from(owner).toString("base64url")
     )
       return c.body(null, 401);
     const result = await verifyAuthenticationResponse({
       ...expected,
-      expectedChallenge,
+      expectedChallenge: pending.challenge,
       response: assertion,
       credential: {
         id: record.key,
@@ -135,6 +178,7 @@ export function passkeys(origin: string, redis: Bun.RedisClient) {
       c,
       scopeOf({ workspace: account.workspace, login: account.login }),
       account.epoch,
+      account._id,
     );
   });
 
@@ -171,6 +215,7 @@ export function passkeys(origin: string, redis: Bun.RedisClient) {
       rpName: "Relay",
       userID: new Uint8Array(Buffer.from(user._id.toHexString())),
       userName: user.login,
+      userDisplayName: "Relay · " + user.login,
       authenticatorSelection: {
         residentKey: "required",
         userVerification: "required",
@@ -186,11 +231,11 @@ export function passkeys(origin: string, redis: Bun.RedisClient) {
       response,
       name: label,
     } = proof.extend({ name }).parse(await c.req.json());
-    const expectedChallenge = await consume(enrollment(user), ticket);
-    if (!expectedChallenge) return c.body(null, 400);
+    const pending = await consume(enrollment(user), ticket);
+    if (!pending) return c.body(null, 400);
     const result = await verifyRegistrationResponse({
       ...expected,
-      expectedChallenge,
+      expectedChallenge: pending.challenge,
       response: response as unknown as RegistrationResponseJSON,
     }).catch(() => null);
     if (!result?.verified) return c.body(null, 400);
@@ -208,7 +253,7 @@ export function passkeys(origin: string, redis: Bun.RedisClient) {
         multiDevice: credentialDeviceType === "multiDevice",
       }),
     );
-    return c.json({ ok: true });
+    return c.json({ ok: true, passkeyHint: await pickerHint(user._id) });
   });
   app.patch("/passkeys/:id", async (c) => {
     const user = await active(c.get("scope"));

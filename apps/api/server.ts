@@ -40,7 +40,7 @@ import { governance } from "./governance";
 import { intelligence } from "./intelligence";
 import { studio } from "./studio";
 import { Hono } from "hono";
-import { signedIn, passkeys } from "./passkeys";
+import { signedIn, passkeys, pickerHint } from "./passkeys";
 import { getCookie, deleteCookie } from "hono/cookie";
 import { serveStatic } from "@hono/bun";
 import { streamSSE } from "hono/streaming";
@@ -250,16 +250,17 @@ app.post("/api/login", async (c) => {
   const a = await prisma.orm.accounts.where({ login }).first();
   if (!a?.active || !(await Bun.password.verify(password, a.hash)))
     return c.body(null, 401);
-  return signedIn(c, scopeOf(a), a.epoch);
+  return signedIn(c, scopeOf(a), a.epoch, new ObjectId(a.id));
 });
 app.route("/api", passkeys(origin, redis));
 app.post("/api/logout", async (c) => {
+  const user = await active(c.get("scope"));
   await accounts.updateOne(
-    { _id: (await active(c.get("scope")))._id },
+    { _id: user._id },
     { $inc: { epoch: 1 } },
   );
   deleteCookie(c, "relay", { path: "/" });
-  return c.json({ ok: true });
+  return c.json({ ok: true, passkeyHint: await pickerHint(user._id) });
 });
 app.get(
   "/api/subscription/link",

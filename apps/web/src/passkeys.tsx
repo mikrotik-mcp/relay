@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, Button, Input, useLang } from "./ui";
-import { canUsePasskeys } from "./webauthn";
+import { canUsePasskeys, rememberPicker } from "./webauthn";
 import "../styles/passkeys.css";
 
 type Passkey = {
@@ -91,7 +91,7 @@ export function Passkeys({ login }: { login: string }) {
         setPassword("");
         const response = await startRegistration({ optionsJSON: options });
         if (!mounted.current) return;
-        await api("passkeys", { name, ticket, response });
+        rememberPicker(await api("passkeys", { name, ticket, response }));
         setNotice(
           t(
             "Passkey added. You can use it at your next sign-in.",

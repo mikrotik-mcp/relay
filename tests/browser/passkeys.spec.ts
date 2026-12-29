@@ -151,6 +151,45 @@ test("discoverable passkeys support conditional and explicit login, replay prote
   expect(
     (await page.request.post("/api/login/passkey", { headers, data })).status(),
   ).toBe(401);
+  // Another app on localhost shares the RP ID even when its port is different.
+  const foreign = await page.evaluate(async () => {
+    const key = await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: "Other local app", id: location.hostname },
+        user: {
+          name: "owner",
+          displayName: "Other account",
+          id: crypto.getRandomValues(new Uint8Array(32)),
+        },
+        pubKeyCredParams: [{ alg: -7, type: "public-key" }],
+        authenticatorSelection: {
+          residentKey: "required",
+          userVerification: "required",
+        },
+      },
+    });
+    return key!.id;
+  });
+  expect(foreign).not.toBe(data.response.id);
+  const optionsPath = "/api/login/passkey/options";
+  const picker = async (hint?: string) => {
+    const response = await page.request.post(optionsPath, {
+      headers,
+      data: { hint },
+    });
+    return (await response.json()).options.allowCredentials;
+  };
+  expect(await picker()).toEqual([]);
+  expect(await picker("invalid")).toEqual([]);
+  const session = await page.request.post("/api/login", {
+    headers,
+    data: { login, password },
+  });
+  const hint = (await session.json()).passkeyHint;
+  expect(await picker(hint)).toEqual([
+    { type: "public-key", id: data.response.id },
+  ]);
   await context.clearCookies();
   // Exercise explicit sign-in on browsers without conditional mediation.
   await page.addInitScript(() => {
@@ -158,15 +197,26 @@ test("discoverable passkeys support conditional and explicit login, replay prote
   });
   await access(false);
   await page.goto(url);
+  const allKeys = page.waitForResponse((r) => r.url().endsWith(optionsPath));
+  await button("Use another account’s passkey").click();
+  expect((await (await allKeys).json()).options.allowCredentials).toEqual([]);
+  await expect(page.getByRole("alert")).toContainText(
+    "Choose the key saved for this Relay",
+  );
   await button(signIn).click();
   await expect(page.getByRole("alert")).toContainText("Passkey sign-in");
   await access(true);
+  const filtered = page.waitForResponse((r) => r.url().endsWith(optionsPath));
   await button(signIn).click();
+  expect((await (await filtered).json()).options.allowCredentials).toEqual([
+    { type: "public-key", id: data.response.id },
+  ]);
   await expect(remove).toBeVisible();
   await remove.click();
   await page.getByLabel("Current password").fill(password);
   await button("Remove").click();
   await expect(remove).toHaveCount(0);
+  expect(await picker(hint)).toEqual([]);
   await context.clearCookies();
   await page.goto(url);
   await button(signIn).click();
