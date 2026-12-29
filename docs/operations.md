@@ -89,3 +89,7 @@ In Agents → Visual workflows, preview a branch against a prior hour without ex
 ## 21. Review and learning
 
 Review a completed chat answer, record a lesson, and optionally separate required phrases with |. Operations → Review and learning compares pasted replies locally. Coverage counts text matches, not factual correctness. Download a skill draft using the observed read tools and your correction. Import it from Skills to explicitly opt in. Feedback does not train a model or change future requests automatically.
+
+## 22. Public snapshots
+
+Create an API integration in Settings → Integrations. Choose the permitted devices and copy the token once. Use HTTPS. The base path is /bridge/{key}/v1. GET /snapshot and POST /mcp (network_snapshot) use Authorization: Bearer <secret>. See [OpenAPI](openapi.json) and the [TypeScript](../sdk/relay.ts) and [Python](../sdk/relay.py) clients. Connect to /stream over WSS, sending Bearer <secret> as the first text frame within five seconds. Each update checks authorization again at 30-second intervals. All transports share 60 reads/minute per integration and the bridge's aggregate limit. Remove access in Integrations. All three expose stored readings from the last hour and cannot execute commands.

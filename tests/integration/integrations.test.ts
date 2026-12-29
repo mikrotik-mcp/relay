@@ -212,3 +212,37 @@ test("allowlisted receivers get only selected events, NetBox inventory is read o
   expect(seen.some((r) => r.startsWith("GET /api/push/fixture"))).toBe(true);
   expect(seen.some((r) => r.startsWith("GET /api/dcim/devices/"))).toBe(true);
 });
+test("public API confines HTTP and MCP snapshots to the issued grant and honors revocation", async () => {
+  const api = await createChannel(scope, { ...opts, kind: "api" });
+  const base = "/" + api.key + "/v1";
+  expect((await bridge.request(base + "/snapshot")).status).toBe(403);
+  const headers = {
+    authorization: "Bearer " + api.secret,
+    accept: "application/json, text/event-stream",
+    "content-type": "application/json",
+  };
+  const r = await bridge.request(base + "/snapshot", { headers });
+  expect(r.status).toBe(200);
+  expect((await r.json()).map((d: { device: string }) => d.device)).toEqual(
+    opts.devices,
+  );
+  const m = await bridge.request(base + "/mcp", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      id: 1,
+      jsonrpc: "2.0",
+      method: "tools/call",
+      params: { name: "network_snapshot", arguments: {} },
+    }),
+  });
+  expect(m.status).toBe(200);
+  expect((await m.json()).result.content[0].text).toContain(opts.devices[0]);
+  await entries.updateOne(
+    { scope, kind: "integration", key: api.key },
+    { $set: { "data.enabled": false } },
+  );
+  expect((await bridge.request(base + "/snapshot", { headers })).status).toBe(
+    403,
+  );
+});
