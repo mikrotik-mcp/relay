@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type BrowserContext } from "@playwright/test";
 async function lab(page: import("@playwright/test").Page) {
   const select = page
     .locator(".ops")
@@ -6,11 +6,19 @@ async function lab(page: import("@playwright/test").Page) {
   await select.click();
   await page.getByRole("option", { name: "Lab MCP", exact: true }).click();
 }
+// Reuse one sign-in per worker so fast runs stay within the production login limit.
+let cookies: Awaited<ReturnType<BrowserContext["cookies"]>>;
+test.beforeAll(async ({ request }) => {
+  const login = await request.post("/api/login", {
+    headers: { Origin: process.env.ORIGIN!, "X-Relay": "1" },
+    data: { login: "owner", password: process.env.OWNER_PASSWORD },
+  });
+  expect(login.status()).toBe(200);
+  cookies = (await request.storageState()).cookies;
+});
 test.beforeEach(async ({ page }) => {
+  await page.context().addCookies(cookies);
   await page.goto("/operations/setup");
-  const password = page.locator("input[type=password]").first();
-  await password.fill(process.env.OWNER_PASSWORD!);
-  await password.press("Enter");
   await expect(page.locator(".ops")).toBeVisible();
 });
 test("setup remembers a step and discovers only granted routers", async ({

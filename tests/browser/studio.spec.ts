@@ -49,6 +49,7 @@ test("branch explorer, evidence inspector, widget editing and board navigation",
   await expect(monitor.locator(".st-monitor")).toContainText(title);
   await monitor.close();
   await page.bringToFront();
+  await pane.getByRole("button", { name: "Fit View", exact: true }).click();
   await card.locator(".st-handle b").click();
   const grip = card.locator(".react-flow__resize-control.handle.bottom.right");
   await expect(grip).toBeVisible();
