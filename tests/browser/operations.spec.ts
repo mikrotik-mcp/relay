@@ -1,4 +1,11 @@
 import { test, expect } from "@playwright/test";
+async function lab(page: import("@playwright/test").Page) {
+  const select = page
+    .locator(".ops")
+    .getByRole("combobox", { name: "MCP", exact: true });
+  await select.click();
+  await page.getByRole("option", { name: "Lab MCP", exact: true }).click();
+}
 test.beforeEach(async ({ page }) => {
   await page.goto("/operations/setup");
   const password = page.locator("input[type=password]").first();
@@ -15,6 +22,7 @@ test("setup remembers a step and discovers only granted routers", async ({
     "Discover routers & tools",
   );
   await page.reload();
+  await lab(page);
   await desk.getByRole("button", { name: "Discover", exact: true }).click();
   await expect(desk.locator("output")).toContainText("lab-edge");
   await expect(desk.locator("output")).toContainText("get_system_resources");
@@ -30,4 +38,50 @@ test("system summary excludes connection details", async ({ page }) => {
   expect(JSON.stringify(data)).not.toMatch(
     /localhost|password|token|secret|lab-edge/i,
   );
+});
+test("explorer runs a scoped read", async ({ page }) => {
+  await page.goto("/operations/explorer");
+  const desk = page.locator(".ops");
+  await lab(page);
+  await desk.getByText("get_system_resources", { exact: true }).click();
+  await expect(
+    desk.locator(".metric[data-tool=get_system_resources]"),
+  ).toBeVisible();
+  await desk.getByRole("button", { name: "Routing", exact: true }).click();
+  await expect(desk.getByText("list_ipv6_routes")).toBeVisible();
+});
+test("explorer matches recorded interfaces for each router", async ({
+  page,
+}) => {
+  const profile = (
+    await (await page.request.get("/api/state")).json()
+  ).profiles.find(
+    (p: { key: string }) => p.key === "capture" && p.revision === "readonly",
+  );
+  test.skip(!profile, "requires replay data");
+  await page.goto("/operations/explorer");
+  const desk = page.locator(".ops");
+  await desk.getByRole("combobox", { name: "MCP", exact: true }).click();
+  await page.getByRole("option", { name: profile.name }).click();
+  const rows = await (
+    await page.request.post("/api/ops/frames", {
+      headers: { "X-Relay": "1", Origin: process.env.ORIGIN! },
+      data: {
+        key: profile.key,
+        revision: profile.revision,
+        devices: profile.devices,
+        hours: 24,
+      },
+    })
+  ).json();
+  expect(rows).toHaveLength(3);
+  for (const row of rows) {
+    await desk.getByRole("combobox", { name: "Routers" }).click();
+    await page.getByRole("option", { name: row.device, exact: true }).click();
+    await expect(desk.locator("h3").first()).toHaveText(row.device);
+    await desk.getByRole("button", { name: "Interfaces", exact: true }).click();
+    const ports = row.frames.at(-1).ports;
+    expect(ports.length).toBeGreaterThan(0);
+    await expect(desk.locator(".op-facts dt")).toHaveCount(ports.length);
+  }
 });
