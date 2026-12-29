@@ -75,7 +75,29 @@
 .st-preview>button bdi{overflow:hidden;text-overflow:ellipsis}
 .st-preview .nt-plot svg{height:clamp(150px,27cqw,285px)}
 .st-preview .st-heat{max-height:430px}
-.st-editor form>input{width:0}
+.st-editor{min-width:0}
+.st-editor form.st-bar{display:grid;grid-template-columns: minmax(0,1fr)}
+.st-editor form textarea{resize:vertical;min-height:74px}
+.st-model .model-trigger{display:flex;align-items:center;width:100%;max-width:100%;gap:7px;overflow:hidden;background:var(--wash);padding-inline:10px}
+.st-model .model-trigger bdi,.st-progress bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-model .model-trigger svg:last-child{margin-inline-start:auto}
+.st-results,.st-progress,.st-metric{min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.st-progress{padding:14px;border:1px solid var(--edge);background:var(--surface);border-radius:16px;font-size:13px;gap:6px}
+.st-progress bdi,.st-progress summary{color:var(--sub)}
+.st-progress details>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--edge);padding-block:7px;overflow-wrap:anywhere}
+.st-progress details>div span:last-child{margin-left:auto;color:var(--accent)}
+.st-progress details>div[data-state=failed] span:last-child{color:var(--ink);font-weight:bold}
+.st-metric{padding-block:8px;gap:5px;font-variant-numeric:tabular-nums}
+.st-metric h2{color:var(--accent);font-size:clamp(24px,8cqw,42px)}
+.st-data{overflow:auto;max-height:335px}
+.st-data table{border-collapse:collapse;width:100%;font-size:13px}
+.st-data :is(th,td){text-align:start;padding:9px 6px;border-bottom:1px solid var(--edge)}
+.st-data th{position:sticky;top:0;background:var(--surface);color:var(--sub)}
+.st-data td:nth-child(2){color:var(--accent);font-weight:600}
+.st-bars{display:flex;align-items:flex-end;gap:2px;height:176px;overflow:auto;border-bottom:1px solid var(--edge);margin-top:12px}
+.st-bars>button{flex:1;min-width:5px;max-width:44px;background:var(--accent);border-radius:5px 5px 0 0;opacity:.66}
+.st-bars>button:is(:hover,:focus,[aria-pressed=true]){opacity:1}
+@container(max-width:849px){.st-builder:has(.st-editor:disabled) .st-results{order:-1}}
 @container(min-width:850px){.st-editor .st-jump{display:none}}
 @container(min-width:850px){.st-builder{grid-template-columns:clamp(320px,30%,410px) minmax(0,1fr)}.st-editor{position:sticky;top:0}}
 @container(min-width:1250px){.st-previews:has(>:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}}

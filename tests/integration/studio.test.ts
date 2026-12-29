@@ -1,8 +1,15 @@
-import { test, expect, afterAll, beforeAll } from "bun:test";
+import { test, expect, afterAll, beforeAll, spyOn } from "bun:test";
 import { Hono } from "hono";
 import { studio } from "../../apps/api/studio";
 import { entries, accounts, uid, save } from "../../packages/db";
 import { stats } from "../fixture";
+import { history } from "../../packages/core/collector";
+import {
+  attach,
+  planKey,
+  localProfile,
+} from "../../packages/core/subscription";
+import { analyze } from "../../packages/core/analysis";
 const workspace = uid(),
   scope = workspace + "/alice";
 beforeAll(async () => {
@@ -26,6 +33,125 @@ app.use("*", async (c, next) => {
   await next();
 });
 app.route("/", studio);
+test("a model can bind live widgets only to the authorized read surface", async () => {
+  const writes = stats.writes,
+    start = stats.calls.length;
+  async function generate(prompt: string, model = "relay-lab") {
+    const r = await app.request("/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        provider: "demo",
+        model,
+        revision: "demo1",
+        device: "lab-west",
+        mcp: "lab",
+        mcpRevision: "demo1",
+        prompt,
+        lang: "en",
+      }),
+    });
+    expect(r.ok).toBe(true);
+    return (await r.text())
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  }
+  for (const prompt of ["write", "foreign", "CPU 33 days"])
+    expect((await generate(prompt)).at(-1).code).toBe("invalid");
+  expect((await generate("custom layout", "other")).at(-1).code).toBe(
+    "provider",
+  );
+  expect(stats.calls.length).toBe(start);
+  const events = await generate("custom layout");
+  expect(events[0].model).toBe("relay-lab");
+  expect(events.at(-1).widgets).toHaveLength(6);
+  expect(events.filter((e) => e.state === "done")).toHaveLength(2);
+  expect(
+    stats.calls.slice(start).filter((n) => n === "get_system_resources"),
+  ).toHaveLength(2);
+  expect(stats.writes).toBe(writes);
+  const params = [
+    scope,
+    "lab",
+    "demo1",
+    "lab-edge",
+    Date.now() - 60000,
+    Date.now(),
+  ] as const;
+  expect(await history(...params)).toHaveLength(0);
+  expect(
+    (await history(...params, false, "get_system_resources"))[0].values.cpu,
+  ).toBe(17);
+  expect(await history(...params, false, "list_routes")).toHaveLength(0);
+  const snapshots = await generate("sensors");
+  const ref = snapshots.at(-1).widgets[0].ref;
+  expect(ref).toBeTruthy();
+  const { reading } = await (await app.request("/reading/" + ref)).json();
+  expect(reading.device).toBe("lab-west");
+  expect(reading.metric.kind).toBe("sensors");
+  expect(stats.writes).toBe(writes);
+});
+test("the interactive plan bridge receives the selected model and tuning", async () => {
+  const owner = workspace + "/owner";
+  const plan = { speed: "standard", effort: "low" } as const;
+  const catalog = [
+    {
+      id: "test-plan",
+      name: "Plan",
+      images: false,
+      plan: { efforts: ["low"], speeds: ["standard"] },
+    },
+  ];
+  const sent: object[] = [];
+  // The seeded owner login is globally unique. Keep this bridge in the test workspace.
+  const account = await accounts.findOne({ workspace, login: "alice" });
+  const lookup = spyOn(accounts, "findOne").mockResolvedValue({
+    ...account!,
+    login: "owner",
+  });
+  const link = attach(owner, {
+    send(payload) {
+      const message = JSON.parse(payload);
+      sent.push(message);
+      queueMicrotask(() =>
+        link.accept(
+          JSON.stringify({
+            id: message.id,
+            answer: '{"widgets":[]}',
+            calls: [],
+          }),
+        ),
+      );
+    },
+  });
+  try {
+    link.accept(JSON.stringify({ catalog }));
+    await save(owner, "subscription", planKey, { enabled: true });
+    const r = await analyze(
+      owner,
+      planKey,
+      localProfile(owner).revision,
+      "dashboard",
+      "Return JSON",
+      "chart",
+      "test-plan",
+      { plan, devices: ["lab-edge"], signal: AbortSignal.timeout(5000) },
+    );
+    expect(sent[0]).toMatchObject({
+      model: "test-plan",
+      plan,
+      inspect: false,
+      suggest: false,
+    });
+    expect(r.dashboardInput).toBe('{"widgets":[]}');
+  } finally {
+    link.detach();
+    lookup.mockRestore();
+    await entries.deleteMany({ scope: owner });
+  }
+});
 test("canvas updates require a matching version", async () => {
   const tiles = [
     {
@@ -80,6 +206,7 @@ test("council meters both independent responses and synthesis without tools", as
     await entries.countDocuments({
       scope,
       kind: "usage",
+      "data.purpose": { $in: ["council", "synthesis"] },
       "data.state": "done",
     }),
   ).toBe(3);

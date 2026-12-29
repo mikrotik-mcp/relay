@@ -1,7 +1,14 @@
 import { accounts, db, entries, entry, get, uid } from "../db";
 import { connection } from "./security";
 import { connect } from "./mcp";
-import { sampleTools, measure, hour, retention, type Sample } from "./history";
+import {
+  sampleTools,
+  measure,
+  hour,
+  retention,
+  type Sample,
+  type SampleTool,
+} from "./history";
 import { z } from "zod";
 import { alias, id } from "./contracts";
 import { evaluateAlerts } from "./alerts";
@@ -74,12 +81,13 @@ export async function recordSample(
   revision: string,
   device: string,
   sample: Sample,
+  kind: "metric-hour" | "studio-hour" = "metric-hour",
 ) {
   const slot = Math.floor(sample.at / hour);
   const key = [mcp, revision, device, slot].join("/");
   // A per-device hourly bucket keeps the existing scope/kind/date index useful.
   await buckets.updateOne(
-    { scope, kind: "metric-hour", key },
+    { scope, kind, key },
     {
       $setOnInsert: {
         created: new Date(slot * hour),
@@ -101,6 +109,7 @@ export async function history(
   start: number,
   end: number,
   flows: boolean | string = true,
+  dashboardTool?: SampleTool,
 ) {
   await allowed(scope, mcp, revision, [device]);
   const from = Math.max(start, Date.now() - retention);
@@ -109,7 +118,9 @@ export async function history(
     .find(
       {
         scope,
-        kind: "metric-hour",
+        kind: dashboardTool
+          ? { $in: ["metric-hour", "studio-hour"] }
+          : "metric-hour",
         "data.mcp": mcp,
         "data.device": device,
         "data.revision": revision,
@@ -120,7 +131,7 @@ export async function history(
       },
       {
         projection: flows
-          ? { "data.samples": 1 }
+          ? { "data.samples": 1, kind: 1 }
           : { "data.samples.flows": 0, "data.samples.ports": 0 },
       },
     )
@@ -128,6 +139,13 @@ export async function history(
   for await (const row of cursor) {
     for (const s of row.data.samples)
       if (s.at >= from && s.at <= end) {
+        // A targeted dashboard read is not a full network sample.
+        if (
+          row.kind === "studio-hour" &&
+          (!dashboardTool ||
+            !(dashboardTool in s.times || s.errors.includes(dashboardTool)))
+        )
+          continue;
         if (typeof flows === "string")
           s.flows = s.flows?.filter((row) => row.name === flows);
         result.push(s);
@@ -254,7 +272,7 @@ export async function sampleDue(now = Date.now(), onlyScope?: string) {
 export async function expireSamples(now = Date.now(), onlyScope?: string) {
   return entries.deleteMany({
     ...(onlyScope ? { scope: onlyScope } : {}),
-    kind: "metric-hour",
+    kind: { $in: ["metric-hour", "studio-hour", "studio-reading"] },
     created: { $lt: new Date(now - retention - hour) },
   });
 }

@@ -1024,6 +1024,17 @@ function App() {
       <Studio
         key={studio || "board/" + key}
         {...{ servers, models, mcp, device, rows }}
+        modelMenu={modelMenu}
+        generator={
+          selected && activeModel && selected.tools
+            ? {
+                provider: selected.key,
+                revision: selected.revision,
+                model: activeModel,
+                plan: tuning(selected, activeModel, prefs)?.options,
+              }
+            : undefined
+        }
         row={rows.find((r) => r.key === studio)}
         standalone={section === "board"}
         fromDashboard={section === "board" && key === "create"}

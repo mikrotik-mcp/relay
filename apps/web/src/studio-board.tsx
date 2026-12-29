@@ -17,6 +17,7 @@ import { Answer } from "./answer";
 import { Chart } from "./metrics";
 import { Trace, names, type Series } from "./history";
 import { metricValue } from "./metric-value";
+import type { Reading } from "../../../packages/core/telemetry";
 export type { Tile };
 
 function Heatmap({ data, tile }: { data: Series; tile: Tile }) {
@@ -88,29 +89,132 @@ function Heatmap({ data, tile }: { data: Series; tile: Tile }) {
     </div>
   );
 }
+function MetricView({ series, tile }: { series: Series; tile: Tile }) {
+  const t = useLang(),
+    field = tile.field!,
+    fa = t("en", "fa") === "fa";
+  const { points, latest } = series;
+  const last = points.at(-1);
+  const [stamp, inspect] = useState<number>();
+  const current = points.find((p) => p.at === stamp) ?? last;
+  const format = (p: Point) => metricValue(p.mean, field, fa);
+  const time = (p: Point) =>
+    new Date(p.at).toLocaleString(fa ? "fa-IR" : "en-GB", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  const high = Math.max(1, ...points.map((p) => p.mean));
+  if (!last)
+    return (
+      <p className="nt-empty">
+        {t(
+          "No measurements in this window",
+          "داده‌ای در این بازه ثبت نشده است",
+        )}
+      </p>
+    );
+  return (
+    <div className="st-metric">
+      {latest && latest.at > last.at && (
+        <small role="status">
+          {t(
+            "Metric unavailable in the latest sample. Earlier data shown.",
+            "این شاخص در آخرین نمونه موجود نیست. دادهٔ قبلی نمایش داده می‌شود.",
+          )}
+        </small>
+      )}
+      {tile.kind === "table" ? (
+        <div className="st-data">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("Sample time", "زمان نمونه")}</th>
+                <th>{t("Value / mean", "مقدار یا میانگین")}</th>
+                <th>{t("Count", "تعداد")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {points.toReversed().map((p) => (
+                <tr key={p.at}>
+                  <td>{time(p)}</td>
+                  <td>
+                    <bdi>{format(p)}</bdi>
+                  </td>
+                  <td>{p.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          <small>
+            {last.count > 1
+              ? t("Latest bin average", "میانگین آخرین بخش")
+              : t("Last reading", "آخرین مقدار ثبت‌شده")}
+          </small>
+          <h2>
+            <bdi dir="ltr">{format(last)}</bdi>
+          </h2>
+          <small>{time(last)}</small>
+          {tile.kind === "bars" && (
+            <>
+              <div className="st-bars" dir="ltr">
+                {points.map((p) => (
+                  <button
+                    key={p.at}
+                    aria-pressed={p === current}
+                    onFocus={() => inspect(p.at)}
+                    onPointerEnter={() => inspect(p.at)}
+                    onClick={() => inspect(p.at)}
+                    aria-label={time(p) + " · " + format(p)}
+                    title={time(p) + " · " + format(p)}
+                    style={{ height: Math.max(1, (p.mean / high) * 100) + "%" }}
+                  />
+                ))}
+              </div>
+              {current && (
+                <small>
+                  <bdi>{time(current)}</bdi> · <bdi>{format(current)}</bdi> · ×{" "}
+                  {current.count}
+                </small>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 type Snapshot = Pick<Row, "input" | "output" | "evidence">;
 export function TileBody({ tile }: { tile: Tile }) {
   const t = useLang();
-  const [result, set] = useState<Series | Snapshot>(),
+  const [result, set] = useState<Series | Snapshot | { reading: Reading }>(),
     [error, fail] = useState(false);
   const query =
     tile.kind === "note"
       ? ""
-      : tile.run
-        ? "studio/run/" + tile.run
-        : tile.mcp
-          ? "metrics/" +
-            tile.mcp +
-            "/series?" +
-            new URLSearchParams({
-              revision: tile.revision!,
-              device: tile.device!,
-              field: tile.field!,
-              port: tile.port ?? "",
-              hours: String(tile.hours),
-              ...(tile.kind === "heatmap" ? { hourly: "1" } : {}),
-            })
-          : "";
+      : tile.kind === "snapshot"
+        ? "studio/reading/" + tile.ref
+        : tile.run
+          ? "studio/run/" + tile.run
+          : tile.mcp
+            ? "metrics/" +
+              tile.mcp +
+              "/series?" +
+              new URLSearchParams({
+                studio: "1",
+                revision: tile.revision!,
+                device: tile.device!,
+                field: tile.field!,
+                port: tile.port ?? "",
+                hours: String(tile.hours),
+                ...(tile.kind === "heatmap" ? { hourly: "1" } : {}),
+              })
+            : "";
   useEffect(() => {
     if (!query) return;
     let active = true;
@@ -130,7 +234,8 @@ export function TileBody({ tile }: { tile: Tile }) {
           }
         })
         .finally(() => {
-          if (active && !tile.run) timer = setTimeout(read, 30000);
+          if (active && !tile.run && tile.kind !== "snapshot")
+            timer = setTimeout(read, 30000);
         });
     set(undefined);
     fail(false);
@@ -139,7 +244,7 @@ export function TileBody({ tile }: { tile: Tile }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [query, tile.run]);
+  }, [query, tile.run, tile.kind]);
   if (tile.kind === "note")
     return (
       <div className="answer" dir="auto">
@@ -153,6 +258,16 @@ export function TileBody({ tile }: { tile: Tile }) {
           ? t("Source unavailable", "منبع در دسترس نیست")
           : t("Loading…", "در حال بارگیری…")}
       </small>
+    );
+  if ("reading" in result)
+    return (
+      <>
+        <small>
+          <bdi>{result.reading.device}</bdi> · {t("Snapshot", "نمونهٔ ثبت‌شده")}{" "}
+          · {new Date(result.reading.at).toLocaleString()}
+        </small>
+        <Chart reading={result.reading} detail />
+      </>
     );
   if ("input" in result) {
     if (tile.kind === "message")
@@ -187,6 +302,8 @@ export function TileBody({ tile }: { tile: Tile }) {
       </small>
       {tile.kind === "heatmap" ? (
         <Heatmap key={query} data={result} tile={tile} />
+      ) : tile.kind !== "chart" ? (
+        <MetricView series={result} tile={tile} />
       ) : (
         <Trace key={query} series={result} field={tile.field!} />
       )}

@@ -1,9 +1,11 @@
-import { streamText } from "ai";
+import { streamText, tool } from "ai";
 import { get, uid, entry, entries } from "../db";
 import { model, active, selectModel, generationSettings } from "./runner";
-import { connection, clean } from "./security";
+import { connection, clean, transport } from "./security";
 import { reserve, estimate, settle } from "./meter";
-import { planKey } from "./subscription";
+import { planKey, planSettings } from "./subscription";
+import type { PlanOptions } from "./plan-models";
+import { dashboardTool } from "./dashboard";
 import { privacyFor } from "./governance";
 
 export async function analyze(
@@ -14,12 +16,15 @@ export async function analyze(
   system: string,
   prompt: string,
   modelId?: string,
+  dashboard?: { plan?: PlanOptions; signal: AbortSignal; devices: string[] },
 ) {
   const user = await active(scope),
     p = await connection(scope, provider);
   if (
     p.adapter === "mcp" ||
-    p.key === planKey ||
+    (dashboard && (!p.tools || (dashboard.plan && p.key !== planKey))) ||
+    (p.key === planKey &&
+      (!dashboard || user.role !== "admin" || !scope.endsWith("/owner"))) ||
     p.revision !== revision ||
     user.role === "viewer"
   )
@@ -34,7 +39,11 @@ export async function analyze(
       throw Error("model");
   }
   const selected = selectModel(p, modelId);
-  const mask = await privacyFor(scope);
+  const plan =
+    p.key === planKey
+      ? planSettings(selected.model, dashboard?.plan)
+      : undefined;
+  const mask = await privacyFor(scope, dashboard?.devices);
   if (mask) {
     system = mask.hide(system);
     prompt = mask.hide(prompt);
@@ -42,7 +51,7 @@ export async function analyze(
   const limits = (await get(user.workspace, "policy", "active"))?.data;
   const settings = generationSettings(
     selected,
-    1600,
+    dashboard ? 6000 : 1600,
     selected.model === "google/gemini-4-neon",
   );
   const attempt = uid(),
@@ -66,20 +75,41 @@ export async function analyze(
       cap: limits?.cap ?? null,
       max: estimate(selected, selected.contextTokens, settings.maxOutputTokens),
     });
+    const native = !!dashboard && p.key !== planKey;
     const result = streamText({
-      model: model(selected),
+      model: model(selected, transport(selected, plan)),
+      ...(native
+        ? {
+            tools: {
+              build_dashboard: tool({
+                description:
+                  "Request read-only MikroTik MCP operations and bind the resulting data to widgets in display order. One call for the whole dashboard.",
+                inputSchema: dashboardTool,
+              }),
+            },
+            toolChoice: "required" as const,
+          }
+        : {}),
       ...settings,
       maxRetries: 0,
-      abortSignal: AbortSignal.timeout(p.timeoutMs),
+      abortSignal: AbortSignal.any([
+        AbortSignal.timeout(p.key === planKey ? 180000 : p.timeoutMs),
+        ...(dashboard ? [dashboard.signal] : []),
+      ]),
       system,
       prompt,
       onError: () => {},
     });
     let text = "";
+    const calls: unknown[] = [];
     for await (const part of result.fullStream) {
       if (part.type === "error" || part.type === "abort")
         throw Error("provider");
       if (part.type === "text-delta") text += part.text;
+      if (part.type === "tool-call")
+        calls.push(
+          part.toolName === "build_dashboard" ? part.input : undefined,
+        );
       if (part.type === "finish-step") {
         const input = part.usage.inputTokens ?? null,
           output = part.usage.outputTokens ?? null;
@@ -91,7 +121,7 @@ export async function analyze(
       }
     }
     if (
-      !text.trim() ||
+      (!native && !text.trim()) ||
       (await connection(scope, provider)).revision !== revision
     )
       throw Error("empty or revoked");
@@ -99,6 +129,14 @@ export async function analyze(
       text: clean(text).slice(0, 12000),
       model: selected.model,
       attempt,
+      ...(dashboard && {
+        dashboardInput: native
+          ? calls.length === 1
+            ? calls[0]
+            : undefined
+          : text.trim(),
+        resolve: mask?.resolve,
+      }),
     };
   } catch (e) {
     await entries.updateOne(

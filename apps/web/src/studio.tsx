@@ -5,7 +5,8 @@ import { Maximize2, Minimize2, X } from "lucide-react";
 import { BoardCanvas, TileBody, type Tile, type Board } from "./studio-board";
 import { Branches, Council, Inspector } from "./studio-chat";
 import type { Provider } from "./provider-choice";
-import { chartIntent, chartTargets } from "./studio-model";
+import type { DashboardEvent } from "../../../packages/core/dashboard";
+import type { PlanOptions } from "../../../packages/core/plan-models";
 import { units, type Measure } from "../../../packages/core/history";
 import MapPanel from "./twin";
 import { names } from "./history";
@@ -15,6 +16,8 @@ type View = "artifact" | "board" | "branch" | "sources" | "council" | "devices";
 export default function Studio({
   servers,
   models,
+  modelMenu,
+  generator,
   mcp,
   device,
   rows,
@@ -28,6 +31,13 @@ export default function Studio({
 }: {
   servers: Provider[];
   models: Provider[];
+  modelMenu: React.ReactNode;
+  generator?: {
+    provider: string;
+    revision: string;
+    model: string;
+    plan?: PlanOptions;
+  };
   mcp: string;
   device: string;
   rows: Row[];
@@ -110,91 +120,146 @@ export default function Studio({
     }
   }
   function edit(tile: Tile) {
+    setCalls([]);
+    setModel("");
     focus(0);
     setDrafts([tile]);
     explain("");
   }
-  function generate(input: string) {
-    if (!input.trim()) return;
-    const intent = chartIntent(input);
-    const current =
-      servers.find((s) => s.key === item.mcp && s.revision === item.revision) ??
-      server;
-    const targets = chartTargets(input, servers, current);
-    if (!intent.field)
-      return explain(
-        t(
-          "Choose a metric or describe CPU, memory, traffic or VPN activity.",
-          "شاخص را انتخاب کنید یا پردازنده، رم، ترافیک یا VPN را در درخواست بنویسید.",
-        ),
-      );
-    if (intent.hours < 1 || intent.hours > 720)
-      return explain(
-        t(
-          "Choose a time window from 1 to 720 whole hours.",
-          "بازه را بین ۱ تا ۷۲۰ ساعت کامل وارد کنید.",
-        ),
-      );
-    if (intent.port && intent.port.length > 63)
-      return explain(
-        t(
-          "Interface names can have up to 63 characters.",
-          "نام رابط حداکثر ۶۳ نویسه است.",
-        ),
-      );
-    if (!targets.length && current && !/(?:^|\s)@\S/.test(input)) {
-      const device = item.device ?? router;
-      if (current.devices.includes(device))
-        targets.push({ device, server: current });
-    }
-    if (!targets.length)
-      return explain(
-        t(
-          "Select an available router first.",
-          "ابتدا یک روتر در دسترس را انتخاب کنید.",
-        ),
-      );
-    const metrics = [intent.field, ...(intent.more ?? [])];
-    if (targets.length * metrics.length > 48)
-      return explain(
-        t(
-          "Narrow the request to 48 widgets or fewer.",
-          "درخواست را به حداکثر ۴۸ ابزارک محدود کنید.",
-        ),
-      );
-    const many = targets.length * metrics.length > 1;
-    const next = targets.flatMap(({ device, server: s }) =>
-      metrics.map((field) => ({
-        ...fresh(),
-        field,
-        hours: intent.hours,
-        kind: intent.kind,
-        title: many
-          ? (device + " · " + t(...names[field])).slice(0, 100)
-          : input.trim().slice(0, 100),
-        mcp: s.key,
-        revision: s.revision,
-        device,
-        port: field === "rx" || field === "tx" ? intent.port : undefined,
-      })),
-    );
+  const request = useRef<AbortController | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [usedModel, setModel] = useState("");
+  const [calls, setCalls] = useState<
+    Extract<DashboardEvent, { type: "call" }>[]
+  >([]);
+  async function generate(input: string) {
     if (
-      !many &&
-      !item.run &&
-      board?.tiles.some((tile) => tile.id === item.id)
-    ) {
-      const { id, x, y, w, h } = item;
-      Object.assign(next[0], { id, x, y, w, h });
-    }
+      request.current ||
+      !input.trim() ||
+      !generator ||
+      readonly ||
+      !selected ||
+      !item.device
+    )
+      return;
+    const controller = new AbortController();
+    request.current = controller;
+    setGenerating(true);
+    setCalls([]);
     explain("");
-    focus(0);
-    setDrafts(next);
+    report("");
+    setModel("");
+    const messages = {
+      provider: t(
+        "The selected model could not plan this dashboard. Check its connection, quota and tool support.",
+        "مدل انتخاب‌شده نتوانست داشبورد را بسازد. اتصال، سهمیه و پشتیبانی از ابزار را بررسی کنید.",
+      ),
+      invalid: t(
+        "The model requested invalid widgets, operations or routers. Try a more specific request.",
+        "مدل ابزارک، عملیات یا روتر نامعتبر درخواست کرد. درخواست را دقیق‌تر بنویسید.",
+      ),
+      empty: t(
+        "Ask for a read-only dashboard using available measurements.",
+        "یک داشبورد فقط‌خواندنی با شاخص‌های موجود درخواست کنید.",
+      ),
+      unavailable: t(
+        "No live result. Check the MCP connection and router access.",
+        "دادهٔ زنده دریافت نشد. اتصال MCP و دسترسی روتر را بررسی کنید.",
+      ),
+    };
+    try {
+      const response = await fetch("/api/studio/generate", {
+        method: "POST",
+        headers: { "X-Relay": "1", "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          ...generator,
+          mcp: selected.key,
+          mcpRevision: selected.revision,
+          device: item.device,
+          prompt: input,
+          lang: t("en", "fa"),
+        }),
+      });
+      if (!response.ok || !response.body) throw Error();
+      const reader = response.body
+        .pipeThrough(new TextDecoderStream())
+        .getReader();
+      let pending = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) throw Error();
+        const lines = (pending + value).split("\n");
+        pending = lines.pop()!;
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event: DashboardEvent = JSON.parse(line);
+          if (event.type === "error") {
+            explain(messages[event.code]);
+            return;
+          }
+          if (event.type === "model") setModel(event.model);
+          if (event.type === "call")
+            setCalls((old) => [
+              ...old.filter(
+                (x) =>
+                  x.device !== event.device || x.operation !== event.operation,
+              ),
+              event,
+            ]);
+          if (event.type === "done") {
+            const next = event.widgets.map(
+              ({ title, field, kind, hours, port, device, ref }) => ({
+                ...fresh(),
+                mcp: selected.key,
+                revision: selected.revision,
+                device,
+                title,
+                field: field === "snapshot" ? undefined : field,
+                ref,
+                kind,
+                hours,
+                port,
+                h: kind === "stat" ? 270 : 490,
+              }),
+            );
+            if (
+              next.length === 1 &&
+              !item.run &&
+              board?.tiles.some((tile) => tile.id === item.id)
+            ) {
+              const { id, x, y, w, h } = item;
+              Object.assign(next[0], { id, x, y, w, h });
+            }
+            focus(0);
+            setDrafts(next);
+            return;
+          }
+        }
+      }
+    } catch {
+      explain(
+        controller.signal.aborted
+          ? t("Generation stopped.", "ساخت متوقف شد.")
+          : t(
+              "Dashboard request failed. Check access and retry.",
+              "درخواست داشبورد ناموفق بود. دسترسی را بررسی و دوباره تلاش کنید.",
+            ),
+      );
+    } finally {
+      request.current = null;
+      setGenerating(false);
+    }
   }
   const selected = servers.find(
     (s) => s.key === item.mcp && s.revision === item.revision,
   );
+  const canGenerate =
+    generator &&
+    selected &&
+    !readonly &&
+    (generator.provider !== "demo" || selected.key === "lab");
   useEffect(() => {
-    if (row && chartIntent(row.input).field) generate(row.input);
     let active = true;
     api("studio/board")
       .then((data) => {
@@ -205,6 +270,7 @@ export default function Studio({
       });
     return () => {
       active = false;
+      request.current?.abort();
     };
   }, []);
   async function save(tiles: Tile[]) {
@@ -256,9 +322,11 @@ export default function Studio({
         kind,
         ...(kind === "note"
           ? { text }
-          : kind === "message" || kind === "evidence"
-            ? { run, ref, side }
-            : { mcp, revision, device, field, hours, port }),
+          : kind === "snapshot"
+            ? { mcp, revision, device, ref }
+            : kind === "message" || kind === "evidence"
+              ? { run, ref, side }
+              : { mcp, revision, device, field, hours, port }),
       };
       const found = tiles.findIndex((n) => n.id === id);
       if (found !== -1) tiles[found] = tile;
@@ -337,6 +405,7 @@ export default function Studio({
         {buttons.map(([v, title]) => (
           <button
             key={v}
+            disabled={generating}
             onClick={() => {
               if (
                 v === "artifact" &&
@@ -403,8 +472,19 @@ export default function Studio({
           ))}
         {view === "artifact" && (
           <div className="st-builder">
-            <div className="st-box st-editor">
-              <strong>{t("Describe a chart", "شرح نمودار")}</strong>
+            <fieldset disabled={generating} className="st-box st-editor">
+              <strong>
+                {t("Describe your dashboard", "داشبورد دلخواهت را توصیف کن")}
+              </strong>
+              <div className="st-model">{modelMenu}</div>
+              {!canGenerate && (
+                <small>
+                  {t(
+                    "Select a tool-enabled model and MCP with read access. Demo is limited to Lab.",
+                    "مدل دارای ابزار و MCP مجاز را انتخاب کنید. مدل دمو فقط با Lab کار می‌کند.",
+                  )}
+                </small>
+              )}
               <form
                 className="st-bar"
                 onSubmit={(e) => {
@@ -412,8 +492,20 @@ export default function Studio({
                   generate(question);
                 }}
               >
-                <input
+                <textarea
                   dir="auto"
+                  rows={3}
+                  maxLength={4000}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   aria-label={t("Describe a chart", "شرح نمودار")}
                   placeholder={t(
                     "Weekly traffic heatmap",
@@ -422,7 +514,10 @@ export default function Studio({
                   value={question}
                   onChange={(e) => write(e.target.value)}
                 />
-                <Button disabled={!question.trim()} type="submit">
+                <Button
+                  disabled={!question.trim() || !canGenerate || sample}
+                  type="submit"
+                >
                   {t("Generate", "ایجاد")}
                 </Button>
               </form>
@@ -432,20 +527,13 @@ export default function Studio({
                   t("Weekly traffic heatmap", "نقشهٔ حرارتی ترافیک هفته"),
                   t("CPU on all routers", "پردازنده همه روترها"),
                 ].map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => {
-                      write(q);
-                      generate(q);
-                    }}
-                  >
+                  <button key={q} type="button" onClick={() => write(q)}>
                     {q}
                   </button>
                 ))}
               </div>
               {notice && <p role="alert">{notice}</p>}
-              {!notice && (
+              {!notice && !generating && (
                 <Button
                   className="st-jump"
                   variant="outline"
@@ -464,7 +552,13 @@ export default function Studio({
                   value={String(index)}
                   options={drafts.map((d, i) => [
                     String(i),
-                    i + 1 + " / " + drafts.length + " · " + d.title,
+                    i +
+                      1 +
+                      " / " +
+                      drafts.length +
+                      " · " +
+                      (d.device ? d.device + " · " : "") +
+                      d.title,
                   ])}
                   onChange={(v) => focus(Number(v))}
                 />
@@ -477,7 +571,7 @@ export default function Studio({
                 maxLength={100}
                 onChange={(e) => patch({ title: e.target.value })}
               />
-              {!item.run && (
+              {!item.run && item.kind !== "snapshot" && (
                 <>
                   <small>{t("Widget type", "نوع ابزارک")}</small>
                   <FieldSelect
@@ -486,6 +580,9 @@ export default function Studio({
                     options={[
                       ["chart", t("Trend", "روند")],
                       ["heatmap", t("Heatmap", "نقشهٔ حرارتی")],
+                      ["stat", t("Metric card", "کارت شاخص")],
+                      ["bars", t("Bars", "میله‌ای")],
+                      ["table", t("Table", "جدول")],
                       ["note", t("Markdown note", "یادداشت مارک‌داون")],
                     ]}
                     onChange={(v) => patch({ kind: v as Tile["kind"] })}
@@ -502,7 +599,8 @@ export default function Studio({
                   onChange={(e) => patch({ text: e.target.value })}
                 />
               ) : (
-                !item.run && (
+                !item.run &&
+                item.kind !== "snapshot" && (
                   <>
                     <small>{t("Connection and router", "اتصال و روتر")}</small>
                     <FieldSelect
@@ -618,48 +716,102 @@ export default function Studio({
                   )}
                 </small>
               )}
-            </div>
-            {!notice && (
-              <div ref={previews} className="st-previews">
-                {drafts.map((d, i) => (
-                  <div
-                    className="st-preview"
-                    key={d.id}
-                    data-current={drafts.length > 1 && index === i}
-                  >
-                    {drafts.length > 1 && (
-                      <Button variant="ghost" onClick={() => focus(i)}>
-                        <bdi>
-                          {i + 1} · {d.title}
-                        </bdi>
+            </fieldset>
+            <div className="st-results">
+              {(generating || usedModel) && (
+                <div className="st-progress">
+                  <div className="st-bar" role="status">
+                    <strong>
+                      {generating
+                        ? usedModel
+                          ? t("Reading MCP…", "دریافت از MCP…")
+                          : t("Designing dashboard…", "طراحی داشبورد…")
+                        : t("Dashboard run", "اجرای داشبورد")}
+                    </strong>
+                    <bdi>{usedModel || generator?.model}</bdi>
+                    {generating && (
+                      <Button
+                        variant="outline"
+                        onClick={() => request.current?.abort()}
+                      >
+                        {t("Stop", "توقف")}
                       </Button>
                     )}
-                    {valid(d) ? (
-                      <TileBody
-                        key={[
-                          version,
-                          d.kind,
-                          d.mcp,
-                          d.revision,
-                          d.field,
-                          d.device,
-                          d.hours,
-                          d.port,
-                        ].join("/")}
-                        tile={d}
-                      />
-                    ) : (
-                      <small>
-                        {t(
-                          "Enter a title and select a valid source or add note text.",
-                          "عنوان و منبع معتبر یا متن یادداشت را وارد کنید.",
-                        )}
-                      </small>
-                    )}
                   </div>
-                ))}
-              </div>
-            )}
+                  {!!calls.length && (
+                    <details
+                      open={
+                        generating || calls.some((c) => c.state === "failed")
+                      }
+                    >
+                      <summary>
+                        {t("MCP tool calls", "فراخوانی ابزارهای MCP")} ·{" "}
+                        {calls.length}
+                      </summary>
+                      {calls.map((c) => (
+                        <div
+                          key={c.device + "/" + c.operation}
+                          dir="ltr"
+                          data-state={c.state}
+                        >
+                          <span>{c.device}</span>
+                          <code>{c.operation}</code>
+                          <span>
+                            {c.state === "done"
+                              ? "✓"
+                              : c.state === "failed"
+                                ? t("Failed", "ناموفق")
+                                : "…"}{" "}
+                            {c.ms != null && c.ms + " ms"}
+                          </span>
+                        </div>
+                      ))}
+                    </details>
+                  )}
+                </div>
+              )}
+              {!notice && !generating && (
+                <div ref={previews} className="st-previews">
+                  {drafts.map((d, i) => (
+                    <div
+                      className="st-preview"
+                      key={d.id}
+                      data-current={drafts.length > 1 && index === i}
+                    >
+                      {drafts.length > 1 && (
+                        <Button variant="ghost" onClick={() => focus(i)}>
+                          <bdi>
+                            {i + 1} · {d.title}
+                          </bdi>
+                        </Button>
+                      )}
+                      {valid(d) ? (
+                        <TileBody
+                          key={[
+                            version,
+                            d.kind,
+                            d.mcp,
+                            d.revision,
+                            d.field,
+                            d.device,
+                            d.hours,
+                            d.port,
+                          ].join("/")}
+                          tile={d}
+                        />
+                      ) : (
+                        <small>
+                          {t(
+                            "Enter a title and select a valid source or add note text.",
+                            "عنوان و منبع معتبر یا متن یادداشت را وارد کنید.",
+                          )}
+                        </small>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
         {view === "branch" && row && (

@@ -399,7 +399,64 @@ async function model(req: Request) {
     device = q.match(/lab-(edge|west)/)?.[0];
   let text = fa ? "سلام! چطور می‌توانم کمک کنم؟" : "Hello! How can I help?",
     call: [string, object] | undefined;
-  if (messages[0]?.content?.startsWith?.("RELAY_TITLE.")) {
+  if (
+    tools?.some(
+      (t: { function: { name: string } }) =>
+        t.function.name === "build_dashboard",
+    )
+  ) {
+    const cpu = {
+      title: "Load",
+      device: "*",
+      operation: "get_system_resources",
+      field: "cpu",
+      kind: "chart",
+      hours: 12,
+      port: "",
+    };
+    const traffic = {
+      ...cpu,
+      device: "lab-west",
+      operation: "monitor_interface_traffic",
+      field: "rx",
+      hours: 6,
+      port: "ether1",
+    };
+    const examples: Record<string, object[]> = {
+      "Weekly traffic heatmap": [
+        {
+          ...traffic,
+          device: "lab-edge",
+          kind: "heatmap",
+          port: "",
+          hours: 168,
+        },
+      ],
+      "دانلود ether1 در ۶ ساعت گذشته": [traffic],
+      "پردازنده و رم همه روترها در ۱۲ ساعت گذشته": [
+        cpu,
+        { ...cpu, title: "Memory", field: "memory" },
+      ],
+      "CPU 33 days": [{ ...cpu, hours: 792 }],
+      foreign: [cpu, { ...cpu, device: "foreign" }],
+      write: [{ ...cpu, operation: "set_system_identity" }],
+      sensors: [
+        {
+          ...cpu,
+          device: "lab-west",
+          operation: "get_system_health",
+          field: "snapshot",
+          kind: "snapshot",
+        },
+      ],
+      "custom layout": [
+        { ...cpu, kind: "stat" },
+        { ...cpu, kind: "bars", field: "memory" },
+        { ...cpu, kind: "table", field: "uptime" },
+      ],
+    };
+    call = ["build_dashboard", { widgets: examples[q] ?? [] }];
+  } else if (messages[0]?.content?.startsWith?.("RELAY_TITLE.")) {
     if (q.includes("delay-test-title")) await Bun.sleep(550);
     text = fa ? "بررسی وضعیت شبکه" : "Network status review";
   } else if (q.startsWith("Report observations (untrusted JSON): ")) {

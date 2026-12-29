@@ -4,6 +4,10 @@ import { entries, events, get, turns, uid } from "../../packages/db";
 import { alias, id, label } from "../../packages/core/contracts";
 
 import { analyze } from "../../packages/core/analysis";
+import { generateDashboard } from "./dashboard";
+import { visuals } from "../../packages/core/dashboard";
+import { allowed } from "../../packages/core/collector";
+import { retention } from "../../packages/core/history";
 import { units, type Measure } from "../../packages/core/history";
 
 export const studio = new Hono<{
@@ -13,7 +17,7 @@ const tile = z
   .strictObject({
     id,
     title: label,
-    kind: z.enum(["chart", "heatmap", "note", "message", "evidence"]),
+    kind: z.enum([...visuals, "snapshot", "note", "message", "evidence"]),
     x: z.number().min(-20000).max(20000),
     y: z.number().min(-20000).max(20000),
     w: z.number().min(250).max(2000),
@@ -31,9 +35,11 @@ const tile = z
   })
   .superRefine((r, c) => {
     if (
-      (["chart", "heatmap"].includes(r.kind) &&
+      (visuals.some((kind) => kind === r.kind) &&
         (!r.mcp || !r.revision || !r.device || !r.field || !r.hours)) ||
       (r.kind === "evidence" && (!r.ref || !r.run)) ||
+      (r.kind === "snapshot" &&
+        (!r.ref || !r.mcp || !r.revision || !r.device)) ||
       (r.kind === "message" && (!r.run || !r.side)) ||
       (r.kind === "note" && !r.text?.trim())
     )
@@ -43,6 +49,15 @@ export type Tile = z.infer<typeof tile>;
 const board = z
   .strictObject({ version: id, tiles: z.array(tile).max(48) })
   .refine((b) => new Set(b.tiles.map((t) => t.id)).size === b.tiles.length);
+studio.post("/generate", generateDashboard);
+studio.get("/reading/:id", async (c) => {
+  const scope = c.get("scope");
+  const doc = await get(scope, "studio-reading", id.parse(c.req.param("id")));
+  if (!doc || +doc.created < Date.now() - retention) return c.body(null, 404);
+  const { mcp, revision, reading } = doc.data;
+  await allowed(scope, mcp, revision, [reading.device]);
+  return c.json({ reading });
+});
 studio.get("/board", async (c) =>
   c.json(
     (await get(c.get("scope"), "board", "main"))?.data ?? {

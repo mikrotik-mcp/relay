@@ -3,6 +3,7 @@ import { z } from "zod";
 import { get } from "../../packages/db";
 import { id, alias } from "../../packages/core/contracts";
 import { connection } from "../../packages/core/security";
+import { sources } from "../../packages/core/dashboard";
 import {
   capture,
   history,
@@ -63,7 +64,7 @@ metrics.post("/:mcp/sample", async (c) => {
 metrics.get("/:mcp/series", async (c) => {
   const scope = c.get("scope"),
     key = id.parse(c.req.param("mcp"));
-  const { device, revision, hours, field, port, until } = z
+  const { device, revision, hours, field, port, until, studio } = z
     .strictObject({
       device: alias,
       revision: id,
@@ -71,6 +72,7 @@ metrics.get("/:mcp/series", async (c) => {
       field: z.enum(Object.keys(units) as [Measure, ...Measure[]]),
       port: z.string().max(63).optional(),
       hourly: z.literal("1").optional(),
+      studio: z.literal("1").optional(),
       until: z.coerce
         .number()
         .int()
@@ -89,11 +91,12 @@ metrics.get("/:mcp/series", async (c) => {
     start,
     end,
     port || false,
+    studio ? sources[field] : undefined,
   );
   const latest = samples.at(-1);
   if (latest) delete latest.ports;
   const ports =
-    field === "rx" || field === "tx"
+    !studio && (field === "rx" || field === "tx")
       ? [
           ...new Set(
             (

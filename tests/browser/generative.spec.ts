@@ -20,6 +20,7 @@ test("Overview generates editable charts for the selected router, including mobi
   const generate = async (q: string) => {
     await prompt.fill(q);
     await prompt.press("Enter");
+    await expect(prompt).toBeEnabled();
   };
   await expect(pane.getByLabel("Router", { exact: true })).toHaveText(
     "lab-west",
@@ -28,15 +29,25 @@ test("Overview generates editable charts for the selected router, including mobi
   await expect(save).toBeDisabled();
   await expect(pane.locator(".st-preview")).toHaveCount(0);
   await generate("CPU 33 days");
-  await expect(pane.getByRole("alert")).toContainText("720");
+  await expect(pane.getByRole("alert")).toContainText("invalid");
   await generate("دانلود ether1 در ۶ ساعت گذشته");
   await expect(pane.locator(".st-chart > small")).toHaveText(
     "lab-west · Receive · ether1 · 6h",
   );
   await pane.getByRole("button", { name: /Sample now/ }).click();
-  await expect(pane.getByRole("status")).toContainText("Sample recorded");
+  await expect(pane.locator(".st-editor [role=status]")).toContainText(
+    "Sample recorded",
+  );
+  await generate("custom layout");
+  await expect(pane.locator(".st-metric h2")).toHaveCount(4);
+  await expect(pane.locator(".st-data table")).toHaveCount(2);
+  await expect(pane.locator(".st-bars")).toHaveCount(2);
+  await generate("sensors");
+  await expect(pane.locator(".st-preview")).toContainText("Snapshot");
+  await expect(pane.locator(".st-preview")).toContainText("37");
   await generate("پردازنده و رم همه روترها در ۱۲ ساعت گذشته");
   await expect(pane.locator(".nt-trace")).toHaveCount(4);
+  await expect(pane.locator(".st-progress [data-state=done]")).toHaveCount(2);
   await expect(save).toContainText("4");
   await page.setViewportSize({ width: 390, height: 844 });
   await pane.getByRole("button", { name: /View preview/ }).click();
