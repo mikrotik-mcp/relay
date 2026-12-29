@@ -81,3 +81,7 @@ Choose a completed sample from the latest 240 within 30 days. See the latest mea
 ## 19. Investigation team
 
 Choose the provider for each role and a request cap. Capacity, routing and VPN review separate numeric projections of the same six recent observations in parallel. Each receives the same user question. The optional fourth request sends successful reviews to the first provider for reconciliation. Workspace cost controls still apply. No specialist receives router tools.
+
+## 20. Visual workflows
+
+In Agents → Visual workflows, preview a branch against a prior hour without executing any steps. Team steps already run in parallel. Opt into up to two retries for failed reports only. Each retry creates another metered report. Previous attempts remain linked. The timeout stops advancing the workflow at the next worker checkpoint and leaves previously dispatched jobs under their own deadlines. Notices and approvals are never retried automatically.
