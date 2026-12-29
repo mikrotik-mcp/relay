@@ -1,3 +1,5 @@
+import { Inbox } from "./inbox";
+import { BellRing } from "lucide-react";
 import { Logs } from "./logs";
 import { ScrollText } from "lucide-react";
 import { Incident } from "./incident";
@@ -46,6 +48,7 @@ export function OperationsDesk(
     ["quality", RadioTower, t("Connection quality", "کیفیت اتصال"), Quality],
     ["incident", ScanLine, t("Incident investigator", "بررسی رخداد"), Incident],
     ["logs", ScrollText, t("Log explorer", "مرور لاگ‌ها"), Logs],
+    ["inbox", BellRing, t("Notification center", "مرکز اعلان‌ها"), Inbox],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];

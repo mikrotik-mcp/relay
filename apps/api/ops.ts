@@ -205,3 +205,39 @@ ops.post("/investigate", async (c) => {
   await allowed(scope, key, revision, devices);
   return c.json({ text: result.text, model: result.model });
 });
+ops.post("/inbox", async (c) => {
+  const scope = c.get("scope");
+  const { key, revision, minutes } = z
+    .strictObject({
+      key: id,
+      revision: id,
+      minutes: z.number().int().min(0).max(1440).optional(),
+    })
+    .parse(await c.req.json());
+  const p = await allowed(scope, key, revision, []);
+  const windowKey = key + ":" + revision;
+  if (minutes !== undefined) {
+    if (c.get("role") !== "admin") return c.body(null, 403);
+    const now = Date.now(),
+      prior = (await get(scope, "quiet", windowKey))?.data;
+    await save(scope, "quiet", windowKey, {
+      start: prior?.end > now ? prior.start : now,
+      end: now + minutes * 60000,
+    });
+  }
+  const events = await entries
+    .find({
+      scope,
+      kind: "metric-alert",
+      "data.mcp": key,
+      "data.revision": revision,
+      "data.device": { $in: p.devices },
+    })
+    .sort({ "data.at": -1 })
+    .limit(150)
+    .toArray();
+  return c.json({
+    events: events.map(({ data }) => data),
+    until: (await get(scope, "quiet", windowKey))?.data.end ?? 0,
+  });
+});

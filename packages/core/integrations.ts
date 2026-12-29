@@ -1,3 +1,4 @@
+import { suppressed } from "./inbox";
 import { serverSettings } from "./server-settings";
 import * as webpush from "web-push";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -17,6 +18,9 @@ const channel = z.strictObject({
     "telegram",
     "incoming",
     "outgoing",
+    "slack",
+    "discord",
+    "email",
     "kuma",
     "ha",
     "netbox",
@@ -104,7 +108,11 @@ export async function createChannel(scope: string, raw: unknown) {
   if ((await active(scope)).role !== "admin") throw Error("role");
   await allowed(scope, s.mcp, s.revision, s.devices);
   if (new Set(s.devices).size !== s.devices.length) throw Error("devices");
-  if (["outgoing", "ha", "netbox", "kuma"].includes(s.kind))
+  if (
+    ["outgoing", "slack", "discord", "email", "ha", "netbox", "kuma"].includes(
+      s.kind,
+    )
+  )
     await approved(s.target);
   if (
     s.kind === "telegram" &&
@@ -354,6 +362,17 @@ export async function deliver(
   }
   const root = (await approved(s.target)).href;
   const auth = s.token ? "Bearer " + s.token : "";
+  if (["slack", "discord", "email"].includes(s.kind)) {
+    const body =
+      s.kind === "discord"
+        ? { content: text, allowed_mentions: { parse: [] } }
+        : s.kind === "slack"
+          ? { text, unfurl_links: false }
+          : { subject: "Relay notification", text };
+    const r = await request(s.target, "", body, auth);
+    await r.body?.cancel();
+    return;
+  }
   if (s.kind === "netbox") {
     const matches = [];
     for (const device of s.devices) {
@@ -429,7 +448,18 @@ export async function deliverTick(now = Date.now()) {
     .find({
       kind: "integration",
       "data.enabled": true,
-      "data.kind": { $in: ["telegram", "push", "outgoing", "ha", "kuma"] },
+      "data.kind": {
+        $in: [
+          "telegram",
+          "push",
+          "outgoing",
+          "slack",
+          "discord",
+          "email",
+          "ha",
+          "kuma",
+        ],
+      },
       $or: [{ "data.due": { $exists: false } }, { "data.due": { $lte: now } }],
     })
     .sort({ "data.due": 1 })
@@ -471,21 +501,38 @@ export async function deliverTick(now = Date.now()) {
             { sort: { "data.at": 1, key: 1 } },
           );
       if (periodic || e) {
-        const ctx = await resolveChannel(row.key, row.scope);
-        await deliver(
-          ctx,
-          e
-            ? {
-                key: e.key,
-                device: e.data.device,
-                at: e.data.at,
-                state: e.data.state,
-              }
-            : undefined,
-        );
+        const quiet =
+          e &&
+          (
+            await get(
+              row.scope,
+              "quiet",
+              row.data.mcp + ":" + row.data.revision,
+            )
+          )?.data;
+        const skip =
+          !!e &&
+          suppressed(
+            quiet as { start: number; end: number } | undefined,
+            e.data.at,
+          );
+        if (!skip) {
+          const ctx = await resolveChannel(row.key, row.scope);
+          await deliver(
+            ctx,
+            e
+              ? {
+                  key: e.key,
+                  device: e.data.device,
+                  at: e.data.at,
+                  state: e.data.state,
+                }
+              : undefined,
+          );
+        }
         Object.assign(update, {
           "data.last": now,
-          "data.status": "sent",
+          "data.status": skip ? "muted" : "sent",
           "data.failures": 0,
         });
         if (e) {

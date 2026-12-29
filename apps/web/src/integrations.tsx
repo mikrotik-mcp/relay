@@ -9,6 +9,9 @@ const types = {
   telegram: "Telegram Bot · Mini App",
   incoming: "Webhook → Relay",
   outgoing: "Relay → Webhook",
+  slack: "Slack webhook",
+  discord: "Discord webhook",
+  email: "Email gateway (HTTPS)",
   netbox: "NetBox",
   kuma: "Uptime Kuma",
   ha: "Home Assistant",
@@ -80,7 +83,15 @@ export default function Integrations({ state }: { state: State }) {
     [busy, lock] = useState(false);
   const p = sources.find((p) => p.key === mcp),
     routers = p?.devices ?? [],
-    remote = ["ha", "netbox", "kuma", "outgoing"].includes(kind);
+    remote = [
+      "ha",
+      "netbox",
+      "kuma",
+      "outgoing",
+      "slack",
+      "discord",
+      "email",
+    ].includes(kind);
   async function refresh() {
     set(await api("integrations"));
   }
@@ -415,7 +426,14 @@ export default function Integrations({ state }: { state: State }) {
                 "Sends device status every minute after connecting.",
                 "پس از اتصال، وضعیت هر دقیقه ارسال می‌شود.",
               )
-            : ["push", "telegram", "outgoing"].includes(kind)
+            : [
+                  "push",
+                  "telegram",
+                  "outgoing",
+                  "slack",
+                  "discord",
+                  "email",
+                ].includes(kind)
               ? t(
                   "Sends selected router alerts and recoveries.",
                   "هشدارها و بازیابی روترهای منتخب ارسال می‌شود.",
