@@ -44,7 +44,7 @@
     "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
     "arktype": "3.0.11",
-    "bullmq": "6.9.4",
+    "bullmq": "6.9.7",
     "cron-parser": "5.12.1",
     "dotenv": "18.0.10",
     "file-type": "22.4.0",
