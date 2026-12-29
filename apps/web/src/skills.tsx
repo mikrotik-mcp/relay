@@ -1,3 +1,9 @@
+import {
+  parseSkill,
+  skillFile,
+  type Definition,
+} from "../../../packages/core/skill-file";
+import { download } from "./ui";
 import { useState } from "react";
 import {
   Dialog,
@@ -48,6 +54,28 @@ function SkillEditor({
   const [tools, select] = useState<Skill["tools"]>(skill?.tools ?? []);
   const [busy, saving] = useState(false),
     [error, fail] = useState("");
+  const [path, url] = useState(""),
+    [preview, show] = useState<Definition & { version?: string }>(),
+    [history, versions] = useState<Definition[]>([]);
+  async function load(file?: File) {
+    try {
+      if (file && file.size > 16000) throw Error();
+      show(
+        parseSkill(
+          file ? await file.text() : (await api("skill-file", { path })).text,
+        ),
+      );
+      fail("");
+    } catch {
+      show(undefined);
+      fail(
+        t(
+          "Invalid SKILL.md or unsupported tool.",
+          "فایل نامعتبر یا ابزار پشتیبانی‌نشده است.",
+        ),
+      );
+    }
+  }
   const valid =
     name.trim() && instruction.trim() && tools.length > 0 && tools.length <= 8;
   async function submit() {
@@ -108,6 +136,62 @@ function SkillEditor({
               ? t("Edit skill", "ویرایش مهارت")
               : t("Add skill", "افزودن مهارت")}
           </DialogTitle>
+          <details>
+            <summary>SKILL.md · GitHub · {t("Versions", "نسخه‌ها")}</summary>
+            <input
+              type="file"
+              aria-label="SKILL.md"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void load(f);
+              }}
+            />
+            <Input
+              label="raw.githubusercontent.com / SKILL.md"
+              value={path}
+              onChange={url}
+            />
+            <B type="button" disabled={!path} onClick={() => load()}>
+              {t("Check GitHub file", "بررسی فایل گیت‌هاب")}
+            </B>
+            {skill && (
+              <B
+                type="button"
+                onClick={() =>
+                  api("skills/" + skill.id + "/versions")
+                    .then(versions)
+                    .catch(() => fail("Unavailable"))
+                }
+              >
+                {t("Earlier versions", "نسخه‌های قبل")}
+              </B>
+            )}
+            {history.map((h, i) => (
+              <B type="button" key={i} onClick={() => show(h)}>
+                v{(skill?.version ?? 0) - history.length + i}
+              </B>
+            ))}
+            {preview && (
+              <div className="stack">
+                <b>
+                  {preview.name} · {preview.version}
+                </b>
+                <p dir="auto">{preview.instruction}</p>
+                <code>{preview.tools.join(", ")}</code>
+                <B
+                  type="button"
+                  onClick={() => {
+                    setName(preview.name);
+                    setInstruction(preview.instruction);
+                    select(preview.tools);
+                    show(undefined);
+                  }}
+                >
+                  {t("Load into editor", "بارگذاری در ویرایشگر")}
+                </B>
+              </div>
+            )}
+          </details>
           <TextField
             autoFocus
             required
@@ -353,7 +437,18 @@ export function Skills({
                   <code key={tool}>{tool}</code>
                 ))}
               </div>
-              <div className="row">
+              <div className="row flex-wrap">
+                <B
+                  variant="ghost"
+                  onClick={() =>
+                    download(
+                      "SKILL.md",
+                      skillFile({ ...s, tools: [...s.tools] }, s.version),
+                    )
+                  }
+                >
+                  SKILL.md ↓
+                </B>
                 {s.enabled === null ? (
                   <B
                     variant="outline"

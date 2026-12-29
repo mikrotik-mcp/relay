@@ -1052,6 +1052,38 @@ app.delete("/api/profiles/:id", async (c) => {
   }
   return c.json({ ok: true });
 });
+app.post("/api/skill-file", async (c) => {
+  const { path } = z
+    .strictObject({
+      path: z
+        .string()
+        .max(400)
+        .regex(
+          /^https:\/\/raw\.githubusercontent\.com\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+\/(?:[a-zA-Z0-9_.-]+\/)*SKILL\.md$/,
+        ),
+    })
+    .parse(await c.req.json());
+  if (path.includes("/../")) return c.body(null, 400);
+  const response = await fetch(path, {
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok || !response.body) return c.body(null, 400);
+  let n = 0;
+  const chunks: Uint8Array[] = [];
+  for await (const part of response.body) {
+    n += part.length;
+    if (n > 16000) return c.body(null, 413);
+    chunks.push(part);
+  }
+  return c.json({ text: Buffer.concat(chunks).toString("utf8") });
+});
+app.get("/api/skills/:id/versions", async (c) =>
+  c.json(
+    (await get(c.get("scope"), "skill", id.parse(c.req.param("id"))))?.data
+      .history ?? [],
+  ),
+);
 app.post("/api/skills", async (c) => {
   const scope = c.get("scope");
   const definition = customSkill.parse(await c.req.json());
@@ -1077,9 +1109,15 @@ app.put("/api/skills/:id", async (c) => {
       definition: customSkill,
     })
     .parse(await c.req.json());
+  const prior = (await get(scope, "skill", key))?.data;
+  if (!prior || prior.version !== version) return c.body(null, 409);
+  const history = [...(prior.history ?? []), prior.definition].slice(-5);
   const result = await entries.updateOne(
     { scope, kind: "skill", key, "data.version": version },
-    { $set: { "data.definition": definition }, $inc: { "data.version": 1 } },
+    {
+      $set: { "data.definition": definition, "data.history": history },
+      $inc: { "data.version": 1 },
+    },
   );
   if (!result.matchedCount) return c.body(null, 409);
   return c.json({ ok: true });

@@ -251,6 +251,7 @@ export const customSkill = z.strictObject({
 });
 const customRecord = z.strictObject({
   definition: customSkill,
+  history: z.array(customSkill).max(5).optional(),
   version: z.number().int().positive(),
   enabled: z.boolean(),
 });
