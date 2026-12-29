@@ -122,3 +122,29 @@ ops.post("/frames", async (c) => {
   await allowed(scope, key, revision, devices);
   return c.json(result);
 });
+import { get, save } from "../../packages/db";
+import { probe } from "../../packages/core/quality";
+const bound = z.strictObject({ key: id, revision: id, device: alias });
+ops.post("/quality", async (c) => {
+  const scope = c.get("scope");
+  const { key, revision, device, rows } = bound
+    .extend({ rows: z.array(probe).max(5000).optional() })
+    .parse(await c.req.json());
+  await allowed(scope, key, revision, [device]);
+  const k = JSON.stringify([key, revision, device]);
+  const since = Date.now() - hour * 720;
+  if (rows) {
+    if (c.get("role") === "viewer") return c.body(null, 403);
+    if (rows.some((r) => r.at > Date.now() || r.at < since))
+      return c.body(null, 400);
+    const unique = new Map(
+      rows.map((r) => [JSON.stringify([r.kind, r.at, r.label]), r]),
+    );
+    await save(scope, "probe", k, { rows: [...unique.values()] });
+  }
+  return c.json(
+    ((await get(scope, "probe", k))?.data.rows ?? []).filter(
+      (r: { at: number }) => r.at >= since,
+    ),
+  );
+});

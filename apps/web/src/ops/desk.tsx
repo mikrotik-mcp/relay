@@ -1,3 +1,5 @@
+import { Quality } from "./quality";
+import { RadioTower } from "lucide-react";
 import { Topology } from "./topology";
 import { Waypoints } from "lucide-react";
 import { Explorer } from "./explorer";
@@ -37,6 +39,7 @@ export function OperationsDesk(
     ["system", HeartPulse, t("System health", "سلامت سامانه"), SystemHealth],
     ["explorer", MonitorDot, t("Device explorer", "مرور دستگاه‌ها"), Explorer],
     ["topology", Waypoints, t("Live topology", "نقشهٔ زنده"), Topology],
+    ["quality", RadioTower, t("Connection quality", "کیفیت اتصال"), Quality],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];
