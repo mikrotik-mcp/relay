@@ -37,3 +37,9 @@ Expand Templates and saved layouts. Review the device mapping before replacing a
 ## 9. Notification center
 
 Review the newest 150 events per connection. Groups show the latest status, timeline and drill-down into chat. An unseen open alert older than 15 minutes moves up. The digest downloads locally. Admin mute applies to events recorded in the current window for a server revision. This skips delivery and advances channel cursors. It does not recall deliveries or pause metrics. Configure approved HTTPS destinations under Integrations for Slack, Discord or a mail gateway accepting JSON with subject and text. Treat endpoint paths as sensitive. Test with a private destination first.
+
+## 10. Encrypted recovery
+
+On the installation host install Restic and Bun. Set RESTIC_REPOSITORY (local path or s3:https://minio.example/bucket/relay), RESTIC_PASSWORD_FILE and object store credentials outside the checkout. Use a separate repository per deployment. Run restic init once and keep the password separately. Schedule `scripts/vault.sh snapshot` in a maintenance window, for example daily at 03:00 via the host scheduler. This invokes the Bash controller’s cold backup, including downtime. Use `archive` instead to encrypt an existing completed backup. Source files remain sensitive.
+
+Run `status` from monitoring to alert on missing or stale snapshots (>36h). Schedule `verify` to read every pack, restore to a fresh temporary folder, verify files and check all four volume names. No applications start. Budget space for a full copy. Follow the [isolated restore procedure](docker.md) to rehearse startup separately.
