@@ -8,6 +8,7 @@
 
 | Task | Guide |
 | --- | --- |
+| Walk through setup, telemetry, recovery and multi-team administration | [Operations guide](operations.md) |
 | Navigate, search, resize panels or change send shortcuts | [Workspace navigation](operator.md#navigate-the-workspace) |
 | Check CPU, memory, uptime, traffic, routes, DHCP or VPNs | [Overview](network.md#overview) · [All 17 reads](network.md#read-operations) |
 | Choose routers and tools across connections | [Mentions and chart preferences](chat.md#mentions) |

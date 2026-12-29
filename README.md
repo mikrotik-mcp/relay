@@ -125,6 +125,7 @@ Use a separate deployment with fresh secrets and storage. Start with a read-only
 
 | I want to… | Start here |
 | --- | --- |
+| Set up, diagnose or operate Relay | [Operations guide](docs/operations.md) · [Public API](docs/operations.md#22-public-snapshots) · [Organizations and SSO](docs/operations.md#25-organizations) |
 | Ask about multiple routers or run a skill | [Mentions, files, memory and evidence](docs/chat.md) |
 | Investigate traffic, VPNs or configuration drift | [Overview and 17 diagnostics](docs/network.md) |
 | Reconstruct an incident | [History, map, health, alerts and replay](docs/roadmap.md#1-network-history) |
