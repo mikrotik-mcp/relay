@@ -1,3 +1,7 @@
+import { useEffect } from "react";
+import { api, type State } from "./ui";
+import { normalized } from "../../../packages/core/search";
+import type { Frame } from "./ops/fleet";
 import { useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Command as Cmd, defaultFilter, useCommandState } from "cmdk";
@@ -48,15 +52,96 @@ function ResultCount() {
 }
 
 export function CommandPalette({
-  groups,
+  groups: base,
+  source,
+  inspect,
+  knowledge,
   close,
 }: {
   groups: Group[];
+  source?: State["profiles"][number];
+  inspect: (device: string) => void;
+  knowledge: () => void;
   close: () => void;
 }) {
   const t = useLang();
   const [scope, setScope] = useState(0);
   const [query, setQuery] = useState("");
+  const [ports, update] = useState<Group["items"]>([]),
+    [hits, results] = useState<Group["items"]>([]);
+  useEffect(() => {
+    let active = true;
+    if (source?.devices.length)
+      api("ops/frames", {
+        key: source.key,
+        revision: source.revision,
+        hours: 24,
+        devices: source.devices.slice(0, 8),
+      })
+        .then((rows: Frame[]) => {
+          if (active)
+            update(
+              rows
+                .flatMap((r) =>
+                  (r.frames.findLast((s) => s.ports)?.ports ?? []).map((p) => ({
+                    id: "port-" + r.device + "/" + p.name,
+                    icon: <Search />,
+                    title: p.name,
+                    detail: r.device,
+                    keyword: p.type,
+                    open: () => inspect(r.device),
+                  })),
+                )
+                .slice(0, 500),
+            );
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [source?.key, source?.revision]);
+  useEffect(() => {
+    results([]);
+    if (!query.startsWith("?") || !query.slice(1).trim()) return;
+    let active = true;
+    const timer = setTimeout(
+      () =>
+        api("intelligence/search", { q: query.slice(1) })
+          .then(
+            (
+              rows: {
+                title: string;
+                key: string;
+                part: number;
+                text: string;
+              }[],
+            ) => {
+              if (active)
+                results(
+                  rows.map((h) => ({
+                    id: "kb-" + h.key + "-" + h.part,
+                    title: h.title,
+                    detail: h.text.slice(0, 100),
+                    icon: <Search />,
+                    keyword: query,
+                    open: knowledge,
+                  })),
+                );
+            },
+          )
+          .catch(() => {}),
+      450,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const groups = [
+    ...base,
+    { name: t("Interfaces", "رابط‌ها"), items: ports },
+    { name: t("? Knowledge", "؟ دانش"), items: hits },
+  ];
   const input = useRef<HTMLInputElement>(null);
   const [opener] = useState(() => document.activeElement);
   const label = t(
@@ -93,7 +178,10 @@ export function CommandPalette({
               e.stopPropagation();
           }}
           filter={(_, search, keywords) =>
-            defaultFilter(keywords?.join(" ") ?? "", search)
+            defaultFilter(
+              normalized(keywords?.join(" ") ?? ""),
+              normalized(search),
+            )
           }
         >
           <div className="rc-search">

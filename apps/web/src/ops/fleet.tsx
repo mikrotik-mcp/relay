@@ -22,6 +22,7 @@ export function stamp(s?: Sample) {
 export function Fleet({
   state,
   mcp,
+  device,
   children,
   single = false,
   interval = 0,
@@ -31,10 +32,17 @@ export function Fleet({
   single?: boolean;
   interval?: number;
   hours?: number;
-} & Pick<DeskProps, "state" | "mcp">) {
+} & Pick<DeskProps, "state" | "mcp" | "device">) {
   const servers = state.profiles.filter((p) => p.adapter === "mcp");
   const [key, set] = useState(mcp),
-    [start, page] = useState(0);
+    [start, page] = useState(
+      single && device
+        ? Math.max(
+            0,
+            servers.find((p) => p.key === mcp)?.devices.indexOf(device) ?? 0,
+          )
+        : 0,
+    );
   const server = servers.find((p) => p.key === key) ?? servers[0];
   const t = useLang();
   if (!server)

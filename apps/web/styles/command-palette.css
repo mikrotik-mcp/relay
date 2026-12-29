@@ -80,3 +80,5 @@
  .relay-commands .rc-return{display:none}
  .relay-commands [cmdk-item] small{margin-inline-start:auto}
 }
+.rc-scopes{overflow-x:auto;scrollbar-width:thin}
+.rc-scopes button{white-space:nowrap;flex:none}

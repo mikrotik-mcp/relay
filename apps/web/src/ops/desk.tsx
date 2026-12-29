@@ -38,15 +38,14 @@ import { Passkeys } from "../passkeys";
 import "../../styles/ops.css";
 
 export type DeskProps = {
+  device?: string;
   target: (id: string, device: string) => void;
   state: State;
   mcp: string;
   reload: () => Promise<void>;
   go: (page?: string, key?: string) => void;
 };
-export function OperationsDesk(
-  props: DeskProps & { tab: string; first?: boolean },
-) {
+export function useOperationPages() {
   const t = useLang();
   const pages = [
     ["setup", ListChecks, t("Setup", "راه‌اندازی"), Setup],
@@ -67,6 +66,13 @@ export function OperationsDesk(
     ["inspector", Braces, t("MCP inspector", "بازرس MCP"), Inspector],
     ["brief", Sunrise, t("Morning briefing", "گزارش صبحگاهی"), Brief],
   ] as const;
+  return pages;
+}
+export function OperationsDesk(
+  props: DeskProps & { tab: string; first?: boolean },
+) {
+  const t = useLang();
+  const pages = useOperationPages();
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];
   return (

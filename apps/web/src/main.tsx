@@ -1,4 +1,4 @@
-import {OperationsDesk} from "./ops/desk";
+import {OperationsDesk,useOperationPages} from "./ops/desk";
 import {ListChecks} from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { CommandPalette } from "./command-palette";
@@ -311,6 +311,7 @@ function App() {
   const allowNotes = state?.role === "admin" && state.policy.memory;
   const [inspect, inspectRun] = useState("");
   const [studio, showStudio] = useState("");
+  const operationPages=useOperationPages();
   const [palette, showPalette] = useState(false);
   const [routerJump, jump] = useState(0);
   useHotkey("Mod+Shift+P", () => showPalette(true), { ignoreInputs: false });
@@ -733,8 +734,9 @@ function App() {
   useHotkey(
     "Mod+K",
     () => {
+      if(section!=="chat"){showPalette(true);return}
       if (!wide && panel) closePanel();
-      if (section !== "chat" && !mobile) go();
+
       Side(true);
       setTimeout(
         () => document.querySelector<HTMLInputElement>("aside input")?.focus(),
@@ -1366,6 +1368,9 @@ function App() {
       <Interface fa={fa} reduce={display.reduce}>
         {palette && (
           <CommandPalette
+            source={servers.find(s=>s.key===mcp)}
+            inspect={d=>{selectDevice(d);go("operations","explorer")}}
+            knowledge={()=>go("settings","intelligence")}
             close={() => showPalette(false)}
             groups={[
               {
@@ -1400,11 +1405,13 @@ function App() {
                 items: allChats.map((c) => ({
                   id: c.key,
                   icon: <Peer id={c.key} />,
-                  title: titleFor(c),
+                  title: titleFor(c),keyword:c.preview,
                   detail: new Date(c.updated).toLocaleDateString(fa ? "fa-IR" : "en-GB", {day:"numeric",month:"short"}),
                   open: () => go("chat", c.key),
                 })),
               },
+              {name:t("Operations","عملیات"),items:operationPages.map(([id,Icon,title])=>({id:"ops-"+id,icon:<Icon/>,title,keyword:id,open:()=>go("operations",id)}))},
+              {name:t("Skills","مهارت‌ها"),items:state.skills.map(s=>({id:"skill-"+s.id,icon:<ListChecks/>,title:t(s.name,s.fa),keyword:[s.name,s.fa,...s.tools].join(" "),detail:s.enabled?t("Use in chat","استفاده در چت"):t("Open catalog","فهرست"),open:()=>{if(s.enabled){chooseSkill(s.id);go("chat")}else go("skills")}}))},
             ]}
           />
         )}
@@ -1938,7 +1945,7 @@ function App() {
                         {t("Earlier messages", "پیام‌های قبلی")}
                       </B>
                     )}
-                    {firstRun && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp}} tab="setup" first/>}
+                    {firstRun && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp,device}} tab="setup" first/>}
                     {!firstRun && !rows.length && (
                       <Welcome
                         key={mcp}
@@ -2625,7 +2632,7 @@ function App() {
                         t("Conversation", "گفت‌وگو")}
                     </h1>
                   )}
-                  {section==="operations" && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp}} tab={key||"setup"} />}
+                  {section==="operations" && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp,device}} tab={key||"setup"} />}
                   {section === "approvals" && state.role !== "viewer" && (
                     <Governance {...{ state, mcp, device, reload }} />
                   )}
