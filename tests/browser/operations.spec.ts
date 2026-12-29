@@ -103,3 +103,42 @@ test("topology presents the granted fleet and a selectable router", async ({
     names.at(-1)!,
   );
 });
+test("local probe import keeps failed checks and zeroes separate", async ({
+  page,
+}) => {
+  await page.goto("/operations/quality");
+  await lab(page);
+  const desk = page.locator(".ops");
+  await desk
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "local.ndjson",
+      mimeType: "application/x-ndjson",
+      buffer: Buffer.from(
+        [0, null]
+          .map((ms, i) =>
+            JSON.stringify({
+              kind: "icmp",
+              label: "loop",
+              ms,
+              at: Date.now() - i - 10000,
+            }),
+          )
+          .join("\n"),
+      ),
+    });
+  await expect(desk.getByText(/Loss 50.00%/)).toBeVisible();
+});
+test("incident evidence to local demo provider", async ({ page }) => {
+  test.skip(!process.env.RELAY_REPLAY, "isolated replay only");
+  await page.goto("/operations/incident");
+  const desk = page.locator(".ops");
+  await expect(
+    desk.locator(".op-kpis").getByText("S17", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    desk.getByText("Relay Demo", { exact: true }).first(),
+  ).toBeVisible();
+  await desk.getByRole("button", { name: "Send evidence to model" }).click();
+  await expect(desk.locator(".answer")).toBeVisible({ timeout: 15000 });
+});

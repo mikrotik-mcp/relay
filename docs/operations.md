@@ -21,3 +21,7 @@ Open Operations → Live topology. Select a node, zoom and pan, switch to chat, 
 Run `bun scripts/probe.ts edge https://your-service.example/health >> checks.ndjson` on a host you control, optionally on a scheduler. The command checks DNS, TCP, HTTPS HEAD (2xx), and available Unix ping once. Measurements describe that host’s path. Use only a permitted service. Relay never launches these checks remotely.
 
 In Operations → Connection quality, choose a router and replace its imported series with up to 5,000 rows (400 KB) from the last 30 days. Upload the cumulative file. Only explicit failures count against the selected SLO. ICMP loss counts failed ping attempts. Jitter is mean absolute consecutive difference, with no interpolation across misses. Hourly bars display P95. The projected median extends the change across two half-windows with at least four replies each. Passive port RTT never implies availability.
+
+## 6. Incident investigator
+
+Refresh stored telemetry, review source IDs and select a provider before sending. Each numbered router contributes up to eight samples, newest first. Samples include numeric readings, errors and health findings. Names and raw ports are omitted. Your question is included. Normal provider pricing and workspace limits apply. Export the Markdown report with evidence. IDs are checked for presence and membership only, so review each inference. A refresh with changed evidence clears the displayed answer.
