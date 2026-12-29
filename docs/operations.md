@@ -25,3 +25,7 @@ In Operations → Connection quality, choose a router and replace its imported s
 ## 6. Incident investigator
 
 Refresh stored telemetry, review source IDs and select a provider before sending. Each numbered router contributes up to eight samples, newest first. Samples include numeric readings, errors and health findings. Names and raw ports are omitted. Your question is included. Normal provider pricing and workspace limits apply. Export the Markdown report with evidence. IDs are checked for presence and membership only, so review each inference. A refresh with changed evidence clears the displayed answer.
+
+## 7. Log explorer
+
+Select the router associated with a local syslog or MCP text export. Search the last 5,000 lines (up to 1 MB) locally. Browsers with file handles can follow a local log every three seconds. Stop following before analysis for a stable view. Clear or leave to discard it. Review counts, first and last times, level, topic and sampled telemetry before asking a question. Raw lines stay in the tab. Undated times cannot establish cross-day ordering. This does not start a syslog listener or require router configuration.
