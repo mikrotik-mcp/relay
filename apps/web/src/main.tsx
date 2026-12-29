@@ -928,6 +928,7 @@ function App() {
             aria-label={t("Sign out", "خروج")}
             onClick={async () => {
               rememberPicker(await api("logout", {}));
+              try { localStorage.removeItem("relay.mobile"); } catch {}
               location.assign("/");
             }}
           >

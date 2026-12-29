@@ -1,3 +1,5 @@
+import { Mobile } from "./mobile";
+import { Smartphone } from "lucide-react";
 import { Learning } from "./learning";
 import { GraduationCap } from "lucide-react";
 import { Team } from "./team";
@@ -79,6 +81,7 @@ export function useOperationPages() {
       t("Review and learning", "بازبینی و یادگیری"),
       Learning,
     ],
+    ["mobile", Smartphone, t("Mobile", "موبایل"), Mobile],
   ] as const;
   return pages;
 }
