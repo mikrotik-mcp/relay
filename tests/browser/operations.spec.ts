@@ -294,3 +294,48 @@ test("recorded fleet operations pages render without script errors", async ({
   }
   expect(errors).toEqual([]);
 });
+test("all tools are reachable from overview and network history", async ({
+  page,
+}) => {
+  const links = page.locator(".op-directory [data-tool]");
+  for (const path of ["/dashboard", "/network"]) {
+    await page.goto(path);
+    await page.getByRole("button", { name: "All tools", exact: true }).click();
+    await expect(links).toHaveCount(25);
+    expect(
+      await links.evaluateAll(
+        (items) =>
+          new Set(items.map((item) => item.getAttribute("data-tool"))).size,
+      ),
+    ).toBe(25);
+  }
+  for (const [id, label] of [
+    ["telegram", "Telegram Bot"],
+    ["api", "Relay API"],
+  ]) {
+    await page.locator('[data-tool="' + id + '"]').click();
+    await expect(
+      page.getByRole("combobox", { name: "Integration", exact: true }),
+    ).toContainText(label);
+    await page.goBack();
+  }
+  await page.locator('[data-tool="workflows"]').click();
+  await expect(page.locator("details.wf")).toHaveJSProperty("open", true);
+  await page.goBack();
+  await page.locator('[data-tool="vault"]').click();
+  await expect(page.getByText("scripts/vault.sh status")).toBeVisible();
+  await page.getByRole("button", { name: "All tools", exact: true }).click();
+  await page.getByRole("button", { name: "فارسی", exact: true }).click();
+  await expect(page.locator('[data-tool="explorer"]')).toContainText(
+    "مرور دستگاه‌ها",
+  );
+  await page.goto("/network");
+  await page.getByRole("button", { name: "همهٔ ابزارها", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(links).toHaveCount(25);
+  expect(
+    await page
+      .locator(".op-directory")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+});

@@ -1,5 +1,7 @@
 # Operations
 
+Open **All tools** from Overview or Network history, or use **Operations** in the sidebar. The directory at `/operations` groups 25 tools by purpose. Choose **All tools** inside an Operations page to return. Tools that live in Canvas, Skills, Agents or Integrations open there directly. Telegram and API links preselect a connection type without creating a connection. Restricted actions show the required role. Backup & recovery lists host commands for controller-managed installations.
+
 ## 1. Setup
 
 Open **Operations → Setup**. A new admin in a fresh non-demo deployment also sees this guide in an empty chat. Select any step or choose **Set up later**. Relay saves the current step per login. Changing the password invalidates other sessions. Save it privately since the initial installer password will no longer work. Enroll a passkey, add a provider and MCP, test access, discover allowed devices and tools, then open the dashboard generator to review the scope before running it.
