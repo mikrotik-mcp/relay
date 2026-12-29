@@ -233,3 +233,64 @@ test("mobile keeps only anonymous samples when offline", async ({ page }) => {
     await page.context().setOffline(false);
   }
 });
+test("organization admin sees only its branded workspace", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!process.env.RELAY_REPLAY, "disposable database only");
+  await page.goto("/operations/organizations");
+  const form = page.locator(".ops form"),
+    admin = "qa" + Date.now(),
+    password = admin + "-scoped-QA";
+  await form.getByLabel("Organization name").fill("QA workspace");
+  await form.getByLabel("Organization domain").fill(admin + ".example.org");
+  await form.getByLabel("Administrator login").fill(admin);
+  await form.getByLabel(/Initial password/).fill(password);
+  await form.getByRole("button", { name: "Create organization" }).click();
+  await expect(
+    page.locator(".ops h3").filter({ hasText: "QA workspace" }),
+  ).toBeVisible();
+  const tenant = await browser.newContext();
+  try {
+    const auth = await tenant.request.post("/api/login", {
+      headers: { origin: process.env.ORIGIN!, "x-relay": "1" },
+      data: { login: admin, password },
+    });
+    expect(auth.ok()).toBeTruthy();
+    const state = await (await tenant.request.get("/api/state")).json();
+    expect(state.organization.name).toBe("QA workspace");
+    expect(
+      state.profiles.some((p: { key: string }) => p.key === "capture"),
+    ).toBe(false);
+    expect((await tenant.request.get("/api/organizations")).status()).toBe(403);
+  } finally {
+    await tenant.close();
+  }
+});
+test("recorded fleet operations pages render without script errors", async ({
+  page,
+}) => {
+  test.skip(!process.env.RELAY_REPLAY, "recorded data only");
+  test.setTimeout(80000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const tab of [
+    "system",
+    "logs",
+    "inbox",
+    "security",
+    "memory",
+    "inspector",
+    "brief",
+    "timeline",
+    "team",
+    "learning",
+    "twin",
+  ]) {
+    await page.goto("/operations/" + tab);
+    await expect(page.locator(".ops nav [aria-current=page]")).toHaveCount(1);
+    if (tab === "twin")
+      await expect(page.getByLabel("Scenario JSON")).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});

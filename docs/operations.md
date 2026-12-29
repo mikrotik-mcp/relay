@@ -101,3 +101,11 @@ Open Operations → Mobile and add Relay to the home screen over HTTPS or localh
 ## 24. Digital twin
 
 Select a router with sampled interfaces. Edit the local IPv4 example JSON to match your hypothetical routes and allow/drop rules. Select an active interface to simulate its loss. Forwarding uses longest prefix, lowest distance and then input order on running interfaces. Filters match source, destination and optional outgoing interface in order. The baseline and result show the selected path and matching rule or default. Rates are observed, not predicted loss. This is a simplified simulation without RouterOS NAT, connection tracking, policy tables or dynamic convergence. It never writes to the router.
+
+## 25. Organizations
+
+The installation owner provisions trusted teams under Operations → Organizations. Choose a unique domain identifier, brand name and color, an initial admin login and password. Usernames are globally unique. Members and roles are managed in the new administrator's workspace. The header and assistant name use that team's branding. Installation settings, host and network remain shared. Run separate deployments for untrusted administrators. The organization domain selects a team for SSO. It does not configure DNS, TLS or a new WebAuthn origin.
+
+Set a shared UTC monthly request allowance and a unit rate in US cents. The meter reserves one unit per accepted provider attempt alongside the existing per-user budgets, including failed attempts. Rate changes apply to future reservations only. Select the month to download a CSV statement. Collection of payments and tax invoicing are external.
+
+For optional SSO, register an OpenID Connect public client with authorization code + PKCE S256 and callback `/sso/callback` on Relay’s origin. Use a public HTTPS issuer with same-origin discovery, authorization, token and JWKS endpoints. ID tokens must use RS256 or ES256. Map exact subject IDs to existing team logins. Enter the domain under Organization sign-in. A local TOTP factor blocks SSO for that login. Use a passkey or password plus code instead. Clear both issuer and client ID to remove SSO.
