@@ -6,7 +6,7 @@ Use a private Linux host or Docker Desktop with Linux containers, Bash, OpenSSL,
 
 ## First launch
 
-Run `./relay` in a terminal to see the menu or `./relay install 0.1.0` to install a specific release. With no tag, install and upgrade resolve `latest`. The controller pins the pulled digest and extracts that release’s Compose files. MongoDB, Redis, the replica-set initializer and migrations run before Relay becomes ready. An exit code of zero is expected for `init` and `migrate`.
+Run `./relay` in a terminal to see the menu or `./relay install 0.2.0` to install a specific release. With no tag, install and upgrade resolve `latest`. The controller pins the pulled digest and extracts that release’s Compose files. MongoDB, Redis, the replica-set initializer and migrations run before Relay becomes ready. An exit code of zero is expected for `init` and `migrate`.
 
 ```bash
 ./relay status
@@ -28,7 +28,7 @@ The controller uses project `relay-production` by default. It leaves source inst
 ## Remote access
 
 ```bash
-RELAY_PORT=4492 RELAY_ORIGIN=https://relay.example.com ./relay install 0.1.0
+RELAY_PORT=4492 RELAY_ORIGIN=https://relay.example.com ./relay install 0.2.0
 ```
 
 Terminate TLS at a trusted proxy on the same host and forward to `127.0.0.1:4492`. Keep Host, Origin and WebSocket upgrade headers intact and turn off buffering for streamed responses. Set the exact browser origin without a path or trailing slash. Neither MongoDB nor Redis publishes a host port. Use a firewall and private access controls.
@@ -88,6 +88,8 @@ Verify sign-in, a known chat and an attachment before switching traffic. Keep us
 
 ## Release checks
 
-Build from a clean checkout. Use `docker buildx build --platform linux/amd64,linux/arm64 --load --provenance=false --build-arg VERSION=0.1.0 --build-arg REVISION="$(git rev-parse HEAD)" -t alimaster/mikrotik-relay:0.1.0 .` with a multi-platform image store. Preload the MongoDB and Redis images pinned in `compose.yml`. Run `bash scripts/docker-check.sh 0.1.0` on a disposable Docker host with port 4493 free and run the [application checks](development.md). The lifecycle test deletes only its randomly named test instance on success and prints its private directory for diagnosis on failure.
+Build from a clean checkout. Use `docker buildx build --platform linux/amd64,linux/arm64 --load --provenance=false --build-arg VERSION=0.2.0 --build-arg REVISION="$(git rev-parse HEAD)" -t alimaster/mikrotik-relay:0.2.0 .` with a multi-platform image store. Preload the MongoDB and Redis images pinned in `compose.yml`. Run `bash scripts/docker-check.sh 0.2.0` on a disposable Docker host with port 4493 free and run the [application checks](development.md). The lifecycle test deletes only its randomly named test instance on success and prints its private directory for diagnosis on failure.
 
 Publish the numbered tag first. Check both platforms with `docker buildx imagetools inspect`, promote the verified index by digest to `latest` and compare the two registry digests.
+
+After each Docker Hub release, publish a GitHub Release tagged `v<version>` on the exact commit in the image’s `org.opencontainers.image.revision` label. Write the changes since the previous image, upgrade instructions, compatibility notes, supported platforms and verified image digest. Verify the public release, tag target and Docker links.

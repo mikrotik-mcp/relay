@@ -28,10 +28,10 @@ Relay is a self-hosted web app. It connects your chosen model to an external Mik
 Run these commands in a new directory with Bash, Docker Compose 2.24.4+, OpenSSL and tar. The image includes the [controller](relay) and both Compose files. No Git checkout or local build is required.
 
 ```bash
-image=alimaster/mikrotik-relay:0.1.0
+image=alimaster/mikrotik-relay:0.2.0
 docker pull "$image" &&
 docker run --rm --network none --entrypoint cat "$image" /opt/relay/relay > relay &&
-chmod +x relay && ./relay install 0.1.0
+chmod +x relay && ./relay install 0.2.0
 ```
 
 Open **[localhost:4391](http://localhost:4391)**. Sign in as `owner` using `OWNER_PASSWORD` in `~/.local/share/relay/production/.env`. The installer prints the settings path if you use a custom data directory. Keep this file private. The production stack starts with the demo disabled and its own database.
