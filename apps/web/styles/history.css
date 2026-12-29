@@ -15,6 +15,5 @@
 .nt-detail time{gap:7px;color:var(--accent)}
 .nt-empty{padding-block:70px;text-align:center;color:var(--sub)}
 .nt-watch summary{cursor:pointer}
-.nt-watch label{display:flex;gap:6px;align-items:center}
 .nt-watch .nt-row{margin-top:16px}
 @container(max-width:540px){.nt-range{width:100%}.nt-range button{flex:1}.nt-row>div:first-child,.nt time{width:100%}.nt-plot small{font-size:10px}}

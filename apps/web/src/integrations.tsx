@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Router } from "lucide-react";
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect as Select } from "@/components/ui/field-select";
 import { api, download, Button as B, Input, type State, useLang } from "./ui";
 import { Option } from "./preferences-panel";
@@ -76,6 +78,7 @@ export default function Integrations({ state }: { state: State }) {
     [message, show] = useState(""),
     [busy, lock] = useState(false);
   const p = sources.find((p) => p.key === mcp),
+    routers = p?.devices ?? [],
     remote = ["ha", "netbox", "kuma", "outgoing"].includes(kind);
   async function refresh() {
     set(await api("integrations"));
@@ -304,24 +307,63 @@ export default function Integrations({ state }: { state: State }) {
             F("");
           }}
         />
-        <div className="row flex-wrap">
-          {p?.devices.map((d) => (
-            <label key={d}>
-              <input
-                type="checkbox"
+        <fieldset className="router-choices">
+          <legend>{t("Routers", "روترها")}</legend>
+          <div className="router-selection">
+            <span aria-live="polite">
+              <bdi>
+                {devices.length} / {routers.length}
+              </bdi>{" "}
+              {t("selected", "انتخاب شده")}
+            </span>
+            {routers.length > 1 && routers.length <= 8 && (
+              <FieldCheckbox
+                label={t("Select all", "انتخاب همه")}
+                disabled={busy}
+                checked={devices.length === routers.length}
+                indeterminate={
+                  devices.length > 0 && devices.length < routers.length
+                }
+                onChange={(e) => {
+                  pick(e.currentTarget.checked ? routers : []);
+                  if (!e.currentTarget.checked) F("");
+                }}
+              />
+            )}
+            {routers.length > 8 && (
+              <small>
+                {t("Choose up to 8 routers", "حداکثر ۸ روتر انتخاب کنید")}
+              </small>
+            )}
+          </div>
+          <div className="router-grid">
+            {routers.map((d) => (
+              <FieldCheckbox
+                key={d}
+                label={d}
+                variant="card"
+                icon={Router}
+                disabled={busy || (!devices.includes(d) && devices.length >= 8)}
                 checked={devices.includes(d)}
-                onChange={(e) =>
+                onChange={(e) => {
+                  if (
+                    !e.target.checked &&
+                    data?.flows.find((r) => r.key === flow)?.device === d
+                  )
+                    F("");
                   pick(
                     e.target.checked
                       ? [...devices, d]
                       : devices.filter((v) => v !== d),
-                  )
-                }
-              />{" "}
-              {d}
-            </label>
-          ))}
-        </div>
+                  );
+                }}
+              />
+            ))}
+          </div>
+          {!routers.length && (
+            <small>{t("No routers available", "روتری در دسترس نیست")}</small>
+          )}
+        </fieldset>
         {remote && (
           <Select
             label={t("Approved destination", "مقصد مجاز")}

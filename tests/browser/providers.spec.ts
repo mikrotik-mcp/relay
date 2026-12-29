@@ -66,6 +66,15 @@ test("provider catalog, custom endpoints and MCP settings are separate", async (
   await form.getByPlaceholder("model-id").first().fill("first");
   await form.getByPlaceholder("model-id").last().fill("second");
   await form.getByText("Advanced", { exact: true }).click();
+  const tools = form.getByRole("checkbox", { name: "Tool support" });
+  await expect(tools).toBeChecked();
+  await tools.uncheck();
+  await expect(
+    tools.evaluate((input: HTMLInputElement) =>
+      new FormData(input.form!).has("tools"),
+    ),
+  ).resolves.toBe(false);
+  await tools.check();
   const primary = form.getByRole("combobox", { name: /Primary model/ });
   await primary.click();
   await page.getByRole("option", { name: "second" }).click();

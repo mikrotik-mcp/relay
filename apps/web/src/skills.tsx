@@ -6,7 +6,7 @@ import {
 } from "@/components/ai-elements/_ui/dialog";
 import { TextArea } from "@/components/affect/text-area";
 import { TextField } from "@/components/affect/text-field";
-import { Checkbox } from "@/components/affect/checkbox";
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { reads } from "../../../packages/core/catalog";
 import {
@@ -153,7 +153,7 @@ function SkillEditor({
             <ScrollArea className="skill-choices">
               <div dir="ltr">
                 {reads.map((tool) => (
-                  <Checkbox
+                  <FieldCheckbox
                     key={tool}
                     label={tool}
                     checked={tools.includes(tool)}

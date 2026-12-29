@@ -46,8 +46,10 @@ Relay uses 29 MIT items from [AffectUI](https://github.com/flohoeller/affectui/t
 | Mention picker | SegmentedControl, IconButton, Tooltip, Kbd, Spinner, Skeleton |
 | Tool trace and response | ThinkingState (Agents Kit), ToolCallCard, MessageActions, NumberTicker |
 | Login, navigation and empty views | TextReveal, ShimmerText, Avatar, GhostedChat, EmptyState |
-| Connection settings | Card, Badge, Button, Checkbox, Switch, TagInput, CodeBlock, Separator |
+| Connection settings | Card, Badge, Button, FieldCheckbox, Switch, TagInput, CodeBlock, Separator |
 | Report builder and notices | TextField, TextArea, NumberInput, ToggleGroup, NotificationStack |
 | Usage range | DatePicker |
+
+Use `FieldCheckbox` from `@/components/ui/field-checkbox` for checkboxes across Relay. It adapts the AffectUI checkbox, preserving keyboard focus, mixed state and form submission. Use the plain style for individual settings and `variant="card"` for selectable items. Markdown tasks remain disabled in answers and reports.
 
 Shadcn ScrollArea owns scrolling inside long content. The local adaptations preserve RTL, the portal theme and translated actions. Existing review controls remain responsible for confirmation and router changes. Settings and report forms load on demand. No Pro components or registry runtime are needed.

@@ -41,6 +41,8 @@ export function Checkbox({
   const errorId = `${autoId}-error`;
   const input = useRef<HTMLInputElement | null>(null);
   const showsError = error != null && typeof error !== "boolean" && error !== "";
+  // Markdown tasks can occur inside paragraphs.
+  const Root = label == null && description == null && !showsError ? "span" : "div";
 
   // Indeterminate is a property, not an attribute
   useEffect(() => {
@@ -48,7 +50,7 @@ export function Checkbox({
   }, [indeterminate]);
 
   return (
-    <div
+    <Root
       className={["ui-chkc", className].filter(Boolean).join(" ")}
       data-variant={variant === "card" ? "card" : "plain"}
       data-invalid={error ? true : undefined}
@@ -99,7 +101,7 @@ export function Checkbox({
           {error}
         </p>
       )}
-    </div>
+    </Root>
   );
 }
 

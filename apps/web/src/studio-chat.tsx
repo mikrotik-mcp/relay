@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import { Controls } from "@xyflow/react";
 import { Canvas } from "@/components/ai-elements/canvas";
@@ -321,23 +322,26 @@ export function Council({
       </small>
       <div className="st-options">
         {models.map((m) => (
-          <label key={m.id}>
-            <input
-              type="checkbox"
-              checked={selected.includes(m.id)}
-              disabled={
-                busy || (!selected.includes(m.id) && selected.length === 3)
-              }
-              onChange={(e) =>
-                choose(
-                  e.target.checked
-                    ? [...selected, m.id]
-                    : selected.filter((v) => v !== m.id),
-                )
-              }
-            />
-            {m.name} · {m.model}
-          </label>
+          <FieldCheckbox
+            key={m.id}
+            variant="card"
+            label={
+              <>
+                {m.name} · {m.model}
+              </>
+            }
+            checked={selected.includes(m.id)}
+            disabled={
+              busy || (!selected.includes(m.id) && selected.length === 3)
+            }
+            onChange={(e) =>
+              choose(
+                e.target.checked
+                  ? [...selected, m.id]
+                  : selected.filter((v) => v !== m.id),
+              )
+            }
+          />
         ))}
       </div>
       {models.length < 2 && (

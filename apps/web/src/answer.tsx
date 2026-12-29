@@ -16,6 +16,7 @@ import {
 } from "mdast-util-find-and-replace";
 import type { Root, PhrasingContent } from "mdast";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { Elapsed } from "./elapsed";
 import { durationTokens, parseDuration, durationContext } from "./duration";
 
@@ -126,6 +127,7 @@ function readings() {
 }
 
 const components: Components = {
+  input: ({ checked }) => <FieldCheckbox checked={!!checked} disabled />,
   p: ({ children }) => <p dir="auto">{children}</p>,
   li: ({ children, className }) => (
     <li dir="auto" className={className}>

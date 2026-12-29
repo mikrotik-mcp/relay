@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useState } from "react";
 import { Controls, MarkerType, Position } from "@xyflow/react";
 import { Canvas } from "@/components/ai-elements/canvas";
@@ -377,17 +378,14 @@ export default function WorkflowEditor({
           </div>
         )}
         {f.trigger !== "manual" && (
-          <label>
-            <input
-              type="checkbox"
-              checked={f.enabled}
-              onChange={(e) => change({ enabled: e.target.checked })}
-            />{" "}
-            {t(
+          <FieldCheckbox
+            label={t(
               "Enable automatic runs on save · agent usage may be billed",
               "فعال‌سازی اجرای خودکار با ذخیره · عامل‌ها ممکن است هزینه داشته باشند",
             )}
-          </label>
+            checked={f.enabled}
+            onChange={(e) => change({ enabled: e.target.checked })}
+          />
         )}
         <div className="wf-row">
           {(Object.keys(kinds) as Step["kind"][]).map((k) => (
@@ -518,20 +516,24 @@ export default function WorkflowEditor({
                       v.devices.includes(f.device),
                   )
                   .map((v) => (
-                    <label key={v.key}>
-                      <input
-                        type="checkbox"
-                        checked={n.versions.includes(v.key)}
-                        onChange={(e) =>
-                          patch(n.key, {
-                            versions: e.target.checked
-                              ? [...n.versions, v.key]
-                              : n.versions.filter((k) => k !== v.key),
-                          })
-                        }
-                      />{" "}
-                      {v.name} · {v.key.slice(0, 6)} · {v.devices.join(", ")}
-                    </label>
+                    <FieldCheckbox
+                      key={v.key}
+                      variant="card"
+                      label={
+                        <>
+                          {v.name} · {v.key.slice(0, 6)} ·{" "}
+                          {v.devices.join(", ")}
+                        </>
+                      }
+                      checked={n.versions.includes(v.key)}
+                      onChange={(e) =>
+                        patch(n.key, {
+                          versions: e.target.checked
+                            ? [...n.versions, v.key]
+                            : n.versions.filter((k) => k !== v.key),
+                        })
+                      }
+                    />
                   ))}
               </>
             )}

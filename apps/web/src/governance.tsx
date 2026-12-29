@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import { FieldSelect as Select } from "@/components/ui/field-select";
 import { api, Button as B, Input, type State, useLang } from "./ui";
@@ -370,22 +371,19 @@ export default function Governance({
         )}
         {mode === "rules" && data && (
           <>
-            <label>
-              <input
-                type="checkbox"
-                checked={data.controls.second}
-                onChange={(e) =>
-                  set({
-                    ...data,
-                    controls: { ...data.controls, second: e.target.checked },
-                  })
-                }
-              />{" "}
-              {t(
+            <FieldCheckbox
+              label={t(
                 "Require another operator before applying a chat change",
                 "الزام تأیید یک اپراتور دیگر پیش از اجرای تغییر چت",
               )}
-            </label>
+              checked={data.controls.second}
+              onChange={(e) =>
+                set({
+                  ...data,
+                  controls: { ...data.controls, second: e.target.checked },
+                })
+              }
+            />
             <Select
               label={t("Approval lifetime", "اعتبار تأیید")}
               options={[1, 3, 5, 10, 15].map((v) => [String(v), v + " min"])}
@@ -397,22 +395,19 @@ export default function Governance({
                 })
               }
             />
-            <label>
-              <input
-                type="checkbox"
-                checked={data.controls.privacy}
-                onChange={(e) =>
-                  set({
-                    ...data,
-                    controls: { ...data.controls, privacy: e.target.checked },
-                  })
-                }
-              />{" "}
-              {t(
+            <FieldCheckbox
+              label={t(
                 "Mask text sent to chat and analysis models",
                 "پوشاندن اطلاعات در متن ارسالی به مدل‌های چت و تحلیل",
               )}
-            </label>
+              checked={data.controls.privacy}
+              onChange={(e) =>
+                set({
+                  ...data,
+                  controls: { ...data.controls, privacy: e.target.checked },
+                })
+              }
+            />
             <small>
               {t(
                 "Masks router aliases, IP, MAC, email and recognized secret patterns. Blocks chat uploads and change requests. Voice audio and local logs are outside this filter.",

@@ -113,8 +113,8 @@
 .call-expand svg,.call-expand:hover img,.call-expand:focus-visible img{display:none}
 .call-expand:hover svg,.call-expand:focus-visible svg{display:block}
 @media(max-width:375px){.live-room[data-docked=true] footer{gap:2px}.call-wave{width:44px}}
-.live-preferences,.live-note div,.live-preferences label,.live-note label,.call-monitor{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
-.live-preferences,.live-note{font-size:13px;color:#c9d4e5;accent-color:var(--signal)}
+.live-preferences,.live-note>div,.call-monitor{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.live-preferences,.live-note{font-size:13px;color:#c9d4e5}
 .live-preferences{column-gap:20px}
 .live-note summary{cursor:pointer}
 .live-note textarea{display:block;width:min(380px,78vw);margin:10px auto;background:#202021;padding:10px;border-radius:12px}

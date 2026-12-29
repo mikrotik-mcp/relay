@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { Answer } from "./answer";
@@ -412,18 +413,19 @@ export default function Signals({
             }}
           >
             {p && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={watcher}
-                  onChange={(e) => watch(e.target.checked)}
-                />{" "}
-                {t(
-                  "On a new alert send numeric samples for analysis to",
-                  "برای تحلیل هر هشدار جدید نمونه‌های عددی ارسال شود به",
-                )}{" "}
-                {p.name} / {p.model}
-              </label>
+              <FieldCheckbox
+                label={
+                  <>
+                    {t(
+                      "On a new alert send numeric samples for analysis to",
+                      "برای تحلیل هر هشدار جدید نمونه‌های عددی ارسال شود به",
+                    )}{" "}
+                    {p.name} / {p.model}
+                  </>
+                }
+                checked={watcher}
+                onChange={(e) => watch(e.target.checked)}
+              />
             )}
             {conditions.map((c, i) => {
               function patch(value: Partial<Condition>) {

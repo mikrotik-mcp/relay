@@ -74,7 +74,7 @@
 .app-form-head [role=group]{display:flex;border-radius:9px;background:var(--control);padding:3px;border:1px solid var(--edge);direction:ltr}
 .app-form-head [role=group] button{min-height:26px;border:none;padding:3px 12px;font-size:13px;color:var(--sub)}
 .app-form-head button[aria-pressed=true]{background:var(--wash);color:var(--ink)}
-.app-form label:not(.app-clear),.app-form .app-fields{display:grid;gap:6px;margin-top:10px;font-size:13px}
+.app-form label:not(.ui-chkc__row),.app-form .app-fields{display:grid;gap:6px;margin-top:10px;font-size:13px}
 .app-form :is(label,.app-fields)>:is(input,.field-select){margin:0}
 .app-form .app-field-row button,.app-fields>button{padding:4px 7px;background:transparent;border:0;color:var(--sub)}
 .app-field-row{direction:ltr}
@@ -82,7 +82,7 @@
 .app-fields>span{color:var(--sub)}
 .app-form details{margin-top:16px;font-size:13px}
 .app-form summary,.app-result summary{cursor:pointer;color:var(--sub)}
-.app-clear{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+.app-clear{margin-top:8px;font-size:13px}
 .app-test{margin-top:28px}
 .app-test button,.app-buttons button{font-size:14px}
 .app-buttons{justify-content:flex-end;margin-top:24px}

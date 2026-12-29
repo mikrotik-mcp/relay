@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useState, useRef, useEffect } from "react";
 import { Plus, Trash2, Plug, LoaderCircle } from "lucide-react";
@@ -415,10 +416,11 @@ export function AppEditor({
               />
             </label>
             {same && (
-              <label className="app-clear">
-                <input type="checkbox" name="clearKey" />
-                {t("Clear stored secret", "حذف رمز ذخیره‌شده")}
-              </label>
+              <FieldCheckbox
+                className="app-clear"
+                label={t("Clear stored secret", "حذف رمز ذخیره‌شده")}
+                name="clearKey"
+              />
             )}
             <details ref={oauth} open={branch === "oauth" || !!app?.clientId}>
               <summary>

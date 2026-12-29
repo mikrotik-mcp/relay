@@ -1515,10 +1515,6 @@ main .relay-field .bg-background-tertiary-default:focus-within,
 :is(.answer, .kit-answer) .task-list-item > .reply-row::before {
   content: none;
 }
-:is(.answer, .kit-answer) .task-list-item input {
-  accent-color: var(--node);
-  vertical-align: middle;
-}
 @media (hover: hover) {
   :is(.answer, .kit-answer) .reply-row:hover:not(:has(.reply-row:hover)) {
     background: color-mix(in srgb, var(--node) 9%, transparent);

@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useEffect, useState } from "react";
 import {
@@ -406,23 +407,22 @@ function Details({
                 {!access.agents.length &&
                   t("No agents available", "عاملی وجود ندارد")}
                 {access.agents.map((a) => (
-                  <label key={a.key}>
-                    <input
-                      type="checkbox"
-                      checked={access.allowed!.includes(a.key)}
-                      disabled={busy}
-                      onChange={(e) =>
-                        perform(() =>
-                          patch({
-                            agents: e.target.checked
-                              ? [...access.allowed!, a.key]
-                              : access.allowed!.filter((k) => k !== a.key),
-                          }),
-                        )
-                      }
-                    />
-                    {a.name}
-                  </label>
+                  <FieldCheckbox
+                    key={a.key}
+                    variant="card"
+                    label={a.name}
+                    checked={access.allowed!.includes(a.key)}
+                    disabled={busy}
+                    onChange={(e) =>
+                      perform(() =>
+                        patch({
+                          agents: e.target.checked
+                            ? [...access.allowed!, a.key]
+                            : access.allowed!.filter((k) => k !== a.key),
+                        }),
+                      )
+                    }
+                  />
                 ))}
               </div>
             )}

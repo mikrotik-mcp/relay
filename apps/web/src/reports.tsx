@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { NotificationStack } from "@/components/affect/notification-stack";
 import { ToggleGroup } from "@/components/affect/toggle-group";
 import { TextField } from "@/components/affect/text-field";
@@ -133,20 +134,19 @@ export function Reports({
                 .flatMap((r) => [r.input, r.output])
                 .filter(Boolean)
                 .map((text, i) => (
-                  <label className="row" key={i}>
-                    <input
-                      type="checkbox"
-                      checked={parts.includes(String(i))}
-                      onChange={(e) =>
-                        selectParts(
-                          e.target.checked
-                            ? [...parts, String(i)]
-                            : parts.filter((p) => p !== String(i)),
-                        )
-                      }
-                    />
-                    <bdi>{text.slice(0, 120)}</bdi>
-                  </label>
+                  <FieldCheckbox
+                    key={i}
+                    variant="card"
+                    label={<bdi>{text.slice(0, 120)}</bdi>}
+                    checked={parts.includes(String(i))}
+                    onChange={(e) =>
+                      selectParts(
+                        e.target.checked
+                          ? [...parts, String(i)]
+                          : parts.filter((p) => p !== String(i)),
+                      )
+                    }
+                  />
                 ))}
               <B
                 disabled={!parts.length}

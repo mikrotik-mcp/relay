@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { neonCall } from "./neon";
 import { CallMonitor } from "./call-monitor";
@@ -784,29 +785,23 @@ export default function Live({
               {neon && !open && (
                 <>
                   <div className="live-preferences">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={wake}
-                        onChange={(e) => setWake(e.target.checked)}
-                      />
-                      {t(
+                    <FieldCheckbox
+                      label={t(
                         "Require “Hey Relay” for each turn",
                         "هر فرمان با «هی ریلی»",
                       )}
-                    </label>
+                      checked={wake}
+                      onChange={(e) => setWake(e.target.checked)}
+                    />
                     {!change && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={reports}
-                          onChange={(e) => setReports(e.target.checked)}
-                        />
-                        {t(
+                      <FieldCheckbox
+                        label={t(
                           "Read new samples after first reply · billed TTS",
                           "خواندن نمونه‌های جدید پس از پاسخ اول با هزینهٔ صدا",
                         )}
-                      </label>
+                        checked={reports}
+                        onChange={(e) => setReports(e.target.checked)}
+                      />
                     )}
                   </div>
                   {!change && (
@@ -823,17 +818,14 @@ export default function Live({
                         value={note}
                         onChange={(e) => edit(e.target.value)}
                       />
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={include}
-                          onChange={(e) => attach(e.target.checked)}
-                        />
-                        {t(
+                      <FieldCheckbox
+                        label={t(
                           "Include in each chat message this call",
                           "در هر پیام این تماس اضافه شود",
                         )}
-                      </label>
+                        checked={include}
+                        onChange={(e) => attach(e.target.checked)}
+                      />
                       <div>
                         <button
                           disabled={!note.trim()}

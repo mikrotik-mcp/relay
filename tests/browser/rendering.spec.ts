@@ -78,6 +78,7 @@ test("a saved answer renders RTL math and interactive durations without altering
   await expect(rows).toHaveCount(7);
   await expect(answer.locator("ol")).toHaveAttribute("start", "7");
   await expect(answer.getByRole("checkbox").first()).toBeChecked();
+  await expect(answer.getByRole("checkbox").first()).toBeDisabled();
   await expect(answer.getByRole("checkbox").last()).not.toBeChecked();
   async function checkLists() {
     const markers = await rows.evaluateAll((items) =>

@@ -1,3 +1,4 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useState, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
@@ -361,10 +362,10 @@ export function Editor({
                         ),
                   )}
                   {same && (
-                    <label>
-                      <input type="checkbox" name="clear" />{" "}
-                      {t("Remove saved key", "حذف کلید ذخیره‌شده")}
-                    </label>
+                    <FieldCheckbox
+                      label={t("Remove saved key", "حذف کلید ذخیره‌شده")}
+                      name="clear"
+                    />
                   )}
                 </div>
                 <div className="provider-line">
@@ -587,14 +588,11 @@ export function Editor({
                 <details>
                   <summary>{t("Advanced", "پیشرفته")}</summary>
                   <div className="provider-fields">
-                    <label>
-                      <input
-                        name="tools"
-                        type="checkbox"
-                        defaultChecked={p?.tools ?? true}
-                      />{" "}
-                      {t("Tool support", "پشتیبانی ابزار")}
-                    </label>
+                    <FieldCheckbox
+                      label={t("Tool support", "پشتیبانی ابزار")}
+                      name="tools"
+                      defaultChecked={p?.tools ?? true}
+                    />
                     {field(
                       t("Primary model", "مدل اصلی"),
                       <FieldSelect

@@ -58,10 +58,9 @@
 .provider-dialog form{min-height:0;display:flex;flex-direction:column}
 .provider-scroll{padding:14px 16px;overflow:auto;overscroll-behavior:contain}
 .provider-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.provider-fields label,.provider-spec label{display:block;min-width:0}
+.provider-fields label:not(.ui-chkc__row),.provider-spec label{display:block;min-width:0}
 .provider-fields input:not([type=checkbox]),.provider-spec input{display:block;margin-top:6px}
 .provider-dialog .field-select{margin-top:6px}
-.provider-dialog input[type=checkbox]{vertical-align:middle}
 .provider-spec,.header-spec{display:grid;grid-template-columns:1.5fr 1.1fr .72fr .72fr 1fr .8fr 32px;gap:8px;align-items:end;margin:6px 0}
 .header-spec{grid-template-columns:1fr 1fr 32px}
 .provider-line{margin-top:16px}

@@ -1,5 +1,6 @@
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
-import { Activity, Download, RefreshCw, Clock3 } from "lucide-react";
+import { Activity, Router, Download, RefreshCw, Clock3 } from "lucide-react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button, useLang, download } from "./ui";
 import {
@@ -583,25 +584,25 @@ export default function Network({
                 ]}
               />
               {config.devices.map((d) => (
-                <label key={d}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(d)}
-                    disabled={
-                      role !== "admin" ||
-                      busy ||
-                      (!selected.includes(d) && selected.length >= 8)
-                    }
-                    onChange={(e) =>
-                      setSelected(
-                        e.target.checked
-                          ? [...selected, d]
-                          : selected.filter((v) => v !== d),
-                      )
-                    }
-                  />{" "}
-                  <bdi>{d}</bdi>
-                </label>
+                <FieldCheckbox
+                  key={d}
+                  variant="card"
+                  icon={Router}
+                  label={d}
+                  checked={selected.includes(d)}
+                  disabled={
+                    role !== "admin" ||
+                    busy ||
+                    (!selected.includes(d) && selected.length >= 8)
+                  }
+                  onChange={(e) =>
+                    setSelected(
+                      e.target.checked
+                        ? [...selected, d]
+                        : selected.filter((v) => v !== d),
+                    )
+                  }
+                />
               ))}
               {role === "admin" && (
                 <Button

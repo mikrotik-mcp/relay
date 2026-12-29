@@ -1,4 +1,68 @@
 import { test, expect } from "@playwright/test";
+
+test("router cards support partial selection, keyboard and RTL on mobile", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/settings/integrations");
+  const password = page.locator("input[type=password]").first();
+  await password.fill(process.env.OWNER_PASSWORD!);
+  await password.press("Enter");
+  const group = page.getByRole("group", { name: "Routers" });
+  const all = group.getByRole("checkbox", { name: "Select all" });
+  const edge = group.getByRole("checkbox", { name: "lab-edge" });
+  await group.getByText("lab-edge", { exact: true }).click();
+  await expect(edge).toBeChecked();
+  await expect(all).toHaveJSProperty("indeterminate", true);
+  await expect(group).toContainText("1 / 2");
+  await all.press("Space");
+  await expect(group.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await expect(all).toHaveJSProperty("indeterminate", false);
+  await page.keyboard.press("Tab");
+  await expect(edge).toBeFocused();
+  await expect(group.locator(".router-grid .ui-chkc__box").first()).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
+  await all.press("Space");
+  await expect(group.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "فارسی", exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  const rtl = page.getByRole("group", { name: "روترها" });
+  await rtl.getByText("lab-west", { exact: true }).click();
+  await expect(
+    rtl.getByRole("checkbox", { name: "انتخاب همه" }),
+  ).toHaveJSProperty("indeterminate", true);
+  expect(
+    await rtl.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+});
+
+test("a ninth router becomes available after clearing one selection", async ({
+  page,
+}) => {
+  await page.route("**/api/state", async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const json = await response.json();
+    json.profiles.find(
+      (p: { adapter: string }) => p.adapter === "mcp",
+    ).devices = Array.from({ length: 9 }, (_, i) => "fixture-router-" + i);
+    await route.fulfill({ response, json });
+  });
+  await page.goto("/settings/integrations");
+  const password = page.locator("input[type=password]").first();
+  await password.fill(process.env.OWNER_PASSWORD!);
+  await password.press("Enter");
+  const group = page.getByRole("group", { name: "Routers" });
+  const routers = group.getByRole("checkbox");
+  await expect(routers).toHaveCount(9);
+  for (let i = 0; i < 8; i++) await routers.nth(i).check();
+  await expect(routers.last()).toBeDisabled();
+  await routers.first().uncheck();
+  await expect(routers.last()).toBeEnabled();
+});
+
 test("create, pause and remove an isolated export", async ({ page }) => {
   await page.goto("/settings/integrations");
   const pwd = page.locator("input[type=password]").first();

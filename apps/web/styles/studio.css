@@ -13,10 +13,10 @@
 .st small,.st-monitor small{display:block;color:var(--sub);font-size:12px}
 .st summary{cursor:pointer;padding:7px 0}
 .st-box>details{border-top:1px solid var(--edge)}
-.st .st-suggest,.st-options label{display:block;padding:9px 10px;text-align:start;border-radius:10px}
-.st-suggest:hover,.st-options label:hover{background:var(--wash)}
+.st .st-suggest{display:block;padding:9px 10px;text-align:start;border-radius:10px}
+.st-suggest:hover{background:var(--wash)}
 .st-options{max-height:236px;overflow:auto}
-.st-options input{margin-inline-end:7px}
+.st-options .field-check+.field-check{margin-top:7px}
 .st-box :is(textarea,input:not([type=checkbox])){width:100%;padding:10px;border-radius:10px;background:var(--paper);color:var(--ink);border:1px solid var(--edge)}
 .st-inside .field-select{min-width:0;max-width:100%;overflow:hidden}
 .st-inside .nt-map{min-width:0;container-type:inline-size}
