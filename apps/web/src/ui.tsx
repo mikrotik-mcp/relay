@@ -266,6 +266,7 @@ export type Plan = {
   expires: number;
 };
 export type State = {
+  setup?: { step: number; dismissed: boolean };
   directLive: boolean;
   skills: (Skill & { enabled: boolean | null })[];
   subscription?: {

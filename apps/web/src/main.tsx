@@ -1,3 +1,5 @@
+import {OperationsDesk} from "./ops/desk";
+import {ListChecks} from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { CommandPalette } from "./command-palette";
 import { Command as CommandIcon, PanelsRightBottom } from "lucide-react";
@@ -823,6 +825,7 @@ function App() {
         />
       </Lang.Provider>
     );
+  const firstRun = !chat && section==="chat" && !state.demo && state.role==="admin" && !state.setup?.dismissed && (state.setup || (!state.chats.length && !state.profiles.length));
   const history = (query ? results : allChats)
     .filter((x) => !!x.archived === arch)
     .sort((a, b) =>
@@ -843,6 +846,7 @@ function App() {
     ],
     ["skills", Blocks, t("Skills", "مهارت‌ها")],
     ["apps", Store, t("Apps", "برنامه‌ها")],
+    ["operations", ListChecks, t("Operations","عملیات")],
     ["usage", Activity, t("Usage", "مصرف")],
     ["settings", Settings2, t("Settings", "تنظیمات")],
   ] as const;
@@ -1934,7 +1938,8 @@ function App() {
                         {t("Earlier messages", "پیام‌های قبلی")}
                       </B>
                     )}
-                    {!rows.length && (
+                    {firstRun && <OperationsDesk {...{state,go,reload,mcp}} tab="setup" first/>}
+                    {!firstRun && !rows.length && (
                       <Welcome
                         key={mcp}
                         {...{ mcp, devices, device }}
@@ -2620,6 +2625,7 @@ function App() {
                         t("Conversation", "گفت‌وگو")}
                     </h1>
                   )}
+                  {section==="operations" && <OperationsDesk {...{state,go,reload,mcp}} tab={key||"setup"} />}
                   {section === "approvals" && state.role !== "viewer" && (
                     <Governance {...{ state, mcp, device, reload }} />
                   )}

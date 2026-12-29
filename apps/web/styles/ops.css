@@ -1,0 +1,19 @@
+.ops{width:min(1120px,100%);margin:0 auto 30px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;color:var(--ink);font-size:14px;line-height:1.55;container-type:inline-size}
+.ops nav,.op-list,.op-stack,.op-panel,.op-title{display:flex;gap:10px;min-width:0}
+.ops nav{overflow:auto;scrollbar-width:thin;padding-block:5px;border-bottom:1px solid var(--edge)}
+.ops nav button{flex:none}
+.ops [aria-current]{background:var(--wash);color:var(--accent)}
+.op-title{align-items:center;font-size:19px;font-weight:600}
+.op-title svg{color:var(--accent)}
+.op-split{display:grid;grid-template-columns:minmax(190px,29%) minmax(0,1fr);gap:20px;align-items:start}
+.op-panel,.op-stack,.op-list{flex-direction:column}
+.op-panel{background:var(--surface);border:1px solid var(--edge);border-radius:16px;padding:clamp(15px,3cqw,26px);gap:16px;overflow-wrap:anywhere;animation:open-op .24s ease}
+.op-list button{justify-content:start;white-space:normal;text-align:start;height:auto;padding:12px}
+.ops h3{font-size:17px;font-weight:600}
+.ops p,.ops small{color:var(--sub)}
+.ops output:empty{display:none}
+.ops output{font-size:13px;overflow-wrap:anywhere}
+.op-panel>button,.op-stack>button{align-self:start}
+@keyframes open-op{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){.op-panel{animation:none}}
+@container(max-width:640px){.op-split{grid-template-columns:minmax(0,1fr);gap:12px}.op-list{flex-flow:row wrap;gap:3px}.op-list button{padding:7px;font-size:12px}}

@@ -184,6 +184,7 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
   const confirmPassword =
     (c.req.method === "PUT" && c.req.path === "/api/server-settings") ||
     c.req.path === "/api/passkeys/options" ||
+    c.req.path === "/api/setup/password" ||
     (c.req.method === "DELETE" && c.req.path.startsWith("/api/passkeys/"));
   const key =
     "rate:" +
@@ -335,6 +336,34 @@ app.post("/api/subscription", async (c) => {
   await save(scope, "subscription", planKey, data);
   return c.json({ ok: true });
 });
+app.post("/api/setup/password", async (c) => {
+  const scope = c.get("scope");
+  const { current, password } = z
+    .strictObject({
+      current: z.string().max(200),
+      password: z.string().min(14).max(200),
+    })
+    .parse(await c.req.json());
+  const user = await active(scope);
+  if (current === password || !(await Bun.password.verify(current, user.hash)))
+    return c.body(null, 403);
+  const result = await accounts.updateOne(
+    { _id: user._id, epoch: user.epoch, active: true },
+    { $set: { hash: await Bun.password.hash(password) }, $inc: { epoch: 1 } },
+  );
+  if (!result.modifiedCount) return c.body(null, 409);
+  return signedIn(c, scope, user.epoch + 1, user._id);
+});
+app.put("/api/setup", async (c) => {
+  const progress = z
+    .strictObject({
+      step: z.number().int().min(0).max(5),
+      dismissed: z.boolean(),
+    })
+    .parse(await c.req.json());
+  await save(c.get("scope"), "setup", "progress", progress);
+  return c.json(progress);
+});
 app.route("/api/server-settings", configuration);
 app.get("/api/state", async (c) => {
   const { settings, liveSecret } = await serverSettings();
@@ -397,6 +426,7 @@ app.get("/api/state", async (c) => {
   )?.data;
   return c.json({
     policy,
+    setup: (await get(scope, "setup", "progress"))?.data,
     directLive:
       !!liveSecret && scope.endsWith("/owner") && c.get("role") === "admin",
     skills: [
