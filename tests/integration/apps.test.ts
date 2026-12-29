@@ -67,23 +67,18 @@ test("launch permissions bind the entire argument list, directory and environmen
     variables: ["TEST"],
     passthrough: [],
   };
-  const old = process.env.MCP_STDIO_LAUNCHES;
-  try {
-    process.env.MCP_STDIO_LAUNCHES = JSON.stringify([spec]);
-    expect(launchOptions(spec, '{"TEST":"ok"}').env).toEqual({ TEST: "ok" });
-    for (const change of [
-      { args: [] },
-      { cwd: "/" },
-      { command: "other" },
-      { passthrough: ["HOME"] },
-    ])
-      expect(() =>
-        launchOptions({ ...spec, ...change }, '{"TEST":"ok"}'),
-      ).toThrow();
-  } finally {
-    if (old === undefined) delete process.env.MCP_STDIO_LAUNCHES;
-    else process.env.MCP_STDIO_LAUNCHES = old;
-  }
+  expect(launchOptions(spec, '{"TEST":"ok"}', [spec]).env).toEqual({
+    TEST: "ok",
+  });
+  for (const change of [
+    { args: [] },
+    { cwd: "/" },
+    { command: "other" },
+    { passthrough: ["HOME"] },
+  ])
+    expect(() =>
+      launchOptions({ ...spec, ...change }, '{"TEST":"ok"}', [spec]),
+    ).toThrow();
 });
 
 test("workspace app restrictions apply even to direct connections", async () => {

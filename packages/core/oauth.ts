@@ -1,3 +1,4 @@
+import { serverSettings } from "./server-settings";
 import {
   discoverOAuthProtectedResourceMetadata,
   discoverAuthorizationServerMetadata,
@@ -15,7 +16,9 @@ export async function bearer(
   if (!p.clientId && !p.issuer && !p.oauthScope) return p.secret;
   const resource = new URL(p.url),
     issuer = new URL(p.issuer);
-  const binding = JSON.parse(process.env.MCP_OAUTH_ISSUERS || "{}")[p.url];
+  const binding = (await serverSettings()).settings.issuers.find(
+    (row) => row.server === p.url,
+  )?.issuer;
   if (
     p.adapter !== "mcp" ||
     !p.clientId ||

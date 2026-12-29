@@ -72,6 +72,7 @@ export const profile = z.strictObject({
 });
 export type Profile = Omit<z.infer<typeof profile>, "models"> & {
   sotoon?: boolean;
+  isolation?: { alias: string; physical: string }[];
   models?: (ModelSpec & { plan?: PlanModel["plan"] })[];
   key: string;
   revision: string;

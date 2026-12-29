@@ -1,8 +1,5 @@
-import {
-  approvedLaunches,
-  inspectApp,
-  launchOptions,
-} from "../../packages/core/mcp-client";
+import { serverSettings } from "../../packages/core/server-settings";
+import { inspectApp, launchOptions } from "../../packages/core/mcp-client";
 import { appIcon, cacheIcon, iconKey, previewProfile } from "./app-icons";
 import { deviceMemory } from "../../packages/core/chat-memory";
 import { tinyBase, tinyPacks, bundled } from "../../packages/core/tinyasr";
@@ -27,6 +24,7 @@ import {
   applyOperation,
 } from "../../packages/core/operations";
 import { answer, inbox, secondReview } from "../../packages/core/review";
+import { configuration } from "./server-settings";
 import { admin } from "./admin";
 import { live } from "./live";
 import { synthesize } from "./speech";
@@ -85,7 +83,6 @@ import {
   storedProfile,
   demo,
   endpoint,
-  isSotoon,
 } from "../../packages/core/security";
 import { connect, openSession } from "../../packages/core/mcp";
 const origin = z.url().parse(process.env.ORIGIN);
@@ -185,6 +182,7 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
     }
   }
   const confirmPassword =
+    (c.req.method === "PUT" && c.req.path === "/api/server-settings") ||
     c.req.path === "/api/passkeys/options" ||
     (c.req.method === "DELETE" && c.req.path.startsWith("/api/passkeys/"));
   const key =
@@ -255,10 +253,7 @@ app.post("/api/login", async (c) => {
 app.route("/api", passkeys(origin, redis));
 app.post("/api/logout", async (c) => {
   const user = await active(c.get("scope"));
-  await accounts.updateOne(
-    { _id: user._id },
-    { $inc: { epoch: 1 } },
-  );
+  await accounts.updateOne({ _id: user._id }, { $inc: { epoch: 1 } });
   deleteCookie(c, "relay", { path: "/" });
   return c.json({ ok: true, passkeyHint: await pickerHint(user._id) });
 });
@@ -340,7 +335,9 @@ app.post("/api/subscription", async (c) => {
   await save(scope, "subscription", planKey, data);
   return c.json({ ok: true });
 });
+app.route("/api/server-settings", configuration);
 app.get("/api/state", async (c) => {
+  const { settings, liveSecret } = await serverSettings();
   const scope = c.get("scope");
   const installed = new Map<string, boolean>();
   const personal = [];
@@ -357,7 +354,7 @@ app.get("/api/state", async (c) => {
     key,
     ...data,
     secret: undefined,
-    sotoon: isSotoon(data.url),
+    sotoon: !!settings.sotoonUrl && settings.sotoonUrl === data.url,
     discovery:
       probes.get(key)?.revision === data.revision ? probes.get(key) : undefined,
   }));
@@ -401,9 +398,7 @@ app.get("/api/state", async (c) => {
   return c.json({
     policy,
     directLive:
-      !!process.env.OPENAI_API_KEY &&
-      scope.endsWith("/owner") &&
-      c.get("role") === "admin",
+      !!liveSecret && scope.endsWith("/owner") && c.get("role") === "admin",
     skills: [
       ...personal,
       ...skills.map((skill) => ({
@@ -431,18 +426,9 @@ app.get("/api/state", async (c) => {
     subscription,
     ...(c.get("role") === "admin"
       ? {
-          mcpUrls: (process.env.MCP_URLS || "").split(",").filter(Boolean),
-          launches: approvedLaunches(),
-          providerUrls: (process.env.PROVIDER_URLS || "")
-            .split(",")
-            .filter((raw) => {
-              try {
-                endpoint(raw, "openai");
-                return true;
-              } catch {
-                return false;
-              }
-            }),
+          mcpUrls: settings.mcpUrls,
+          launches: settings.launches,
+          providerUrls: settings.providerUrls,
         }
       : {}),
     chats: await rows("chat"),
@@ -658,7 +644,12 @@ async function readProfile(scope: string, raw: unknown) {
     }
     profile.parse(p);
   }
-  if (p.launch) launchOptions(p.launch, p.secret);
+  if (p.launch)
+    launchOptions(
+      p.launch,
+      p.secret,
+      (await serverSettings()).settings.launches,
+    );
   if (
     p.adapter === "mcp" &&
     p.headers &&

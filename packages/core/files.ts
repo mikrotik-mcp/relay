@@ -1,3 +1,4 @@
+import { serverSettings } from "./server-settings";
 import { mkdir, unlink, readdir, lstat } from "node:fs/promises";
 import { get, uid, entry, entries, client } from "../db";
 import { clean } from "./security";
@@ -63,7 +64,11 @@ export async function upload(scope: string, raw: string, bytes: Uint8Array) {
 }
 export async function blob(scope: string, key: string) {
   const row = await get(scope, "file", key);
-  if (!row || expired(row.created)) throw Error("file");
+  if (
+    !row ||
+    expired(row.created, (await serverSettings()).settings.retentionDays)
+  )
+    throw Error("file");
   return {
     file: Bun.file(path(key)),
     image: !!row.data.image,
@@ -75,16 +80,11 @@ export async function remove(scope: string, key: string) {
     await unlink(path(key));
 }
 
-const retention = z.coerce
-  .number()
-  .int()
-  .min(0)
-  .max(3650)
-  .parse(process.env.FILE_RETENTION_DAYS || 0);
-function expired(date: Date) {
+function expired(date: Date, retention: number) {
   return retention > 0 && +date < Date.now() - retention * 86400000;
 }
 export async function sweepFiles() {
+  const retention = (await serverSettings()).settings.retentionDays;
   if (!retention) return;
   await mkdir(".data", { recursive: true, mode: 0o700 });
   for await (const row of entries.find({

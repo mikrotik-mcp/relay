@@ -1,3 +1,4 @@
+import { temporarySettings } from "./temporary-settings";
 import { test, expect } from "bun:test";
 import { bearer } from "../../packages/core/oauth";
 import { profile } from "../../packages/core/contracts";
@@ -19,8 +20,9 @@ test("OAuth discovery binds the exact resource, issuer, token destination and sc
     key: "oauth",
     revision: "1",
   };
-  const old = process.env.MCP_OAUTH_ISSUERS;
-  process.env.MCP_OAUTH_ISSUERS = JSON.stringify({ [url]: issuer });
+  const restore = await temporarySettings({
+    issuers: [{ server: url, issuer }],
+  });
   let target = issuer + "/token",
     count = 0,
     scope = p.oauthScope;
@@ -60,7 +62,6 @@ test("OAuth discovery binds the exact resource, issuer, token destination and sc
     await expect(get()).rejects.toThrow();
     expect(count).toBe(2);
   } finally {
-    if (old === undefined) delete process.env.MCP_OAUTH_ISSUERS;
-    else process.env.MCP_OAUTH_ISSUERS = old;
+    await restore();
   }
 });

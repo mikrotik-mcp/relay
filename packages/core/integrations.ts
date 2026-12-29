@@ -1,3 +1,4 @@
+import { serverSettings } from "./server-settings";
 import * as webpush from "web-push";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -40,12 +41,11 @@ const channel = z.strictObject({
 });
 type Spec = z.infer<typeof channel>;
 type Context = { scope: string; key: string; s: Spec; secret: string };
-export const destinations = () =>
-  (process.env.INTEGRATION_URLS ?? "").split(",").filter(Boolean);
-function approved(raw: string) {
+
+async function approved(raw: string) {
   const u = new URL(raw);
   if (
-    !destinations().includes(raw) ||
+    !(await serverSettings()).settings.destinations.includes(raw) ||
     u.username ||
     u.password ||
     u.search ||
@@ -74,6 +74,8 @@ function validPush(raw: string) {
     throw Error("push");
 }
 export async function vapid(scope: string) {
+  const subject = (await serverSettings()).settings.pushSubject;
+  if (!subject) throw Error("Web Push contact required");
   const key = "webpush",
     kind = "vapid";
   let row = await get(scope, kind, key);
@@ -92,7 +94,7 @@ export async function vapid(scope: string) {
     row = await get(scope, kind, key);
   }
   return {
-    subject: process.env.PUSH_SUBJECT || "mailto:admin@example.com",
+    subject,
     publicKey: String(row!.data.publicKey),
     privateKey: await decrypt(row!.data.privateKey, scope + "/vapid"),
   };
@@ -102,7 +104,8 @@ export async function createChannel(scope: string, raw: unknown) {
   if ((await active(scope)).role !== "admin") throw Error("role");
   await allowed(scope, s.mcp, s.revision, s.devices);
   if (new Set(s.devices).size !== s.devices.length) throw Error("devices");
-  if (["outgoing", "ha", "netbox", "kuma"].includes(s.kind)) approved(s.target);
+  if (["outgoing", "ha", "netbox", "kuma"].includes(s.kind))
+    await approved(s.target);
   if (
     s.kind === "telegram" &&
     (!/^\d{1,20}$/.test(s.user) || !/^\d+:[\w-]{25,}$/.test(s.token))
@@ -349,7 +352,7 @@ export async function deliver(
     );
     return;
   }
-  const root = approved(s.target).href;
+  const root = (await approved(s.target)).href;
   const auth = s.token ? "Bearer " + s.token : "";
   if (s.kind === "netbox") {
     const matches = [];

@@ -75,27 +75,19 @@ test("a missing wall time shifts across the gap and a repeated hour fires once",
 });
 
 test("MCP endpoints work independently of URL suggestions", () => {
-  const before = process.env.MCP_URLS;
   const url = "http://127.0.0.1:8000/mcp";
-  try {
-    process.env.MCP_URLS = "";
-    expect(endpoint(url, "mcp").href).toBe(url);
-    process.env.MCP_URLS = url;
-    for (const address of [
-      "http://127.0.0.1:8001/other",
-      "http://localhost:8112/custom/mcp",
-      "http://[::1]:7100/mcp",
-      "http://192.168.1.2:8500/mcp",
-      "http://mcp-service:8291/read",
-      "https://router.local/mcp",
-      "https://gateway.example.com/mcp?project=test",
-      "http://1.1.1.1/mcp",
-    ])
-      expect(endpoint(address, "mcp").href).toBe(address);
-  } finally {
-    if (before == null) delete process.env.MCP_URLS;
-    else process.env.MCP_URLS = before;
-  }
+  expect(endpoint(url, "mcp").href).toBe(url);
+  for (const address of [
+    "http://127.0.0.1:8001/other",
+    "http://localhost:8112/custom/mcp",
+    "http://[::1]:7100/mcp",
+    "http://192.168.1.2:8500/mcp",
+    "http://mcp-service:8291/read",
+    "https://router.local/mcp",
+    "https://gateway.example.com/mcp?project=test",
+    "http://1.1.1.1/mcp",
+  ])
+    expect(endpoint(address, "mcp").href).toBe(address);
 });
 test("configured aliases can contain spaces while proposed identity values remain strict", () => {
   expect(

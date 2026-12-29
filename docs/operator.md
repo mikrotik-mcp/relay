@@ -77,14 +77,30 @@ Ollama defaults to `http://127.0.0.1:11434/v1` and LM Studio to `http://127.0.0.
 
 **Search registry** fetches the [public ACP registry](https://agentclientprotocol.com/get-started/registry) on demand. Search terms stay in the browser. **Add agent** connects an existing OpenAI-compatible HTTP bridge. Relay does not load desktop credentials, install executables or launch arbitrary commands from the dashboard.
 
+### Server configuration
+
+Sign in as the owner and open **Settings → Server configuration**. Save once to update the whole installation. Web and worker processes read the new values from MongoDB on subsequent operations. Reconnect open voice sessions to switch endpoints.
+
+| Section | What to set |
+| --- | --- |
+| Connection suggestions | One provider or MCP address per line. These are optional editor suggestions. Set the exact Sotoon HTTPS base separately to enable voice and usage detection. |
+| Voice services | Persian and English Vosk WebSocket endpoints and an optional direct GPT Live key. Relay encrypts the key. Leave it blank to keep it or select **Remove saved key** to revoke its use in Relay. |
+| Integrations & push | One approved HTTPS destination per line, without credentials or query strings. Set a monitored `mailto:` address or HTTPS contact for Web Push. |
+| Upload retention | Set 0 for indefinite retention or 1–3650 days for automatic expiry. Shortening retention can permanently delete older uploads. |
+| OAuth issuers | Pair each HTTPS MCP resource with its trusted issuer. |
+| Device isolation | Map server URL and alias to the same physical ID for every reference to an exclusively managed router. |
+| STDIO permissions | Approve exact program launches and confirm with the owner password. Keep secrets in the connection editor. |
+
+**Upgrading an existing installation** — Before upgrading, keep a private copy of the previous settings. Enter any custom values here after upgrading, verify the connections, then remove the obsolete entries from your deployment files. The server does not import environment values. Unconfigured launch permissions, destinations and issuer mappings start empty.
+
 ### Apps and MCP connections
 
 On a new installation, open **Overview** and choose **Connect by URL** or **Run a local program**. If all servers are disabled, choose **Enable** next to a saved server. For an enabled server with no routers, choose **Add routers** and enter its device aliases. Only administrators can manage connections.
 
 Open **Apps** in the rail or **Settings → MCP servers**. Search by name, address or device alias. An enabled status means the connection is available to Relay. **Test connection** performs a fresh handshake and lists advertised tools. It does not execute those tools or save edits. The **Devices** page checks MikroTik access and inventory separately.
 
-- **Add custom → Streamable HTTP** accepts an HTTP or HTTPS address reachable from Relay. `MCP_URLS` only supplies optional suggestions. No restart is required to add or edit a server. Enter a bearer, an Authorization header, or OAuth client credentials. Additional X- headers are supported. Add allowed MikroTik aliases for chat, mentions, dashboards and voice. A server with no aliases remains available for management and tool discovery in Apps.
-- **Add custom → STDIO** launches a program installed in Relay's runtime. In Docker, install or mount it in the web and worker containers. Set `MCP_STDIO_LAUNCHES` to an array of approved launches, then recreate both services. Use an absolute command path or a command on the container PATH. For example, an administrator could approve the following installed server.
+- **Add custom → Streamable HTTP** accepts an HTTP or HTTPS address reachable from Relay. No restart is required to add or edit a server. Enter a bearer, an Authorization header, or OAuth client credentials. Additional X- headers are supported. Add allowed MikroTik aliases for chat, mentions, dashboards and voice. A server with no aliases remains available for management and tool discovery in Apps.
+- **Add custom → STDIO** launches a program installed in Relay's runtime. In Docker, install or mount it in the web and worker containers. Approve the launch under **Server configuration → STDIO permissions**. Use an absolute command path or a command on the container PATH. For example, the owner could approve the following installed server.
 
 ```json
 [{"command":"/opt/mcp/server","args":["--stdio"],"cwd":"/opt/mcp","variables":["SERVICE_TOKEN"],"passthrough":["LANG"]}]
@@ -98,7 +114,7 @@ Relay uses icons advertised in MCP initialization metadata. HTTPS icons on publi
 
 ### Provider models
 
-Add or edit provider addresses directly in **Settings → Providers**. The optional `PROVIDER_URLS` setting supplies suggestions only. For Sotoon-specific features, set `SOTOON_URL` to the exact HTTPS API base URL of the saved connection and recreate the web and worker containers. This enables streaming token counts and voice model detection for that endpoint only. Use the OpenAI-compatible protocol and `google/gemini-4-neon` as the default. Store the API key through **Settings → Providers → Custom provider**. Use **Test** to refresh the model catalog. Search by model or provider in the chat header on desktop or the composer on mobile. Router endpoints have their own **Settings → MCP servers** page. Catalog availability does not guarantee that each model accepts chat, tools or attachments. Check the selected provider before sending router evidence.
+Add or edit provider addresses directly in **Settings → Providers**. For Sotoon-specific features, enter the exact HTTPS API base URL of the saved connection in **Server configuration → Connection suggestions**. This enables streaming token counts and voice model detection for that endpoint only. Use the OpenAI-compatible protocol and `google/gemini-4-neon` as the default. Store the API key through **Settings → Providers → Custom provider**. Use **Test** to refresh the model catalog. Search by model or provider in the chat header on desktop or the composer on mobile. Router endpoints have their own **Settings → MCP servers** page. Catalog availability does not guarantee that each model accepts chat, tools or attachments. Check the selected provider before sending router evidence.
 
 Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
 
@@ -144,8 +160,8 @@ Chat can propose only set_system_identity. Keep one stable alias per physical de
 
 ### Optional policies
 
-- For OAuth machine credentials, map each exact MCP URL to its exact HTTPS issuer using `MCP_OAUTH_ISSUERS`. For example, use `{"https://router.example/mcp":"https://auth.example"}`. Keep the resource URL on MCP_URLS. Enter the issuer, client ID, exact space-delimited scopes and client secret in Settings. Relay uses [MCP authorization discovery](https://modelcontextprotocol.io/specification/latest/basic/authorization) and obtains a new token per session. The token endpoint must be on the issuer origin. Both discovery documents, the resource, the client credentials grant and the returned scopes must match. A deployment requiring interactive user consent needs a separate integration. Keep portal cookies and provider keys out of MCP configuration.
-- To enable isolated SSH operations, establish exclusive control of the MCP process and its SSH managers. Prevent other dashboards, clients and users from opening sessions outside Relay. Map every alias to a stable physical identifier using `MCP_ISOLATED_DEVICES`, for example `{"https://router.example/mcp":{"edge":"asset-42","west":"asset-73"}}`. This is an operator assertion. Relay cannot independently prove physical isolation. Leave the map empty if in doubt. Never change mappings during an operation. Safe Mode monitoring remains available. The portal uses resource notifications as refresh signals and fetches fresh scoped status for up to eight devices.
+- For OAuth machine credentials, map each exact MCP URL to its exact HTTPS issuer under **Server configuration → OAuth issuers**. For example, use `{"https://router.example/mcp":"https://auth.example"}`. Enter the issuer, client ID, exact space-delimited scopes and client secret in Settings. Relay uses [MCP authorization discovery](https://modelcontextprotocol.io/specification/latest/basic/authorization) and obtains a new token per session. The token endpoint must be on the issuer origin. Both discovery documents, the resource, the client credentials grant and the returned scopes must match. A deployment requiring interactive user consent needs a separate integration. Keep portal cookies and provider keys out of MCP configuration.
+- To enable isolated SSH operations, establish exclusive control of the MCP process and its SSH managers. Prevent other dashboards, clients and users from opening sessions outside Relay. Map every alias to a stable physical identifier under **Server configuration → Device isolation**, for example `{"https://router.example/mcp":{"edge":"asset-42","west":"asset-73"}}`. This is an operator assertion. Relay cannot independently prove physical isolation. Leave the map empty if in doubt. Never change mappings during an operation. Safe Mode monitoring remains available. The portal uses resource notifications as refresh signals and fetches fresh scoped status for up to eight devices.
 - A preparation changes live configuration. Review each device, order and name. The fleet coordinator can leave a partial commit. Commit requires a second decision within 90 seconds of preparation. If the commit window expires, use rollback only after reviewing the live state. Compare identity and Safe Mode per participant. Partial or unknown outcomes retain locks for investigation. Never retry a mutation to check its status.
 - Creating an upstream MCP audit also requires the isolated mapping, admin rights, explicit devices and a five-field cron. Its clock and retention belong to MCP. Review the job in MCP before revoking access, as it can outlive a portal account. The portal manages only jobs it created. Portal report schedules stay separate.
 - Incident search defaults off. Enable it in the workspace policy only with permission to access historical calls. An admin can search one selected device in Devices. Queries go to MCP. Results contain bounded historical metadata for verified device matches. Shared cases, private inputs and task transcripts are excluded.
@@ -171,7 +187,7 @@ The worker scans due records every five seconds using a BullMQ scheduler. MongoD
 
 ## Retention and restore
 
-Deleting a folder preserves chats. Deleting a chat removes its turns and stream events. Audit, approval, usage and agent records remain. File derivatives are independent and require deletion in Settings. FILE_RETENTION_DAYS defaults to zero. A positive integer enables immediate age checks and hourly removal of expired derivatives plus orphaned UUID files older than one day. Use a dedicated private blob directory. Retained chat text and audit evidence have separate lifetimes. Restrict access to all persistent volumes and periodically review retained records and storage use.
+Deleting a folder preserves chats. Deleting a chat removes its turns and stream events. Audit, approval, usage and agent records remain. File derivatives are independent and require deletion in Settings. **Server configuration → Upload retention** defaults to zero. A positive integer enables immediate age checks and hourly removal of expired derivatives plus orphaned UUID files older than one day. Use a dedicated private blob directory. Retained chat text and audit evidence have separate lifetimes. Restrict access to all persistent volumes and periodically review retained records and storage use.
 
 For a consistent backup stop web and worker, archive the relay database with mongodump, snapshot the blob volume and securely back up the matching encryption key and deployment configuration separately. Save the original replica key when preserving the database volume. Keep Redis AOF if queue continuity is needed. Restore the archive to a fresh authenticated replica, restore blobs with the application UID, restore matching keys, run migrations and verify the contract before re-enabling workers. Inspect pending decisions and schedules before permitting outbound traffic.
 
@@ -191,7 +207,7 @@ Relay sends recognized text and scoped results to Gemini Neon. It reads progress
 
 The optional OpenAI mode uses [GPT Live WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets) with `gpt-live-1.2` and [Responses delegation](https://developers.openai.com/api/docs/guides/live-delegation) with `gpt-6-luna`. Both models must be available to the API project. A ChatGPT subscription does not supply these API credentials.
 
-- For the local owner, set `OPENAI_API_KEY` in the private `.env` and recreate the web service with `docker compose up -d --no-deps web`. The owner must have the admin role.
+- For the local owner, enter the GPT Live API key under **Server configuration → Voice services**. The owner must have the admin role.
 - For member access, save an OpenAI or Responses connection at `https://api.openai.com/v1` with tools enabled and a valid key in **Settings → Providers**. This sends calls to the selected API project.
 - [Sotoon AI Workspace](https://docs.sotoon.ir/products/ai/Introduction) documents Bearer authentication and HTTP streaming. It does not specify a GPT Live WebSocket endpoint. Relay can try the OpenAI Live path on that host if both models are listed. A catalog entry marked `realtime` does not verify Live support.
 - HTTP 401 during connection indicates an authentication failure. For HTTP 403, confirm the WebSocket URL and workspace access with the provider. A working connection requires an HTTP 101 upgrade followed by `session.started` and support for Live delegation. Relay waits for that event before requesting the microphone. It never switches providers automatically.
@@ -220,7 +236,7 @@ For a custom model, use a trusted Vosk-compatible streaming WebSocket gateway. L
 { "config": { "sample_rate": 16000, "model": "your-model", "language": "fa" } }
 ```
 
-Return JSON messages with a string `partial` for live previews and `text` for each final segment, up to 2,000 characters per message. On draft stop, accept the trailing audio fragment and `{"eof":1}`, send any final text, then close. The browser connects directly to the chosen service after confirmation. It may incur provider charges and is outside Relay’s server usage accounting. No fallback sends audio to another service. The optional server Vosk relay uses VOSK_EN and VOSK_FA in non-demo deployments. The simulated microphone is a separate choice only in demo mode.
+Return JSON messages with a string `partial` for live previews and `text` for each final segment, up to 2,000 characters per message. On draft stop, accept the trailing audio fragment and `{"eof":1}`, send any final text, then close. The browser connects directly to the chosen service after confirmation. It may incur provider charges and is outside Relay’s server usage accounting. No fallback sends audio to another service. The optional server Vosk relay uses the English and Persian endpoints in **Server configuration → Voice services** in non-demo deployments. The simulated microphone is a separate choice only in demo mode.
 
 ## Personal skills
 

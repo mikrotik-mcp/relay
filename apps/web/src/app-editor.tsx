@@ -153,8 +153,8 @@ export function AppEditor({
     ) {
       fail(
         t(
-          "This launch is not approved. Configure MCP_STDIO_LAUNCHES on the Relay server.",
-          "این فرمان مجاز نیست. MCP_STDIO_LAUNCHES را روی سرور Relay تنظیم کنید.",
+          "Ask the owner to approve this launch in Settings → Server configuration.",
+          "از مالک بخواهید این فرمان را در تنظیمات ← پیکربندی سرور مجاز کند.",
         ),
       );
       return;
@@ -361,8 +361,8 @@ export function AppEditor({
             </label>
             <p>
               {t(
-                "Agents and the connection test start the server here. The command and arguments must be approved in MCP_STDIO_LAUNCHES.",
-                "عامل‌ها و تست اتصال سرور را اینجا اجرا می‌کنند. فرمان و آرگومان‌ها باید در MCP_STDIO_LAUNCHES مجاز باشند.",
+                "Agents and the connection test start the server here. The command and arguments must be approved in Server configuration.",
+                "عامل‌ها و تست اتصال سرور را اینجا اجرا می‌کنند. فرمان و آرگومان‌ها باید در پیکربندی سرور مجاز باشند.",
               )}
             </p>
           </fieldset>

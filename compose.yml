@@ -51,8 +51,6 @@ services:
     image: relay-portal:${IMAGE_TAG:-local}
     build: .
     environment: &common
-      INTEGRATION_URLS: ${INTEGRATION_URLS:-}
-      PUSH_SUBJECT: ${PUSH_SUBJECT:-}
       DATABASE_URL: mongodb://portal:${MONGO_PASSWORD}@mongo:27017/relay?replicaSet=rs0
       REDIS_URL: redis://redis:6379
     command: ["bun","--bun","prisma","db","migrate"]
@@ -66,21 +64,11 @@ services:
     environment:
       <<: *common
       BIND: 0.0.0.0
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      VOSK_EN: ${VOSK_EN:-}
-      VOSK_FA: ${VOSK_FA:-}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?run setup}
       MASTER_KEY: ${MASTER_KEY:?run setup}
       ORIGIN: ${ORIGIN:?set ORIGIN}
       DEMO: ${DEMO:-false}
-      FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
-      PROVIDER_URLS: ${PROVIDER_URLS:-}
-      SOTOON_URL: ${SOTOON_URL:-}
-      MCP_OAUTH_ISSUERS: ${MCP_OAUTH_ISSUERS:-}
       MCP_HOST_BRIDGE: "true"
-      MCP_URLS: ${MCP_URLS:-}
-      MCP_STDIO_LAUNCHES: ${MCP_STDIO_LAUNCHES:-[]}
-      MCP_ISOLATED_DEVICES: ${MCP_ISOLATED_DEVICES:-}
     volumes: [blobs:/app/.data]
     ports: ["127.0.0.1:${WEB_PORT:-4391}:4391"]
     depends_on: &ready
@@ -104,13 +92,7 @@ services:
       MASTER_KEY: ${MASTER_KEY:?run setup}
       ORIGIN: ${ORIGIN:?set ORIGIN}
       DEMO: ${DEMO:-false}
-      FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
-      PROVIDER_URLS: ${PROVIDER_URLS:-}
-      SOTOON_URL: ${SOTOON_URL:-}
-      MCP_OAUTH_ISSUERS: ${MCP_OAUTH_ISSUERS:-}
       MCP_HOST_BRIDGE: "true"
-      MCP_URLS: ${MCP_URLS:-}
-      MCP_STDIO_LAUNCHES: ${MCP_STDIO_LAUNCHES:-[]}
 volumes:
   mongo:
   key:

@@ -193,13 +193,21 @@ export async function applyOperation(scope: string, key: string, raw: unknown) {
   const devices = s.targets.map((t) => t.device),
     first = devices[0];
   const auditId = "relay-" + key;
+  // A device can be remapped independently of the connection revision.
+  const reauthorize = async () => {
+    const current = await authorize(scope, s);
+    if (
+      current.p.revision !== p.revision ||
+      !isDeepStrictEqual(current.keys, keys)
+    )
+      throw Error("revoked");
+  };
   const task = async (
     tool: Controlled,
     args: Record<string, unknown>,
     read = false,
   ) => {
-    if ((await authorize(scope, s)).p.revision !== p.revision)
-      throw Error("revoked");
+    await reauthorize();
     await entries.insertOne(
       entry(scope, "audit", uid(), {
         key,
@@ -314,8 +322,7 @@ export async function applyOperation(scope: string, key: string, raw: unknown) {
           throw Error("inactive");
         if (!running.test((await c.observe("safe_mode_status", first)).value))
           throw Error("inactive");
-        if ((await authorize(scope, s)).p.revision !== p.revision)
-          throw Error("revoked");
+        await reauthorize();
         await entries.insertOne(
           entry(scope, "audit", uid(), {
             key,

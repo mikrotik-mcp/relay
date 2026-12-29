@@ -1,11 +1,13 @@
+import { serverSettings } from "../../packages/core/server-settings";
 import { upgradeWebSocket } from "@hono/bun";
 import { uid, entries, entry } from "../../packages/db";
 import { z } from "zod";
 import { demo } from "../../packages/core/security";
 import { active } from "../../packages/core/runner";
-export const voice = upgradeWebSocket((c) => {
+export const voice = upgradeWebSocket(async (c) => {
   const lang = c.req.param("lang");
-  const url = lang === "fa" ? process.env.VOSK_FA : process.env.VOSK_EN;
+  const { settings } = await serverSettings();
+  const url = lang === "fa" ? settings.voskFa : settings.voskEn;
   const scope = c.get("scope");
   const session = uid(),
     started = Date.now();

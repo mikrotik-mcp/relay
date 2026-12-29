@@ -1,3 +1,4 @@
+import { serverSettings } from "../../packages/core/server-settings";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -7,7 +8,6 @@ import {
   authentic,
   createChannel,
   deliver,
-  destinations,
   exposition,
   inbound,
   resolveChannel,
@@ -44,7 +44,13 @@ integrations.get("/", async (c) => {
       device: r.data.spec.device,
       mcp: r.data.spec.mcp,
     }));
-  return c.json({ channels, flows, destinations: destinations() });
+  const { settings } = await serverSettings();
+  return c.json({
+    channels,
+    flows,
+    destinations: settings.destinations,
+    pushReady: !!settings.pushSubject,
+  });
 });
 integrations.post("/vapid", async (c) =>
   c.json({ publicKey: (await vapid(c.get("scope"))).publicKey }),

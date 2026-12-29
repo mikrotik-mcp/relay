@@ -27,15 +27,9 @@ Run commands from the repository root. Use Bun 1.5.0 and Node.js 24 to match CI.
 | `OWNER_PASSWORD`, `MASTER_KEY` | Initial owner login and persistent encryption key. Back up the key separately. |
 | `MONGO_PASSWORD`, `MONGO_ROOT_PASSWORD` | Database application and bootstrap credentials. Retain them with the data volumes. |
 | `DATABASE_URL`, `REDIS_URL` | Host process connections. Compose supplies its own internal addresses. |
-| `PROVIDER_URLS` | Optional comma-separated base URL suggestions for the provider editor. |
-| `MCP_URLS` | Optional comma-separated URL suggestions in the MCP editor. Administrators can enter other HTTP(S) endpoints directly. |
-| `SOTOON_URL` | Optional HTTPS base URL for Sotoon voice and streaming usage. |
-| `MCP_STDIO_LAUNCHES` | JSON array of approved [launch specifications](operator.md#apps-and-mcp-connections). |
-| `MCP_OAUTH_ISSUERS`, `MCP_ISOLATED_DEVICES` | Pinned issuers and physical device mappings for [optional operations](operator.md#optional-policies). |
-| `INTEGRATION_URLS`, `PUSH_SUBJECT` | Approved outbound integration URLs and Web Push contact. |
-| `OPENAI_API_KEY`, `VOSK_FA`, `VOSK_EN` | Optional owner GPT Live key and Persian or English speech gateways. See [voice setup](operator.md#voice-agent). |
-| `FILE_RETENTION_DAYS` | Upload expiry. Zero disables age-based deletion. |
 | `COMPOSE_PROJECT_NAME`, `IMAGE_TAG` | Namespace the containers and volumes, and distinguish the application image. |
+
+The [server configuration](operator.md#server-configuration) lives in one MongoDB record. The owner reads and updates it via `GET` and `PUT /api/server-settings`. Include the returned revision on writes. A stale revision returns 409. The GPT Live key is write-only. Omit it to preserve the value or send null to clear it.
 
 For changes to the deployment environment, recreate the affected services. A restart alone retains their previous configuration.
 

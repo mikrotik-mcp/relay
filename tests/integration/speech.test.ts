@@ -1,3 +1,4 @@
+import { temporarySettings } from "./temporary-settings";
 import { test, expect } from "bun:test";
 import { synthesize } from "../../apps/api/speech";
 import { neonModel, speechModel, neonVoice } from "../../packages/core/live";
@@ -21,7 +22,7 @@ test("voice synthesis refuses unrelated turns, changed providers and unpriced ca
   };
   const catalog = { revision: "v1", models: [neonModel, speechModel] };
 
-  const { SOTOON_URL } = process.env;
+  let restore = await temporarySettings({});
   try {
     await save(scope, "profile", key, { ...provider, revision: "v1" });
     await save(scope, "discovery", key, catalog);
@@ -29,11 +30,12 @@ test("voice synthesis refuses unrelated turns, changed providers and unpriced ca
       ...(await connection(scope, key)),
       discovery: catalog,
     });
-    delete process.env.SOTOON_URL;
     expect(neonVoice(await read())).toBe(false);
-    process.env.SOTOON_URL = provider.url + "/other";
+    await restore();
+    restore = await temporarySettings({ sotoonUrl: provider.url + "/other" });
     expect(neonVoice(await read())).toBe(false);
-    process.env.SOTOON_URL = provider.url;
+    await restore();
+    restore = await temporarySettings({ sotoonUrl: provider.url });
 
     const saved = await read();
     expect(neonVoice(saved)).toBe(true);
@@ -80,8 +82,7 @@ test("voice synthesis refuses unrelated turns, changed providers and unpriced ca
     ).rejects.toThrow();
     expect(await entries.countDocuments({ scope, kind: "usage" })).toBe(0);
   } finally {
-    if (SOTOON_URL === undefined) delete process.env.SOTOON_URL;
-    else process.env.SOTOON_URL = SOTOON_URL;
+    await restore();
     await turns.deleteMany({ scope });
     await entries.deleteMany({ scope: { $in: [scope, workspace] } });
   }

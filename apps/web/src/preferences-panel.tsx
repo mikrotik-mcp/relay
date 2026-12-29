@@ -19,6 +19,7 @@ import {
   ChevronRight,
   X,
   Server,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useLang, type State } from "./ui";
 import type { Preferences } from "./preferences";
@@ -505,6 +506,12 @@ export function PreferencesPanel({
           "Telegram Grafana Prometheus webhook NetBox Home Assistant Kuma push",
         ],
         [
+          "server",
+          SlidersHorizontal,
+          t("Server configuration", "پیکربندی سرور"),
+          "urls providers mcp issuer oauth stdio isolation push vosk live retention sotoon آدرس نگهداری ستون",
+        ],
+        [
           "workspace",
           Users,
           t("Workspace", "فضای کاری"),
@@ -514,9 +521,11 @@ export function PreferencesPanel({
     },
   ] as const;
   const allowed = (id: string) =>
-    id === "intelligence"
-      ? state.role !== "viewer"
-      : !["workspace", "integrations"].includes(id) || state.role === "admin";
+    id === "server"
+      ? state.role === "admin" && state.login === "owner"
+      : id === "intelligence"
+        ? state.role !== "viewer"
+        : !["workspace", "integrations"].includes(id) || state.role === "admin";
   const pages = groups
     .flatMap((g) => [...g.items])
     .filter(([id]) => allowed(id));
@@ -527,6 +536,7 @@ export function PreferencesPanel({
     "integrations",
     "intelligence",
     "workspace",
+    "server",
   ].includes(active[0]);
   const term = query.trim().toLowerCase();
   const found = pages.filter(([id, , name, words]) =>

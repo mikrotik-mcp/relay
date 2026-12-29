@@ -17,6 +17,7 @@ const types = {
 type Kind = keyof typeof types;
 type Data = {
   destinations: string[];
+  pushReady: boolean;
   channels: {
     key: string;
     kind: Kind;
@@ -364,10 +365,19 @@ export default function Integrations({ state }: { state: State }) {
             <small>{t("No routers available", "روتری در دسترس نیست")}</small>
           )}
         </fieldset>
+        {((remote && !data?.destinations.length) ||
+          (kind === "push" && !data?.pushReady)) && (
+          <small>
+            {t(
+              "Ask the owner to set approved destinations or a Web Push contact in Server configuration.",
+              "از مالک بخواهید مقصدهای مجاز یا نشانی تماس اعلان وب را در پیکربندی سرور ثبت کند.",
+            )}
+          </small>
+        )}
         {remote && (
           <Select
             label={t("Approved destination", "مقصد مجاز")}
-            placeholder="INTEGRATION_URLS"
+            placeholder={t("Choose a destination", "انتخاب مقصد")}
             value={target}
             onChange={T}
             options={(data?.destinations ?? []).map((d) => [d, d])}
@@ -421,6 +431,7 @@ export default function Integrations({ state }: { state: State }) {
             !name ||
             !devices.length ||
             (remote && !target) ||
+            (kind === "push" && !data?.pushReady) ||
             (kind === "incoming" && !flow)
           }
           onClick={() => act(create)}

@@ -1,3 +1,4 @@
+import { temporarySettings } from "./temporary-settings";
 import { test, afterAll, beforeAll, expect } from "bun:test";
 import { createHmac } from "node:crypto";
 import { accounts, entry, entries, get, uid } from "../../packages/db";
@@ -21,7 +22,7 @@ const opts = {
   revision: "demo1",
   devices: ["lab-edge"],
 };
-const old = process.env.INTEGRATION_URLS;
+let restore: () => Promise<void>;
 const seen: string[] = [];
 const server = Bun.serve({
   port: 0,
@@ -43,7 +44,10 @@ const server = Bun.serve({
 });
 const target = "http://127.0.0.1:" + server.port;
 beforeAll(async () => {
-  process.env.INTEGRATION_URLS = target;
+  restore = await temporarySettings({
+    destinations: [target],
+    pushSubject: "mailto:admin@example.org",
+  });
   await accounts.insertOne({
     workspace,
     login,
@@ -62,8 +66,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  if (old === undefined) delete process.env.INTEGRATION_URLS;
-  else process.env.INTEGRATION_URLS = old;
+  await restore?.();
   server.stop(true);
   await accounts.deleteMany({ workspace });
   await entries.deleteMany({ scope });

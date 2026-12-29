@@ -1,8 +1,12 @@
+import {
+  liveAudience,
+  serverSettings,
+} from "../../packages/core/server-settings";
 import { upgradeWebSocket } from "@hono/bun";
 import { z } from "zod";
 import { entry, entries, uid, get } from "../../packages/db";
 import { active } from "../../packages/core/runner";
-import { connection, endpoint } from "../../packages/core/security";
+import { connection, endpoint, decrypt } from "../../packages/core/security";
 import { reserve, settle } from "../../packages/core/meter";
 import { targetsFor } from "../../packages/core/mentions";
 import { proposeOperation } from "../../packages/core/operations";
@@ -134,15 +138,16 @@ function startSession(
 
 async function providerFor(scope: string, config: z.infer<typeof setup>) {
   if (config.provider === directLive) {
+    const { liveSecret } = await serverSettings();
     if (
       !scope.endsWith("/owner") ||
       (await active(scope)).role !== "admin" ||
-      !process.env.OPENAI_API_KEY
+      !liveSecret
     )
       throw Error();
     return {
       url: "https://api.openai.com/v1",
-      secret: process.env.OPENAI_API_KEY,
+      secret: await decrypt(liveSecret, liveAudience),
       prefix: "",
     };
   }

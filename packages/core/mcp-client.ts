@@ -1,3 +1,4 @@
+import { serverSettings } from "./server-settings";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -6,19 +7,13 @@ import { launchSpec, type Profile } from "./contracts";
 import { bearer } from "./oauth";
 import { transport } from "./security";
 
-export function approvedLaunches() {
-  return z
-    .array(launchSpec)
-    .max(64)
-    .parse(JSON.parse(process.env.MCP_STDIO_LAUNCHES || "[]"));
-}
-
 // A web admin can select an approved launch, never run arbitrary commands in Relay.
 export function launchOptions(
   launch: NonNullable<Profile["launch"]>,
   secret: string,
+  launches: z.infer<typeof launchSpec>[],
 ) {
-  const match = approvedLaunches().find(
+  const match = launches.find(
     (x) =>
       x.command === launch.command &&
       x.cwd === launch.cwd &&
@@ -54,7 +49,13 @@ export function launchOptions(
 export async function mcpChannel(p: Profile, signal: AbortSignal) {
   if (p.adapter !== "mcp") throw Error("mcp");
   if (p.launch)
-    return new StdioClientTransport(launchOptions(p.launch, p.secret));
+    return new StdioClientTransport(
+      launchOptions(
+        p.launch,
+        p.secret,
+        (await serverSettings()).settings.launches,
+      ),
+    );
   const secret = await bearer(p, signal);
   return new StreamableHTTPClientTransport(new URL(p.url), {
     fetch: transport(p),

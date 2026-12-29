@@ -882,7 +882,8 @@ async function generate(
           "data.input": inputTokens ?? null,
           "data.output": outputTokens ?? null,
           "data.cached": part.usage.inputTokenDetails.cacheReadTokens ?? null,
-          "data.cacheWrite": part.usage.inputTokenDetails.cacheWriteTokens ?? null,
+          "data.cacheWrite":
+            part.usage.inputTokenDetails.cacheWriteTokens ?? null,
           "data.ms": Date.now() - started,
           "data.first": first ?? null,
         });
@@ -1041,9 +1042,15 @@ export async function decide(
   let c: Awaited<ReturnType<typeof openSession>> | undefined;
   try {
     const mcp = await connection(scope, a.mcp);
-    await entries.insertOne(
-      entry("system", "lock", physicalKey(mcp, a.device), { scope, key }),
-    );
+    const deviceKey = physicalKey(mcp, a.device);
+    const stillCurrent = async () => {
+      const current = await connection(scope, a.mcp);
+      return (
+        current.revision === mcp.revision &&
+        physicalKey(current, a.device) === deviceKey
+      );
+    };
+    await entries.insertOne(entry("system", "lock", deviceKey, { scope, key }));
     held = true;
     const user = await active(scope);
     if (user.role === "viewer") return finish("denied");
@@ -1052,8 +1059,7 @@ export async function decide(
       ask: async () => {
         if (!(await humanConfirmation(scope, key, a.expires))) return false;
         return (
-          (await active(scope)).role !== "viewer" &&
-          (await connection(scope, a.mcp)).revision === mcp.revision
+          (await active(scope)).role !== "viewer" && (await stillCurrent())
         );
       },
     });
@@ -1070,8 +1076,7 @@ export async function decide(
     )
       return finish("stale");
     if (a.expires <= Date.now()) return finish("expired");
-    if ((await connection(scope, a.mcp)).revision !== mcp.revision)
-      return finish("stale");
+    if (!(await stillCurrent())) return finish("stale");
     if (
       (await active(scope)).role === "viewer" ||
       !(await turns.findOne({

@@ -1,5 +1,5 @@
+import { serverSettings } from "./server-settings";
 import { localProfile, planKey, planRequest } from "./subscription";
-import { z } from "zod";
 import { lookup } from "node:dns/promises";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import ipaddr from "ipaddr.js";
@@ -32,9 +32,6 @@ function serverAddress(address: string) {
       ip.toString(),
     )
   );
-}
-export function isSotoon(url: string) {
-  return url === process.env.SOTOON_URL && url.startsWith("https://");
 }
 export function endpoint(raw: string, kind: string) {
   const url = new URL(raw);
@@ -182,6 +179,7 @@ export async function storedProfile(
   if (!doc) throw Error("profile");
   const { revision, headerNames, ...data } = doc.data;
   const clear = await decrypt(doc.data.secret, scope + k);
+  const { settings } = await serverSettings();
   const credentials = headerNames?.length
     ? JSON.parse(clear)
     : { secret: clear };
@@ -191,19 +189,17 @@ export async function storedProfile(
       ...credentials,
     } as object),
     key: k,
-    sotoon: isSotoon(data.url),
+    sotoon: !!settings.sotoonUrl && data.url === settings.sotoonUrl,
+    isolation:
+      data.adapter === "mcp"
+        ? settings.devices.filter((d) => d.server === data.url)
+        : undefined,
     revision,
   };
 }
 export function physicalKey(p: Profile, device: string, exclusive = false) {
   if (demo && p.key === "lab") return "demo/" + device;
-  const map = z
-    .record(
-      z.string(),
-      z.record(z.string(), z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/)),
-    )
-    .parse(JSON.parse(process.env.MCP_ISOLATED_DEVICES || "{}"));
-  const mapped = map[p.url]?.[device];
+  const mapped = p.isolation?.find((row) => row.alias === device)?.physical;
   if (exclusive && typeof mapped !== "string") throw Error("isolation");
   return typeof mapped === "string" ? "physical/" + mapped : "alias/" + device;
 }
