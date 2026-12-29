@@ -11,6 +11,12 @@ import { units, type Measure } from "../../../packages/core/history";
 import MapPanel from "./twin";
 import { names } from "./history";
 import "../styles/studio.css";
+import {
+  bindBoard,
+  blueprint,
+  templates,
+  type Blueprint,
+} from "../../../packages/core/board-tools";
 
 type View = "artifact" | "board" | "branch" | "sources" | "council" | "devices";
 export default function Studio({
@@ -273,12 +279,34 @@ export default function Studio({
       request.current?.abort();
     };
   }, []);
-  async function save(tiles: Tile[]) {
+  const [undo, setUndo] = useState<Tile[][]>([]),
+    [redo, setRedo] = useState<Tile[][]>([]);
+  const [link, share] = useState(""),
+    [preview, apply] = useState<Tile[]>([]);
+  const token = location.hash.match(/^#layout=([a-f0-9-]{36})$/)?.[1];
+  function prepare(spec: keyof typeof templates | Blueprint[]) {
+    const data = bindBoard(spec, servers);
+    apply(data);
+    fail(!data.length);
+  }
+  async function save(tiles: Tile[], direction = "new") {
     if (!board || busy) return;
     lock(true);
     fail(false);
     try {
       load(await api("studio/board", { version: board.version, tiles }, "PUT"));
+      setUndo((u) =>
+        direction === "undo" ? u.slice(0, -1) : [...u.slice(-9), board.tiles],
+      );
+      setRedo((r) =>
+        direction === "undo"
+          ? [...r, board.tiles]
+          : direction === "redo"
+            ? r.slice(0, -1)
+            : [],
+      );
+      share("");
+      apply([]);
       tab("board");
     } catch {
       fail(true);
@@ -434,6 +462,10 @@ export default function Studio({
               api("studio/board")
                 .then((b) => {
                   load(b);
+                  setUndo([]);
+                  setRedo([]);
+                  apply([]);
+                  share("");
                   fail(false);
                 })
                 .catch(() => fail(true))
@@ -444,6 +476,94 @@ export default function Studio({
         </p>
       )}
       <div className="st-inside">
+        {view === "board" && board && (
+          <details className="st-box" open={!!token}>
+            <summary>
+              {t(
+                "Templates and saved layouts",
+                "قالب‌ها و چیدمان‌های ذخیره‌شده",
+              )}
+            </summary>
+            <div className="row flex-wrap">
+              <Button
+                disabled={busy || !undo.length}
+                onClick={() => save(undo.at(-1)!, "undo")}
+              >
+                {t("Undo", "واگرد")}
+              </Button>
+              <Button
+                disabled={busy || !redo.length}
+                onClick={() => save(redo.at(-1)!, "redo")}
+              >
+                {t("Redo", "بازانجام")}
+              </Button>
+              {(Object.keys(templates) as (keyof typeof templates)[]).map(
+                (k, i) => (
+                  <Button key={k} onClick={() => prepare(k)}>
+                    {
+                      [t("Resources", "منابع"), t("Traffic", "ترافیک"), "VPN"][
+                        i
+                      ]
+                    }
+                  </Button>
+                ),
+              )}
+              {!readonly && (
+                <Button
+                  disabled={busy || !blueprint(board.tiles).length}
+                  onClick={async () => {
+                    try {
+                      share(
+                        location.origin +
+                          "/board#layout=" +
+                          (await api("studio/layout", {})).key,
+                      );
+                    } catch {
+                      fail(true);
+                    }
+                  }}
+                >
+                  {t("Share layout · 1h", "اشتراک چیدمان · ۱ ساعت")}
+                </Button>
+              )}
+              {token && (
+                <Button
+                  onClick={async () => {
+                    try {
+                      prepare(await api("studio/layout/" + token));
+                    } catch {
+                      fail(true);
+                    }
+                  }}
+                >
+                  {t("Preview shared layout", "پیش‌نمایش چیدمان مشترک")}
+                </Button>
+              )}
+            </div>
+            {link && (
+              <p>
+                <small>
+                  {t(
+                    "Workspace only · metrics without names or values",
+                    "فقط فضای کاری · شاخص‌ها بدون نام یا مقدار",
+                  )}
+                </small>
+                <code dir="ltr">{link}</code>
+              </p>
+            )}
+            {!!preview.length && (
+              <>
+                <p dir="auto">
+                  {preview.map((d) => d.device + " · " + d.field).join(" / ")}
+                </p>
+                <Button disabled={busy} onClick={() => save(preview)}>
+                  {t("Replace canvas", "جایگزینی بوم")}
+                </Button>
+                <Button onClick={() => apply([])}>{t("Cancel", "لغو")}</Button>
+              </>
+            )}
+          </details>
+        )}
         {view === "board" &&
           board &&
           (board.tiles.length ? (

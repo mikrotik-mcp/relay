@@ -176,3 +176,29 @@ studio.post("/council", async (c) => {
   ).catch(() => null);
   return c.json({ answers, summary });
 });
+import { blueprint } from "../../packages/core/board-tools";
+const shared = new Bun.RedisClient(process.env.REDIS_URL!);
+function layoutKey(scope: string, key: string) {
+  return "layout:" + scope.split("/")[0] + ":" + key;
+}
+studio.post("/layout", async (c) => {
+  const scope = c.get("scope");
+  const current = await get(scope, "board", "main");
+  if (!current || c.get("role") === "viewer") return c.body(null, 403);
+  const plan = blueprint(board.parse(current.data).tiles);
+  if (!plan.length) return c.body(null, 400);
+  const key = uid();
+  await shared.send("SET", [
+    layoutKey(scope, key),
+    JSON.stringify(plan),
+    "EX",
+    "3600",
+  ]);
+  return c.json({ key });
+});
+studio.get("/layout/:id", async (c) => {
+  const data = await shared.get(
+    layoutKey(c.get("scope"), id.parse(c.req.param("id"))),
+  );
+  return data ? c.json(JSON.parse(data)) : c.body(null, 404);
+});
