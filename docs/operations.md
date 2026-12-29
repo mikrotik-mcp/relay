@@ -15,3 +15,9 @@ Select a server and device. The top strip uses the last recorded sample within 2
 ## 4. Live topology
 
 Open Operations → Live topology. Select a node, zoom and pan, switch to chat, or drill into the existing port map. The map polls stored data every 30 seconds. Animated links require fresh readings and measured traffic. Suggest tunnel matches shows dotted candidates for unique matching tunnel names and types. Only manually recorded peer links count as dependencies. Replay never animates the fleet graph. RTT needs actual measurements. Link thickness reflects observed interface activity, not measured end-to-end capacity.
+
+## 5. Connection quality
+
+Run `bun scripts/probe.ts edge https://your-service.example/health >> checks.ndjson` on a host you control, optionally on a scheduler. The command checks DNS, TCP, HTTPS HEAD (2xx), and available Unix ping once. Measurements describe that host’s path. Use only a permitted service. Relay never launches these checks remotely.
+
+In Operations → Connection quality, choose a router and replace its imported series with up to 5,000 rows (400 KB) from the last 30 days. Upload the cumulative file. Only explicit failures count against the selected SLO. ICMP loss counts failed ping attempts. Jitter is mean absolute consecutive difference, with no interpolation across misses. Hourly bars display P95. The projected median extends the change across two half-windows with at least four replies each. Passive port RTT never implies availability.
