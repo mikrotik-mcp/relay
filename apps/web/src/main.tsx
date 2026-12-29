@@ -1022,15 +1022,18 @@ function App() {
   const studioPane = (studio || section === "board") && (
     <Suspense fallback={null}>
       <Studio
-        key={studio || "board"}
+        key={studio || "board/" + key}
         {...{ servers, models, mcp, device, rows }}
         row={rows.find((r) => r.key === studio)}
         standalone={section === "board"}
+        fromDashboard={section === "board" && key === "create"}
         readonly={state.role === "viewer"}
         close={() =>
-          section === "board"
-            ? go("chat", recent.current || undefined)
-            : showStudio("")
+          section === "board" && key === "create"
+            ? go("dashboard")
+            : section === "board"
+              ? go("chat", recent.current || undefined)
+              : showStudio("")
         }
         jump={(r) => {
           showStudio("");
@@ -2651,6 +2654,7 @@ function App() {
                     key={mcp}
                     {...{ devices, device, mcp }}
                     select={selectDevice}
+                    createChart={() => go("board", "create")}
                     chat={() => go()}
                     inspect={() => go("devices")}
                   />

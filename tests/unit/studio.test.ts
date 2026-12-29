@@ -1,7 +1,52 @@
 import { test, expect } from "bun:test";
-import { chartIntent, tree, claims } from "../../apps/web/src/studio-model";
+import {
+  chartIntent,
+  chartTargets,
+  tree,
+  claims,
+} from "../../apps/web/src/studio-model";
 import { hour, hourlyTrend, type Sample } from "../../packages/core/history";
 import type { Row } from "../../apps/web/src/ui";
+test("chart requests preserve metrics, interface, aliases and time windows", () => {
+  expect(chartIntent("مصرف رم روی Netherlands v3 در ۲۴ ساعت اخیر")).toEqual({
+    field: "memory",
+    hours: 24,
+    kind: "chart",
+  });
+  expect(chartIntent("آپلود و دانلود ether2 در ٦ ساعت گذشته")).toEqual({
+    field: "tx",
+    more: ["rx"],
+    port: "ether2",
+    hours: 6,
+    kind: "chart",
+  });
+  expect(chartIntent("recent CPU and memory 12-hour trend")).toEqual({
+    field: "cpu",
+    more: ["memory"],
+    hours: 12,
+    kind: "chart",
+  });
+  expect(chartIntent("traffic heatmap over 3 days")).toEqual({
+    field: "rx",
+    hours: 72,
+    kind: "heatmap",
+  });
+  expect(chartIntent("unknown metric").field).toBeUndefined();
+  expect(chartIntent("CPU for 30 minutes").hours).toBe(0);
+  const server = { key: "local", devices: ["edge", "edge-v2", "East Office"] };
+  const targets = (q: string) =>
+    chartTargets(q, [server], server).map((x) => x.device);
+  expect(targets("CPU on EDGE-v2 and East Office.").sort()).toEqual([
+    "East Office",
+    "edge-v2",
+  ]);
+  expect(targets("CPU on edge.example")).toEqual([]);
+  expect(targets("حافظهٔ همهٔ روترها")).toEqual(server.devices);
+  const other = { key: "other", devices: ["edge"] };
+  expect(chartTargets("CPU @edge", [other, server], server)).toEqual([
+    { server, device: "edge" },
+  ]);
+});
 test("Persian chart intent, UTC hourly means and branch depth", () => {
   expect(chartIntent("نقشه حرارتی ترافیک هفته")).toEqual({
     kind: "heatmap",

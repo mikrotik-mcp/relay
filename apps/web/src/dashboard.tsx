@@ -12,6 +12,7 @@ import {
   Unplug,
   ArrowUpRight,
   Activity,
+  ChartNoAxesCombined,
   RadioTower,
 } from "lucide-react";
 import { api, Button as B, useLang } from "./ui";
@@ -97,8 +98,9 @@ export function Dashboard({
   device,
   select,
   chat,
+  createChart,
   inspect,
-}: Scope & { chat: () => void; inspect: () => void }) {
+}: Scope & { chat: () => void; createChart: () => void; inspect: () => void }) {
   const t = useLang(),
     still = useReducedMotion();
   const { values, busy, refresh, errors } = useReadings(mcp);
@@ -144,6 +146,17 @@ export function Dashboard({
           </p>
         </div>
         <div className="desk-actions">
+          <B
+            variant="outline"
+            disabled={!active}
+            onClick={() => {
+              select(active);
+              createChart();
+            }}
+          >
+            <ChartNoAxesCombined />
+            {t("Create chart", "ساخت نمودار")}
+          </B>
           <B
             variant="outline"
             disabled={!active}

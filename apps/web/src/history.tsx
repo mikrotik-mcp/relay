@@ -57,8 +57,8 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
   const start = fit && points.length > 1 ? points[0].at : series.start;
   const end =
     fit && points.length > 1 ? points[points.length - 1].at : series.end;
-  const [index, select] = useState<number>();
-  const current = points[index ?? points.length - 1] ?? points.at(-1);
+  const [stamp, select] = useState<number>();
+  const current = points.find((p) => p.at === stamp) ?? points.at(-1);
   const show = (v?: number) => metricValue(v, field, fa);
   const date = (at: number) =>
     new Date(at).toLocaleString(fa ? "fa-IR" : "en-GB", {
@@ -90,9 +90,16 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
       <div className="nt-row">
         <div>
           <small>
-            {t(...names[field])} · {t("Window average", "میانگین بازه")}
+            {t(...names[field])} ·{" "}
+            {current && current.count > 1
+              ? t("Bin average", "میانگین این بخش")
+              : current && current !== points.at(-1)
+                ? t("Selected sample", "نمونهٔ انتخابی")
+                : t("Latest value", "آخرین مقدار")}
           </small>
-          <h2 dir="ltr">{show(current?.mean)}</h2>
+          <h2>
+            <bdi dir="ltr">{show(current?.mean)}</bdi>
+          </h2>
         </div>
         <div>
           <small>
@@ -142,13 +149,9 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
                 const r = e.currentTarget.getBoundingClientRect(),
                   at = ((e.clientX - r.left) * 800) / r.width;
                 select(
-                  points.reduce(
-                    (best, p, i) =>
-                      Math.abs(x(p) - at) < Math.abs(x(points[best]) - at)
-                        ? i
-                        : best,
-                    0,
-                  ),
+                  points.reduce((best, p) =>
+                    Math.abs(x(p) - at) < Math.abs(x(best) - at) ? p : best,
+                  ).at,
                 );
               }}
             >
@@ -199,7 +202,7 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
               min={0}
               max={points.length - 1}
               value={points.indexOf(current)}
-              onChange={(e) => select(+e.target.value)}
+              onChange={(e) => select(points[+e.target.value]?.at)}
             />
             <div className="nt-row">
               <small>{date(start)}</small>
@@ -217,7 +220,7 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
             <span>
               {t("Max", "بیشینه")} <bdi>{show(current.max)}</bdi>
             </span>
-            <span>× {current.count}</span>
+            <span dir="ltr">× {current.count}</span>
           </div>
         </>
       ) : (
@@ -236,6 +239,14 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
       {latest && (
         <footer>
           {t("Last sample", "آخرین نمونه")} · {date(latest.at)}{" "}
+          {points.length > 0 && points.at(-1)!.at < latest.at && (
+            <div role="status">
+              {t(
+                "Metric missing from the last sample. Showing earlier readings.",
+                "آخرین نمونه این شاخص را ندارد. مقادیر مربوط به نمونه‌های قبلی است.",
+              )}
+            </div>
+          )}
           {latest.errors.length > 0 && (
             <div role="status">
               {t("Unavailable", "ناموجود")} ·{" "}

@@ -15,7 +15,7 @@ import { hour, type Point } from "../../../packages/core/history";
 import { api, Button, useLang, type Row } from "./ui";
 import { Answer } from "./answer";
 import { Chart } from "./metrics";
-import { Trace, type Series } from "./history";
+import { Trace, names, type Series } from "./history";
 import { metricValue } from "./metric-value";
 export type { Tile };
 
@@ -45,6 +45,14 @@ function Heatmap({ data, tile }: { data: Series; tile: Tile }) {
                   <button
                     key={j}
                     disabled={!p}
+                    aria-label={
+                      new Date(at)
+                        .toISOString()
+                        .slice(0, 13)
+                        .replace("T", " ") +
+                      ":00 UTC · " +
+                      metricValue(p?.mean, tile.field!)
+                    }
                     title={
                       new Date(at).toISOString() +
                       " · " +
@@ -85,24 +93,28 @@ export function TileBody({ tile }: { tile: Tile }) {
   const t = useLang();
   const [result, set] = useState<Series | Snapshot>(),
     [error, fail] = useState(false);
-  const query = tile.run
-    ? "studio/run/" + tile.run
-    : tile.mcp
-      ? "metrics/" +
-        tile.mcp +
-        "/series?" +
-        new URLSearchParams({
-          revision: tile.revision!,
-          device: tile.device!,
-          field: tile.field!,
-          port: tile.port ?? "",
-          hours: String(tile.hours),
-          ...(tile.kind === "heatmap" ? { hourly: "1" } : {}),
-        })
-      : "";
+  const query =
+    tile.kind === "note"
+      ? ""
+      : tile.run
+        ? "studio/run/" + tile.run
+        : tile.mcp
+          ? "metrics/" +
+            tile.mcp +
+            "/series?" +
+            new URLSearchParams({
+              revision: tile.revision!,
+              device: tile.device!,
+              field: tile.field!,
+              port: tile.port ?? "",
+              hours: String(tile.hours),
+              ...(tile.kind === "heatmap" ? { hourly: "1" } : {}),
+            })
+          : "";
   useEffect(() => {
     if (!query) return;
     let active = true;
+    let timer: ReturnType<typeof setTimeout>;
     const read = () =>
       api(query)
         .then((value) => {
@@ -116,13 +128,16 @@ export function TileBody({ tile }: { tile: Tile }) {
             fail(true);
             set(undefined);
           }
+        })
+        .finally(() => {
+          if (active && !tile.run) timer = setTimeout(read, 30000);
         });
     set(undefined);
+    fail(false);
     void read();
-    const timer = tile.run ? undefined : setInterval(read, 30000);
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [query, tile.run]);
   if (tile.kind === "note")
@@ -161,9 +176,14 @@ export function TileBody({ tile }: { tile: Tile }) {
   return (
     <div className="nt st-chart">
       <small>
-        <bdi>
-          {tile.device} · {tile.port || tile.field} · {tile.hours}h
-        </bdi>
+        <bdi>{tile.device}</bdi> · {t(...names[tile.field!])}
+        {tile.port && (
+          <>
+            {" "}
+            · <bdi>{tile.port}</bdi>
+          </>
+        )}{" "}
+        · <bdi dir="ltr">{tile.hours}h</bdi>
       </small>
       {tile.kind === "heatmap" ? (
         <Heatmap key={query} data={result} tile={tile} />
