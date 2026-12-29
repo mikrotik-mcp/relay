@@ -28,3 +28,14 @@
 .ops .op-panel{overflow-wrap:anywhere}.ops .op-panel details{min-width:0}
 .ops nav{flex-wrap:wrap;gap:4px}
 .op-rating{max-width:560px;font-size:13px;margin:4px 0}.op-rating summary{cursor:pointer;color:var(--sub);font-size:12px}.op-rating .op-stack{padding:10px}
+.shell header .open-operations{color:var(--ink);background:var(--wash);white-space:nowrap;gap:6px}
+.op-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.op-directory section{min-width:0;border:1px solid var(--edge);border-radius:18px;padding:10px;background:var(--surface)}
+.op-directory h2{color:var(--sub);padding:8px 12px 12px;font-weight:550;font-size:13px}
+.op-directory button{display:flex;width:100%;height:auto;min-height:44px;justify-content:start;padding:9px 12px;gap:12px;border-radius:11px;text-align:start;white-space:normal}
+.op-directory button span{flex:1}
+.op-directory button svg:first-child{color:var(--accent)}
+.op-directory button svg:last-child{color:var(--sub);width:14px;opacity:.65}
+.op-directory button:is(:hover,:focus-visible){background:var(--wash)}
+.op-directory button:is(:hover,:focus-visible) svg:last-child{opacity:1;color:var(--accent)}
+.op-directory:dir(rtl) button svg:last-child{transform:scaleX(-1)}

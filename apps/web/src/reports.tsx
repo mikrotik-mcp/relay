@@ -34,6 +34,7 @@ type Job = {
   active: boolean;
 };
 export function Reports({
+  workflows,
   state,
   initial,
   source,
@@ -44,6 +45,7 @@ export function Reports({
   open,
 }: {
   state: State;
+  workflows?: boolean;
   initial: string;
   source: Row[];
   reload: () => Promise<void>;
@@ -122,7 +124,7 @@ export function Reports({
         />
       )}
       {state.role !== "viewer" && (
-        <WorkflowEditor {...{ state, device, mcp, data, refresh, open }} />
+        <WorkflowEditor expanded={workflows} {...{ state, device, mcp, data, refresh, open }} />
       )}
       <div className="split reports">
         <div className="stack sheet">

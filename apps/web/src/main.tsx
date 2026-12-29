@@ -1835,6 +1835,11 @@ function App() {
                   <Plus />
                 </B>
               )}
+              {["dashboard", "network"].includes(section) && (
+                <B variant="ghost" className="open-operations" onClick={() => go("operations")}>
+                  <ListChecks />{t("All tools", "همهٔ ابزارها")}
+                </B>
+              )}
               {["dashboard", "network"].includes(section) &&
                 servers.length > 0 && (
                   <Pick
@@ -2636,7 +2641,7 @@ function App() {
                         t("Conversation", "گفت‌وگو")}
                     </h1>
                   )}
-                  {section==="operations" && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp,device}} tab={key||"setup"} />}
+                  {section==="operations" && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp,device}} tab={key} search={() => showPalette(true)} />}
                   {section === "approvals" && state.role !== "viewer" && (
                     <Governance {...{ state, mcp, device, reload }} />
                   )}
@@ -2869,6 +2874,7 @@ function App() {
                     )}
                     {section === "agents" && (
                       <Reports
+                        workflows={key === "workflows"}
                         initial={agentInput}
                         source={agentSource}
                         reload={reload}

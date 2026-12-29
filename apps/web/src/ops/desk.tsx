@@ -36,6 +36,15 @@ import { useState } from "react";
 import {
   Check,
   Play,
+  ArchiveRestore,
+  ArrowUpRight,
+  Blocks,
+  Cable,
+  Command,
+  LayoutGrid,
+  PanelsRightBottom,
+  Send,
+  Workflow,
   KeyRound,
   Cloud,
   Router,
@@ -55,7 +64,7 @@ export type DeskProps = {
   state: State;
   mcp: string;
   reload: () => Promise<void>;
-  go: (page?: string, key?: string) => void;
+  go: (page?: string, key?: string, detail?: string) => void;
 };
 export function useOperationPages() {
   const t = useLang();
@@ -85,6 +94,12 @@ export function useOperationPages() {
       t("Review and learning", "بازبینی و یادگیری"),
       Learning,
     ],
+    [
+      "vault",
+      ArchiveRestore,
+      t("Backup & recovery", "پشتیبان‌گیری و بازیابی"),
+      Recovery,
+    ],
     ["mobile", Smartphone, t("Mobile", "موبایل"), Mobile],
     ["twin", Route, t("Digital twin", "شبیه‌ساز شبکه"), Simulator],
     [
@@ -97,16 +112,21 @@ export function useOperationPages() {
   return pages;
 }
 export function OperationsDesk(
-  props: DeskProps & { tab: string; first?: boolean },
+  props: DeskProps & { tab: string; first?: boolean; search?: () => void },
 ) {
   const t = useLang();
   const pages = useOperationPages();
-  const [id, Icon, label, Page] =
-    pages.find(([name]) => name === props.tab) ?? pages[0];
+  const selected = pages.find(([name]) => name === props.tab);
+  if (!selected) return <Directory {...props} pages={pages} />;
+  const [id, Icon, label, Page] = selected;
   return (
     <div className="ops">
       {!props.first && (
         <nav aria-label={t("Operations", "عملیات")}>
+          <B variant="ghost" onClick={() => props.go("operations")}>
+            <LayoutGrid />
+            {t("All tools", "همهٔ ابزارها")}
+          </B>
           {pages.map(([name, Symbol, text]) => (
             <B
               key={name}
@@ -367,5 +387,154 @@ function Setup({ state, go, reload }: DeskProps) {
         </div>
       </section>
     </div>
+  );
+}
+
+function Directory({
+  pages,
+  go,
+  search,
+  state,
+}: DeskProps & {
+  pages: ReturnType<typeof useOperationPages>;
+  search?: () => void;
+}) {
+  const t = useLang();
+  const external = [
+    [
+      "canvas",
+      PanelsRightBottom,
+      t("Dashboard builder", "ساخت داشبورد"),
+      () => go("board"),
+    ],
+    [
+      "workflows",
+      Workflow,
+      t("Visual workflows", "گردش‌کارهای بصری"),
+      () => go("agents", "workflows"),
+    ],
+    ["skills", Blocks, t("Skills", "مهارت‌ها"), () => go("skills")],
+    ["search", Command, t("Universal search", "جست‌وجوی سراسری"), search],
+    [
+      "telegram",
+      Send,
+      t("Telegram assistant", "دستیار تلگرام"),
+      () => go("settings", "integrations", "telegram"),
+    ],
+    [
+      "api",
+      Cable,
+      t("API & SDKs", "رابط برنامه‌نویسی و SDK"),
+      () => go("settings", "integrations", "api"),
+    ],
+  ] as const;
+  const tools = [
+    ...pages.map(
+      ([id, Icon, label]) =>
+        [id, Icon, label, () => go("operations", id)] as const,
+    ),
+    ...external,
+  ];
+  const groups = [
+    [
+      t("Network", "شبکه"),
+      ["explorer", "topology", "quality", "timeline", "twin"],
+    ],
+    [
+      t("Investigation", "عیب‌یابی"),
+      ["incident", "logs", "inspector", "team", "memory"],
+    ],
+    [
+      t("Workspace", "فضای کار"),
+      ["canvas", "workflows", "skills", "learning", "search"],
+    ],
+    [
+      t("Reports & connections", "گزارش‌ها و ارتباطات"),
+      ["brief", "inbox", "telegram", "api", "mobile"],
+    ],
+    [
+      t("Administration", "مدیریت"),
+      ["setup", "system", "security", "vault", "organizations"],
+    ],
+  ] as const;
+  return (
+    <div className="ops">
+      <div className="op-directory">
+        {groups.map(([group, ids]) => (
+          <section key={group}>
+            <h2>{group}</h2>
+            {ids.map((id) => {
+              const [, Icon, label, open] = tools.find(([key]) => key === id)!;
+              const unavailable =
+                (state.role !== "admin" &&
+                  ["api", "telegram", "system", "memory", "inspector"].includes(
+                    id,
+                  )) ||
+                (state.role === "viewer" && id === "workflows");
+              return (
+                <B
+                  key={id}
+                  variant="ghost"
+                  data-tool={id}
+                  disabled={unavailable}
+                  onClick={open}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                  {unavailable ? (
+                    <small>
+                      {id === "workflows"
+                        ? t("Operator", "اپراتور")
+                        : t("Admin", "مدیر")}
+                    </small>
+                  ) : (
+                    <ArrowUpRight aria-hidden />
+                  )}
+                </B>
+              );
+            })}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Recovery() {
+  const t = useLang();
+  return (
+    <section className="op-panel">
+      <h3>{t("On the installation host", "روی میزبان نصب")}</h3>
+      <p>
+        {t(
+          "Use the Relay checkout on the host that owns the installed instance. These commands require Restic, Bun, an initialized repository and a password file. Set RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE and the correct RELAY_INSTANCE first.",
+          "این دستورها را در پوشهٔ سورس Relay روی میزبان نصب اجرا کنید. ابتدا Restic و Bun را نصب و مخزن را آماده کنید. مقادیر RESTIC_REPOSITORY، RESTIC_PASSWORD_FILE و RELAY_INSTANCE را برای همان نصب تنظیم کنید.",
+        )}
+      </p>
+      <p>
+        {t(
+          "The script works with controller-managed installations. A standalone Compose checkout uses separate volumes. Snapshot stops the managed instance temporarily. Schedule it during maintenance.",
+          "این اسکریپت برای نصب با ابزار مدیریت Relay است. نصب مستقیم با Compose فضای ذخیره‌سازی جداگانه دارد. گرفتن نسخهٔ پشتیبان سرویس مدیریت‌شده را موقتاً متوقف می‌کند. آن را در بازهٔ نگهداری اجرا کنید.",
+        )}
+      </p>
+      {(
+        [
+          ["status", t("Check freshness", "وضعیت آخرین نسخه")],
+          ["snapshot", t("Create encrypted backup", "ساخت نسخهٔ رمزگذاری‌شده")],
+          [
+            "verify",
+            t(
+              "Verify and restore to a temporary directory",
+              "بررسی و بازیابی در پوشهٔ موقت",
+            ),
+          ],
+        ] as const
+      ).map(([cmd, label]) => (
+        <div key={cmd}>
+          <p>{label}</p>
+          <code dir="ltr">scripts/vault.sh {cmd}</code>
+        </div>
+      ))}
+    </section>
   );
 }

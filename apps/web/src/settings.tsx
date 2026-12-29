@@ -254,7 +254,7 @@ export function Settings({
         <ServerList state={state} reload={reload} open={openApps} settings />
       )}
       {tab === "integrations" && state.role === "admin" && (
-        <Integrations state={state} />
+        <Integrations key={detail} state={state} initial={detail === "telegram" || detail === "api" ? detail : "prometheus"} />
       )}
       <section hidden={tab !== "instructions"}>
         <div className="stack sheet">

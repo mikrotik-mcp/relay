@@ -33,6 +33,7 @@ export type FlowData = {
   })[];
 };
 type Props = {
+  expanded?: boolean;
   state: State;
   mcp: string;
   device: string;
@@ -50,6 +51,7 @@ type Props = {
   open: (key: string) => void;
 };
 export default function WorkflowEditor({
+  expanded,
   state,
   mcp,
   device,
@@ -279,7 +281,7 @@ export default function WorkflowEditor({
     );
   }
   return (
-    <details className="wf sheet">
+    <details className="wf sheet" open={expanded}>
       <summary>
         <Icon size={17} />
         {t("Visual workflows", "گردش‌کارهای بصری")} · {data.flows.length}

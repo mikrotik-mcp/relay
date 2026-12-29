@@ -69,14 +69,14 @@ function dashboard() {
     ),
   );
 }
-export default function Integrations({ state }: { state: State }) {
+export default function Integrations({ state, initial }: { state: State; initial: Kind }) {
   const t = useLang(),
     sources = state.profiles.filter((p) => p.adapter === "mcp");
   const [data, set] = useState<Data>(),
     [mcp, M] = useState(sources[0]?.key),
     [devices, pick] = useState<string[]>([]),
     [name, N] = useState(""),
-    [kind, K] = useState<Kind>("prometheus"),
+    [kind, K] = useState<Kind>(initial),
     [target, T] = useState(""),
     [token, S] = useState(""),
     [user, U] = useState(""),
