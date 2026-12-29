@@ -33,3 +33,7 @@ Select the router associated with a local syslog or MCP text export. Search the 
 ## 8. Canvas templates
 
 Expand Templates and saved layouts. Review the device mapping before replacing a board. Each template uses your connected servers in order, within the 48-tile limit. Undo/redo tracks ten successful saves in this Studio session, using version checks against concurrent writes. Save a layout before using NOC full screen. Share layout generates a one-hour, workspace-only URL. The recipient previews a copy mapped to their own devices. Shared templates exclude titles, port filters, notes, messages, snapshots and credentials.
+
+## 9. Notification center
+
+Review the newest 150 events per connection. Groups show the latest status, timeline and drill-down into chat. An unseen open alert older than 15 minutes moves up. The digest downloads locally. Admin mute applies to events recorded in the current window for a server revision. This skips delivery and advances channel cursors. It does not recall deliveries or pause metrics. Configure approved HTTPS destinations under Integrations for Slack, Discord or a mail gateway accepting JSON with subject and text. Treat endpoint paths as sensitive. Test with a private destination first.
