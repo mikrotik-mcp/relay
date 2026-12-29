@@ -1,3 +1,5 @@
+import { Explorer } from "./explorer";
+import { MonitorDot } from "lucide-react";
 import { SystemHealth } from "./system";
 import { HeartPulse } from "lucide-react";
 import { useState } from "react";
@@ -18,6 +20,7 @@ import { Passkeys } from "../passkeys";
 import "../../styles/ops.css";
 
 export type DeskProps = {
+  target: (id: string, device: string) => void;
   state: State;
   mcp: string;
   reload: () => Promise<void>;
@@ -30,6 +33,7 @@ export function OperationsDesk(
   const pages = [
     ["setup", ListChecks, t("Setup", "راه‌اندازی"), Setup],
     ["system", HeartPulse, t("System health", "سلامت سامانه"), SystemHealth],
+    ["explorer", MonitorDot, t("Device explorer", "مرور دستگاه‌ها"), Explorer],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];

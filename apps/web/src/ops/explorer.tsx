@@ -1,0 +1,270 @@
+import { useEffect, useState } from "react";
+import { api, Button as B, useLang } from "../ui";
+import { Chart } from "../metrics";
+import type { Reading } from "../../../../packages/core/telemetry";
+import { health } from "../../../../packages/core/health";
+import { Fleet, metric, stamp, type Frame } from "./fleet";
+import type { DeskProps } from "./desk";
+import { FieldSelect } from "@/components/ui/field-select";
+export function Explorer(props: DeskProps) {
+  return (
+    <Fleet {...props} single>
+      {(server, [row], refresh) => (
+        <Device
+          {...props}
+          mcp={server.key}
+          frame={row}
+          refresh={refresh}
+          revision={server.revision}
+        />
+      )}
+    </Fleet>
+  );
+}
+function Device({
+  state,
+  frame: { device, frames },
+  mcp,
+  revision,
+  refresh,
+  target,
+}: DeskProps & { frame: Frame; revision: string; refresh: () => void }) {
+  const t = useLang(),
+    [section, set] = useState(0),
+    [observations, list] = useState<Reading[]>([]),
+    [busy, lock] = useState(false),
+    [error, say] = useState(""),
+    [insight, show] = useState("");
+  const models = state.profiles.filter(
+    (p) => p.adapter !== "mcp" && p.key !== "local-codex",
+  );
+  const [model, choose] = useState(models[0]?.key ?? "");
+  const tabs = [
+    [
+      t("Overview", "نمای کلی"),
+      "get_system_resources",
+      "get_system_identity",
+      "get_system_health",
+      "get_device_capabilities",
+    ],
+    [
+      t("Interfaces", "رابط‌ها"),
+      "list_interfaces",
+      "monitor_interface_traffic",
+      "get_interface_stats",
+    ],
+    [t("Routing", "مسیریابی"), "list_routes", "list_ipv6_routes"],
+    ["VPN", "list_wireguard_peers", "get_ipsec_active_peers", "get_ppp_active"],
+    [t("Clients", "کاربران"), "list_dhcp_leases"],
+    [
+      t("Configuration", "پیکربندی"),
+      "config_check_drift",
+      "list_config_snapshots",
+      "diff_config_snapshots",
+      "safe_mode_status",
+    ],
+    [t("Read history", "سوابق خواندن")],
+    [t("AI insights", "تحلیل هوشمند")],
+    [t("Firewall", "فایروال")],
+  ];
+  const latest = frames.at(-1),
+    report = health(frames);
+  useEffect(() => {
+    let valid = true;
+    api("devices/" + mcp + "/readings")
+      .then((r: Reading[]) => {
+        if (valid) list(r.filter((x) => x.device === device));
+      })
+      .catch(() => {
+        if (valid) say(t("History unavailable", "تاریخچه در دسترس نیست"));
+      });
+    return () => {
+      valid = false;
+    };
+  }, [mcp, device]);
+  async function act(tool: string) {
+    lock(true);
+    say("");
+    try {
+      if (tool === "sample") {
+        await api("metrics/" + mcp + "/sample", { device, revision });
+        refresh();
+        show("");
+      } else if (tool === "diagnose") {
+        const p = models.find((p) => p.key === model);
+        show(
+          (
+            await api("metrics/" + mcp + "/diagnose", {
+              device,
+              revision,
+              sample: latest?.id,
+              provider: model,
+              priceRevision: p?.revision,
+              lang: t("en", "fa"),
+            })
+          ).text,
+        );
+      } else {
+        const [r] = await api("devices/" + mcp + "/check", {
+          operation: tool,
+          devices: [device],
+        });
+        if (r.error) throw Error();
+        list((old) => [r, ...old.filter((x) => x.tool !== tool)]);
+      }
+    } catch {
+      say(
+        t(
+          "Unavailable. Check scope, model or sample age.",
+          "دسترسی، مدل یا زمان نمونه را بررسی کنید.",
+        ),
+      );
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <div className="op-stack">
+      <div className="row flex-wrap">
+        <h3 dir="auto">{device}</h3>
+        <small>{stamp(latest)}</small>
+        <B variant="outline" onClick={() => target(mcp, device)}>
+          {t("Chat with device", "گفت‌وگو با دستگاه")}
+        </B>
+        {state.role !== "viewer" && (
+          <B disabled={busy} onClick={() => act("sample")}>
+            {t("Sample now", "نمونه‌گیری")}
+          </B>
+        )}
+      </div>
+      <div className="op-kpis">
+        {(["cpu", "memory", "portsUp", "recent", "routes4"] as const).map(
+          (k, i) => (
+            <div key={k}>
+              <small>
+                {
+                  [
+                    "CPU",
+                    "RAM",
+                    t("Ports up", "رابط فعال"),
+                    t("Recent peers", "همتای اخیر"),
+                    "IPv4",
+                  ][i]
+                }
+              </small>
+              <strong dir="ltr">{metric(latest, k)}</strong>
+            </div>
+          ),
+        )}
+      </div>
+      <div className="op-split">
+        <div className="op-list">
+          {tabs.map(([name], i) => (
+            <B
+              key={i}
+              variant="ghost"
+              aria-current={section === i ? "page" : undefined}
+              onClick={() => set(i)}
+            >
+              {name}
+            </B>
+          ))}
+        </div>
+        <section className="op-panel">
+          <h3>{tabs[section][0]}</h3>
+          <output>{busy ? t("Reading…", "در حال خواندن…") : error}</output>
+          {section === 1 && (
+            <dl className="op-facts">
+              {latest?.ports?.map((p) => {
+                const f = latest.flows?.find((r) => r.name === p.name);
+                return (
+                  <div key={p.name}>
+                    <dt>
+                      <bdi>{p.name}</bdi> · {p.type}
+                    </dt>
+                    <dd>
+                      {p.disabled
+                        ? t("Disabled", "غیرفعال")
+                        : p.running
+                          ? t("Up", "فعال")
+                          : t("Down", "قطع")}{" "}
+                      · {f ? [f.rx, f.tx].join(" / ") + " bit/s" : "—"}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+          {section === 6 && (
+            <>
+              {!frames.length && (
+                <p>{t("No samples in 24 hours", "بدون نمونه در ۲۴ ساعت")}</p>
+              )}
+              {frames
+                .slice()
+                .reverse()
+                .map((f) => (
+                  <details key={f.id}>
+                    <summary>
+                      {stamp(f)} · {Object.keys(f.times).length} ✓{" "}
+                      {f.errors.length} ×
+                    </summary>
+                    {Object.entries(f.times).map(([k, v]) => (
+                      <p key={k}>
+                        {k} · {new Date(v).toLocaleTimeString()}
+                      </p>
+                    ))}
+                    {f.errors.join(", ")}
+                  </details>
+                ))}
+            </>
+          )}
+          {section === 7 && (
+            <>
+              <p>
+                {t("Health score", "امتیاز سلامت")} · {report.score ?? "—"}
+              </p>
+              {report.findings.map((f, i) => (
+                <p key={i}>
+                  {f.reason} {f.field}
+                </p>
+              ))}
+              <FieldSelect
+                label={t("Provider", "مدل")}
+                options={models.map((p) => [p.key, p.name])}
+                value={model}
+                onChange={choose}
+              />
+              <B
+                disabled={!latest || busy || !model || state.role === "viewer"}
+                onClick={() => act("diagnose")}
+              >
+                {t("Analyze last 8 samples", "تحلیل ۸ نمونهٔ اخیر")}
+              </B>
+              <p dir="auto">{insight}</p>
+            </>
+          )}
+          {section === 8 && (
+            <p>
+              {t(
+                "This Relay tool catalog does not expose firewall rules.",
+                "فهرست ابزارهای مجاز Relay قوانین فایروال را ارائه نمی‌کند.",
+              )}
+            </p>
+          )}
+          {tabs[section].slice(1).map((tool) => {
+            const r = observations.find((x) => x.tool === tool);
+            return (
+              <div key={tool} className="op-stack">
+                <B variant="outline" disabled={busy} onClick={() => act(tool)}>
+                  {tool}
+                </B>
+                {r && <Chart detail reading={r} />}
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    </div>
+  );
+}

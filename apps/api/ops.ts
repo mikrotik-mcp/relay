@@ -88,3 +88,37 @@ ops.get("/release", async (c) => {
   if (!/^v?\d+\.\d+\.\d+[-.\w]*$/.test(tag_name)) throw Error();
   return c.json({ tag: tag_name });
 });
+import { z } from "zod";
+import { history, allowed } from "../../packages/core/collector";
+import { id, alias } from "../../packages/core/contracts";
+import { hour, frameTime } from "../../packages/core/history";
+
+ops.post("/frames", async (c) => {
+  const scope = c.get("scope");
+  const { key, revision, devices, hours } = z
+    .strictObject({
+      key: id,
+      revision: id,
+      devices: z.array(alias).min(1).max(8),
+      hours: z.number().int().min(1).max(720).default(24),
+    })
+    .parse(await c.req.json());
+  await allowed(scope, key, revision, devices);
+  const end = Date.now();
+  const result = [];
+  for (const device of new Set(devices)) {
+    const all = await history(
+      scope,
+      key,
+      revision,
+      device,
+      end - hours * hour,
+      end,
+      true,
+    );
+    const frames = all.filter((s) => frameTime(s) <= end).slice(-240);
+    result.push({ device, frames, older: all.length > frames.length });
+  }
+  await allowed(scope, key, revision, devices);
+  return c.json(result);
+});

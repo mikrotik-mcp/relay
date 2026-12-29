@@ -22,3 +22,5 @@
 .op-kpis strong{display:block;font-size:18px;font-weight:550;font-variant-numeric:tabular-nums}
 .op-facts{margin:0}.op-facts>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--edge);flex-wrap:wrap}
 .op-facts dd{margin:0;font-variant-numeric:tabular-nums}.op-facts dt{color:var(--sub)}
+.op-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.ops .op-stack>button{max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}

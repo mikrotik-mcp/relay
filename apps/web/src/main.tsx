@@ -1938,7 +1938,7 @@ function App() {
                         {t("Earlier messages", "پیام‌های قبلی")}
                       </B>
                     )}
-                    {firstRun && <OperationsDesk {...{state,go,reload,mcp}} tab="setup" first/>}
+                    {firstRun && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp}} tab="setup" first/>}
                     {!firstRun && !rows.length && (
                       <Welcome
                         key={mcp}
@@ -2625,7 +2625,7 @@ function App() {
                         t("Conversation", "گفت‌وگو")}
                     </h1>
                   )}
-                  {section==="operations" && <OperationsDesk {...{state,go,reload,mcp}} tab={key||"setup"} />}
+                  {section==="operations" && <OperationsDesk target={(id,d)=>{M(id);selectDevice(d);go("chat")}} {...{state,go,reload,mcp}} tab={key||"setup"} />}
                   {section === "approvals" && state.role !== "viewer" && (
                     <Governance {...{ state, mcp, device, reload }} />
                   )}
