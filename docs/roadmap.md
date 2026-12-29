@@ -1,23 +1,18 @@
-# Relay delivery plan
+# Network and automation guide
 
-Each phase requires its own tests and local commit. Live validation is restricted to reads on home-ax3, Netherlands v3 and netherlands-v2. Use disposable fixtures for mutations, delivery and fault injection.
+[All guides](README.md) · [First device check](network.md) · [Connect an MCP](operator.md#apps-and-mcp-connections)
 
-1. Metric history, collection controls, retention and trends.
-2. Live network map, traffic animation, digital twin and tunnel comparisons.
-3. Conditional alerts, anomaly detection, health scores, forecasts and evidence-based diagnosis.
-4. Generative charts and artifacts, branches, council, context, citations, suggestions, canvas, widgets, dashboard builder, heatmap, NOC, palette, split view and picture in picture.
-5. Network replay and historical comparisons.
-6. Visual workflows, templates, chat to agent, teams, schedules, event watchers and reviewed remediation with rollback.
-7. Telegram bot and Mini App, Grafana, Prometheus, webhooks, Kuma, Home Assistant, NetBox and PWA notifications.
-8. Configuration timeline, version comments and drift, impact preview, approvals, audit, privacy and secrets.
-9. Model routing, quotas, fallback, semantic and prompt caching, Ollama, benchmarks and knowledge retrieval.
-10. Voice wake, interruption, charts, spoken reports, memory, floating controls and Tauri.
+[Network history](#1-network-history) · [Network map](#2-network-map) · [Health and alerts](#3-health-and-alerts) · [Studio](#4-studio) · [Replay](#5-replay)
+
+[Workflows](#6-workflows) · [Integrations](#7-integrations) · [Change center](#8-change-center) · [Model routing and knowledge](#9-model-routing-and-knowledge) · [Voice and desktop](#10-voice-and-desktop)
+
+Use a disposable lab to test changes, alert delivery and failure recovery. The verification notes below describe past tests and their limits.
 
 ## 1. Network history
 
 History, replay and dashboard charts start in By sample mode, which spaces readings evenly. By time preserves elapsed time between the first and last readings. Full range includes the entire requested window. Long gaps break the line in all three views. Drag across the chart or focus the slider and use the arrow keys to inspect a reading. The average weights each bucket by its sample count.
 
-Open /network, choose the MCP connection and router and use Sample now. A sample runs eight approved read operations. The underlying MCP may batch interface reads. No sampling runs on page load. Administrators can select up to eight routers and a 5, 15 or 60 minute interval. Set the interval to Off and save to stop. Changing the connection revision invalidates that schedule and isolates old readings. Viewers cannot sample. Manual and scheduled reads share a 20 second minimum interval per router.
+Open **Network history** (`/network`), choose the MCP connection and router and use Sample now. A sample runs eight approved read operations. The underlying MCP may batch interface reads. No sampling runs on page load. Administrators can select up to eight routers and a 5, 15 or 60 minute interval. Set the interval to Off and save to stop. Changing the connection revision invalidates that schedule and isolates old readings. Viewers cannot sample. Manual and scheduled reads share a 20 second minimum interval per router.
 
 The worker expires hourly buckets after 30 days. Reads enforce the cutoff even before cleanup. Short histories preserve individual measurements. Longer histories show up to 240 time buckets with minimum, mean, maximum and count. CSV uses UTC and base units. Failed measurements stay missing. A sum of interface rates can include both an overlay and its underlying link.
 
@@ -25,7 +20,7 @@ Verified with unit, isolated Mongo/MCP and Playwright tests. Two manual samples 
 
 ## 2. Network map
 
-Use Network map inside /network. The map refreshes from stored measurements every 30 seconds. Use Sample now or the existing opt-in schedule for new readings. The selected router fans out to up to five interfaces, with one active on small screens. Select any other interface from the comparison table. Flow direction is based on the larger instantaneous rate. Stale or failed samples stop moving. The 24-hour table shows running observations, transitions between adjacent observations, RX/TX means and passive RTT p95 where provided. No active latency probe runs.
+Open **Network history → Network map**. The map refreshes from stored measurements every 30 seconds. Use Sample now or the existing opt-in schedule for new readings. The selected router fans out to up to five interfaces, with one active on small screens. Select any other interface from the comparison table. Flow direction is based on the larger instantaneous rate. Stale or failed samples stop moving. The 24-hour table shows running observations, transitions between adjacent observations, RX/TX means and passive RTT p95 where provided. No active latency probe runs.
 
 Remote peers require a manual link between two observed ports. These notes are scoped to the Relay login and connection revision. Simulate outage highlights the measured rates at risk on the selected interface and the mapped endpoint. This does not predict alternate routing. No action is dispatched to RouterOS.
 
@@ -45,7 +40,9 @@ Verified threshold transitions, unknown values, deduplication, pause, recovery, 
 
 Open Studio from the chat toolbar or a response. Context shows the recorded request size, previous turn IDs, selected aliases and billed tokens when available. Older runs can lack a manifest. Matching values link numeric statements to evidence for review. A shared value does not establish a causal claim. Follow-up prompts only fill the draft. Branches lets you continue from either side of a fork. Council sends the editable question to the selected API models and asks the first successful model to synthesize at least two responses. Evidence is opt-in. These calls use the existing quota meter and have no tools.
 
-In Overview, choose a router, then Create chart. Check the model, MCP and default router before pressing Generate. Example prompts fill the editor. Enter submits and Shift+Enter adds a line. Try “Compare CPU and memory on all routers over 12 hours” or “وضعیت حسگرها و نمودار تعداد مسیرهای فعال IPv4 را برای هر سه روتر نشان بده”.
+### Generate a dashboard
+
+In **Overview**, choose a router, then **Create chart**. Check the model, MCP and default router before pressing Generate. Example prompts fill the editor. Enter submits and Shift+Enter adds a line. Try “Compare CPU and memory on all routers over 12 hours” or “وضعیت حسگرها و نمودار تعداد مسیرهای فعال IPv4 را برای هر سه روتر نشان بده”.
 
 Generation sends the prompt, available router aliases and allowed measurement schema to the selected provider under the workspace privacy policy. Normal usage limits apply. API models request a dashboard through the `build_dashboard` tool. The interactive owner-only ChatGPT Plan bridge returns a structured plan in its answer. The server validates both formats against the same schema before issuing any read. The demo provider is restricted to the Lab fixture. Errors are visible and never switch providers or silently generate a default CPU chart.
 
@@ -53,17 +50,19 @@ A dashboard can cover up to eight authorized routers on one MCP connection and u
 
 Trends, UTC heatmaps, KPI cards, bars and timestamped tables use 15 measurements across resources, interfaces, traffic, routes and VPN. Windows span 1–720 hours. Named interface rates are supported. These views re-read stored data every 30 seconds. Scoped dashboard samples remain separate from full collections and alert evaluation. Sample now requests one full collection for the selected router. Missing measurements stay blank and older readings are identified. Nine other supported read operations use timestamped snapshots, including sensors, DHCP, identity and configuration drift. Regenerate for a new snapshot. Snapshots expire after 30 days.
 
-Review individual widgets with Edit chart and save the group to Canvas. Canvas also supports Markdown notes, messages and tool results linked to accessible runs. Drag the title, select a widget for resize handles and use Save layout. NOC opens a full-screen display. A widget can open in document picture-in-picture or a popup where supported. Devices opens a split view with chat. Command-Shift-P or Control-Shift-P opens global search.
+### Arrange a Canvas
+
+Review individual widgets with **Edit chart** and save the group to **Canvas**. Canvas also supports Markdown notes, messages and tool results linked to accessible runs. Drag the title, select a widget for resize handles and use Save layout. NOC opens a full-screen display. A widget can open in document picture-in-picture or a popup where supported. Devices opens a split view with chat. Command-Shift-P or Control-Shift-P opens global search.
 
 ## 5. Replay
 
-Network → Replay reads completed samples from the selected connection revision. Pick a router, time window and speed. Play steps through up to 240 actual samples at a time. Earlier loads the preceding page. Pin a baseline before changing pages to keep it for comparison. The map uses only samples available at the cursor within the previous 24 hours. Previously removed manual links are not reconstructed. A missing measurement has no delta. Percentage changes are in percentage points.
+**Network history → Replay** reads completed samples from the selected connection revision. Pick a router, time window and speed. Play steps through up to 240 actual samples at a time. Earlier loads the preceding page. Pin a baseline before changing pages to keep it for comparison. The map uses only samples available at the cursor within the previous 24 hours. Previously removed manual links are not reconstructed. A missing measurement has no delta. Percentage changes are in percentage points.
 
 The boundary test verifies that a sample cannot appear before it finishes. Playback, pinning and the narrow layout passed in Chromium. Real data from all three routers was compared to the map and per-frame CPU readings, including gaps during MCP timeouts. Playback issued GET requests only.
 
 ## 6. Workflows
 
-Agents → Visual workflows starts with a manual template. Choose a router, click a step, edit its branches or drag connections, then preview with the last sample from the previous hour. Missing values stop evaluation. Only a connected acyclic graph of up to 16 steps can be saved. Use Create agent from here on a chat turn to review selected messages before publishing. Team steps run up to four distinct published agents with their own device scopes, usage limits and permissions, then wait for all to succeed. Every execution records its chosen path and report links.
+For a scheduled report, [publish an agent](operator.md#publish-a-report). For conditional steps, open **Agents & schedules → Visual workflows** and start with a manual template. Choose a router, click a step, edit its branches or drag connections, then preview with the last sample from the previous hour. Missing values stop evaluation. Only a connected acyclic graph of up to 16 steps can be saved. Use Create agent from here on a chat turn to review selected messages before publishing. Team steps run up to four distinct published agents with their own device scopes, usage limits and permissions, then wait for all to succeed. Every execution records its chosen path and report links.
 
 Use Run workflow for manual execution. Automatic triggers require an explicit enabled flag. Cron uses the selected time zone. Once uses UTC. Intervals use seconds. Late runs can be skipped after a minute or caught up once within an hour. Event triggers consume the newest matching transition per device and poll interval. Disabling or editing a workflow invalidates previously queued steps. Running agents can finish. Interrupted dispatches are not replayed. A repair can only propose the allowed device identity operation, ending at an explicit Safe Mode review in Approvals. No workflow node can prepare, commit or roll back a change.
 
@@ -83,7 +82,7 @@ Tested local receivers, concurrent alert timestamps, Telegram authentication, mo
 
 ## 8. Change center
 
-Approvals → Change center stores local versions of observed identity, interface type and enabled state, plus the MCP snapshot count and available drift summaries. Pick two versions to compare, add comments or filter audit events. The view shows up to 150 versions per device and connection revision. These records are for comparison and cannot restore a configuration. A failed read is marked unavailable. Preview impact reads the identity and Safe Mode and validates the proposed name against the current tool schema. This is a local plan check, not an execution or a simulation of external dependencies.
+**Approvals → Change center** stores local versions of observed identity, interface type and enabled state, plus the MCP snapshot count and available drift summaries. Pick two versions to compare, add comments or filter audit events. The view shows up to 150 versions per device and connection revision. These records are for comparison and cannot restore a configuration. A failed read is marked unavailable. Preview impact reads the identity and Safe Mode and validates the proposed name against the current tool schema. This is a local plan check, not an execution or a simulation of external dependencies.
 
 Admins can set proposal lifetime and require a second authorized operator on chat identity changes before the initiator can continue. Safe Mode preparation still has its own commit and rollback stages. Vault rotation replaces the locally encrypted provider or MCP credential, invalidates the revision and removes shared copies. It does not change the credential at the upstream service.
 
@@ -93,7 +92,7 @@ Fixture tests covered independent approval, expiry, rotation, scope, missing dat
 
 ## 9. Model routing and knowledge
 
-In Settings → AI & knowledge, opt into routing simple and complex prompts to approved models. Eligible text chats can try a fallback on quota, timeout, network or server errors before output or tool execution. Each attempt checks its policy and budget. Changes, voice, file, Plan and scheduled runs stay on their original path. [OpenAI](https://ai-sdk.dev/providers/ai-sdk-providers/openai) and [Anthropic](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) prompt cache hits depend on the provider. The short-lived answer cache covers standalone definitions only and separates device, profile revision, sources and policy.
+In **Settings → AI & knowledge**, opt into routing simple and complex prompts to approved models. Eligible text chats can try a fallback on quota, timeout, network or server errors before output or tool execution. Each attempt checks its policy and budget. Changes, voice, file, Plan and scheduled runs stay on their original path. [OpenAI](https://ai-sdk.dev/providers/ai-sdk-providers/openai) and [Anthropic](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic) prompt cache hits depend on the provider. The short-lived answer cache covers standalone definitions only and separates device, profile revision, sources and policy.
 
 Import reviewed RouterOS and organization documents as text or Markdown or save a reviewed chat report. Retrieval uses local vocabulary matching by default. For local embeddings allow the [Ollama](https://docs.ollama.com/openai) or LM Studio OpenAI-compatible endpoint in PROVIDER_URLS, register the provider, choose an embedding model and reindex. The address must be reachable from the API container. Retrieved passages can be sent to the selected chat model.
 

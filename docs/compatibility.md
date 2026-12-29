@@ -1,5 +1,7 @@
 # Compatibility matrix
 
+The matrix records versions tested in the original lab. For the current pins, see the [root manifest](../package.json), [web manifest](../apps/web/package.json) and [lockfile](../bun.lock). The current workspace uses BullMQ 6.9.4 and AI SDK 7.1.22.
+
 Local verification on macOS ARM64, Bun 1.5.0, Docker Engine 29.10.2, Compose 5.8.1. The Linux application container uses oven/bun:1.5.0. The final image uses a production-only frozen install with the web workspace excluded. Vite builds static assets in a separate stage. The runtime excludes Playwright, shadcn and the web router. Optional peers from the Prisma CLI graph still bring Vite and TypeScript into the image. See the pinned workspace manifests and bun.lock for every package.
 
 | Layer | Version | Evidence |

@@ -1,5 +1,7 @@
 # Operating Relay
 
+[All guides](README.md) · [Real services](#real-services) · [Recovery](#review-and-recovery) · [Voice](#voice-agent)
+
 ## Boundaries and credentials
 
 Keep this preview on a private host. The generated owner has an Argon2 password hash. The demo uses a loopback HTTP origin. Set the exact HTTPS origin behind a trusted reverse proxy for remote use. Preserve Host, Origin and WebSocket upgrade headers and disable proxy buffering for server-sent events. Keep the two database passwords and the random 32-byte MASTER_KEY in deployment secrets. Keep .env out of images, Git, screenshots and logs.
@@ -21,6 +23,12 @@ Drag the divider or focus it and press the arrow keys to resize the conversation
 The list shows up to 100 characters of the latest prompt on each conversation’s active branch. Hide it before screen sharing if your prompts contain private details. Open a row’s **…** menu to rename or manage the conversation. **Archive** shows archived chats.
 
 In chat, use **Network context** in the top bar to inspect the selected router. Finished replies keep charts visible. Expand **Run details** to inspect the tool calls and their results. In the message bar, **+** opens the attachment, mention and skill menu, **@** selects routers or tools, the waveform opens **Voice Agent**, and the microphone dictates text.
+
+### Account context
+
+Open **Settings → Profile** to check your username and role. In **Instructions**, review the workspace policy before saving **Personal defaults**. Use **Chat instructions** for a request that belongs to a single conversation. For example, set a personal preference for English labels and ask for a Persian summary in one chat. Instructions cannot grant access to new devices or operations.
+
+Administrators can change workspace instructions and account permissions in **Workspace**. After editing a shared connection, review grants before scheduling another run.
 
 ## Providers and MCP servers
 
@@ -52,6 +60,40 @@ Select an app to edit, test, disable or remove it. Editing revokes existing memb
 
 Relay uses icons advertised in MCP initialization metadata. HTTPS icons on public hosts and inline image data are limited to 256 KiB. Relay never sends server credentials to the logo host. Icons are cached privately for an hour in the browser and up to 24 hours in Redis per account and connection revision. An explicit test refreshes the icon. For STDIO, test the connection to populate the cache. Viewing Apps never launches a local process to retrieve its logo.
 
+### Provider models
+
+Allow the exact provider URL in `PROVIDER_URLS` for the web and worker containers. For Sotoon use `https://api.intelligence.sotoon.ir/v1`, the OpenAI-compatible protocol and `google/gemini-4-neon` as the default. Store the API key through **Settings → Providers → Custom provider**. Use **Test** to refresh the model catalog. Search by model or provider in the chat header on desktop or the composer on mobile. Router endpoints have their own **Settings → MCP servers** page. Catalog availability does not guarantee that each model accepts chat, tools or attachments. Check the selected provider before sending router evidence.
+
+Each turn records the selected model. Catalog choices expire on profile revision changes. Other models have unknown prices and context limits, so workspaces with spending caps require separately priced profiles. Scheduled agents use the profile default. The activity panel replays observable stages, tool results and decisions. Private reasoning text is discarded.
+
+### Local subscriptions and chat titles
+
+The owner can use [ChatGPT through Codex](https://developers.openai.com/codex/auth/) with Relay on a loopback HTTP origin. Run the following in the project directory on the host with the current Codex CLI, Bun and the local portal's `.env`. Select **Sign in with ChatGPT** during login.
+
+```sh
+codex login
+bun run subscription
+```
+
+Leave the process running. In **Settings → Providers → ChatGPT** check the connection, enable **ChatGPT Plan**, then choose a model under **ChatGPT** in the model picker. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+
+Relay reads the signed-in account’s visible models and supported reasoning levels and speeds from Codex. The picker saves these choices per model in this browser. Standard speed is the default. Fast and Ultrafast can consume more of your plan. Run details show the model, reasoning level and speed used for each message. On macOS, the connector prefers the CLI bundled with ChatGPT, then falls back to the CLI on PATH. Set `RELAY_CODEX_BIN` to an executable path to choose a specific installation.
+
+Hover or tap the ChatGPT ring in the sidebar for the account name, remaining limits and reset countdowns. The eye shows the full email and plan. Refresh reads the current limits. The chart opens **Usage**. While the app is visible it checks every five minutes. The host uses [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Only the local owner can request these details while the plan is enabled. Account details stay out of chat messages and are not saved to the database. Restart the host connector after updating Relay.
+
+Only interactive text and selected read-only checks are supported. Conversation context and returned evidence go to the selected provider. The CLI returns completed responses, so text appears together. Attachments, changes and scheduled agents require an API profile. Usage counts against the signed-in plan. A workspace cost cap rejects unpriced models.
+
+To read saved metrics from within [Claude Code](https://code.claude.com/docs/en/mcp), sign in using Claude Code's own flow. Register this project-local tool once in the project directory.
+
+```sh
+claude mcp add --scope local --transport stdio relay-portal -- "$(which bun)" --cwd "$PWD" scripts/claude-mcp.ts
+claude mcp get relay-portal
+```
+
+Ask Claude Code to use `relay_resources`. It reads the local portal using the owner account and returns only temporary router numbers, timestamps and sampled CPU and memory percentages. It cannot refresh routers. Remove with `claude mcp remove --scope local relay-portal`. [Anthropic's credential rules](https://code.claude.com/docs/en/legal-and-compliance) prevent offering a Claude.ai login in Relay. Use an Anthropic API profile for Claude as an in-portal model.
+
+New interactive chats without a supplied name use one extra metered request after the first successful turn. The same model receives a clipped question and answer with tools disabled. The title is saved with the chat. Renaming a chat invalidates pending titles. Use **Generate title with AI** in chat management to retry or retitle a previous chat. Old chats are never bulk-submitted.
+
 ## Real services
 
 Set DEMO=false and recreate the web and worker containers after changing deployment variables. Existing demo history remains in its original database. Use a separate deployment and new secrets for real data.
@@ -76,9 +118,23 @@ Chat can propose only set_system_identity. Keep one stable alias per physical de
 - Incident search defaults off. Enable it in the workspace policy only with permission to access historical calls. An admin can search one selected device in Devices. Queries go to MCP. Results contain bounded historical metadata for verified device matches. Shared cases, private inputs and task transcripts are excluded.
 - For a monthly per-member USD ceiling, declare the actual provider context ceiling and integer USD rates per million tokens. Each provider request reserves that full input ceiling and the requested maximum output. Reported usage settles the reservation once. Unknown charges retain the reservation. Missing prices or context bounds block capped requests. Unpriced previous activity can block later capped requests in the same UTC month. The limits use the configured price and cannot enforce an external invoice. Set provider hard limits independently. Usage totals and the streamed CSV cover the entire selected UTC date range. Individual records load in pages of 150. Group by day, month, model, provider or agent version. A blank cost stays unavailable even if other rows have prices.
 
-The single-use decision expires after three minutes. The portal checks risk, identity, schema, user, device, grant and Safe Mode again. A verified result requires an independent read. A waiting upstream approval is a separate state. Complete review in the upstream system. A second active operator or admin with a device grant can acknowledge the dashboard request in Approvals. Only the original requester can continue once. An interactive form is bound to the displayed device and operation. Do not resend a pending or ambiguous change. For an unknown outcome select **Read current identity**, compare evidence and consult scoped upstream call history. A matching read alone does not establish who applied the change. A process crash can leave a conflict lock. Investigate with the operator before any manual lock removal. Create a fresh proposal to revert a confirmed change. The portal cannot guarantee exactly-once router effects.
+Check the expiry time on each single-use decision before you act. The portal checks risk, identity, schema, user, device, grant and Safe Mode again. A verified result requires an independent read. A waiting upstream approval is a separate state. Complete review in the upstream system. A second active operator or admin with a device grant can acknowledge the dashboard request in Approvals. Only the original requester can continue once. An interactive form is bound to the displayed device and operation. Do not resend a pending or ambiguous change. For an unknown outcome select **Read current identity**, compare evidence and consult scoped upstream call history. A matching read alone does not establish who applied the change. A process crash can leave a conflict lock. Investigate with the operator before any manual lock removal. Create a fresh proposal to revert a confirmed change. The portal cannot guarantee exactly-once router effects.
 
-The worker scans due records every five seconds using a BullMQ scheduler. MongoDB records a unique nominal UTC occurrence and advances the due date in one transaction. Runs over 60 seconds late are skipped and the cursor advances past the backlog. A stopped agent or revoked connection yields a denied occurrence. Cron follows cron-parser 5.12.0 and IANA zone rules. Inspect the next five results before activation, especially around missing or repeated local hours. The fixture verifies 23- and 25-hour intervals for an 08:00 job. In America/New_York in 2026 a missing 02:30 shifts to 03:30 and a repeated 01:30 runs at the first occurrence only. Portal jobs create no scripts or upstream schedules. A worker rechecks claims after 15 seconds, uses the original run ID and skips expired occurrences. Published versions of a group share a two-minute lease to prevent overlap.
+## Schedules
+
+### Publish a report
+
+1. Open **Agents & schedules → Report builder**. Choose a provider and MCP connection, name the agent and select up to eight authorized routers. When starting from a chat, check **Select chat context** before including messages.
+2. Describe the report. Try “List CPU and free memory by router. Flag missing measurements.” Pick **Health** for resources and sensors, **CPU and interfaces** for a link review or let a tool-capable model choose reviewed reads.
+3. Choose **Brief**, **Table** or **Changes only**. Set a time limit and output token budget. Check the maximum estimated cost. An unknown price can block the run under a workspace budget.
+4. Choose **Publish agent**, then **Run** on the saved version. Open the report and compare its evidence with the selected devices before scheduling it.
+5. Use **Revise** to publish another version or **Duplicate** for a separate agent. **Pause** suspends the selected agent. **Archive group** moves the group out of the active list. Restoring it leaves it paused.
+
+### Schedule a version
+
+Choose **Schedule** on the version you reviewed. Select a repeat mode, enter the expression and time zone, then **Preview**. Check the next occurrences before you **Activate**. Use **Run now** for a manual check and **Pause** to stop that schedule. Review [workflow triggers](roadmap.md#6-workflows) separately. Check notifications and usage after the first scheduled report.
+
+The worker scans due records every five seconds using a BullMQ scheduler. MongoDB records a unique nominal UTC occurrence and advances the due date in one transaction. Runs over 60 seconds late are skipped and the cursor advances past the backlog. A stopped agent or revoked connection yields a denied occurrence. Cron follows cron-parser 5.12.1 and IANA zone rules. Inspect the next five results before activation, especially around missing or repeated local hours. The fixture verifies 23- and 25-hour intervals for an 08:00 job. In America/New_York in 2026 a missing 02:30 shifts to 03:30 and a repeated 01:30 runs at the first occurrence only. Portal jobs create no scripts or upstream schedules. A worker rechecks claims after 15 seconds, uses the original run ID and skips expired occurrences. Published versions of a group share a two-minute lease to prevent overlap.
 
 ## Retention and restore
 

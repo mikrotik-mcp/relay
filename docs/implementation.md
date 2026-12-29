@@ -1,5 +1,7 @@
 # Implementation checkpoints
 
+These notes track specific builds and lab runs. For current instructions use the [feature index](README.md) and [verification guide](development.md#development-and-verification).
+
 The portal is a runnable self-hosted preview. The next release gate is an isolated authenticated end-to-end run against the intended provider and a dedicated SSH lab. Keep device changes disabled until ownership and recovery are verified. The working directory started with IDE metadata and a Python virtual environment. Both were left intact. Upstream was inspected read-only. The app is separate from the MCP checkout.
 
 ## 1. Foundation and first chat
@@ -47,7 +49,7 @@ The portal is a runnable self-hosted preview. The next release gate is an isolat
 - [x] Authenticated microphone relay, final-only utterances, partial transcript display, local speech synthesis when installed, mute/end/reconnect and text fallback. Browser tests load the real TinyASR model and explicitly select the simulated engine for conversation fixtures.
 - [x] Incremental sentence playback, interruption cancellation, deduplicated final transcript IDs and STT session duration. Chromium exercises microphone denial and a simulated spoken confirmation that never authorizes a write.
 - [ ] Verify Persian and English Vosk recognition, local speaker playback, acoustic echo and reconnect on hardware. Browser TTS playback time is unmetered.
-- [x] Docker startup, migration, probes, local checks and document, blob and Redis restore rehearsal. See README for commands and operator.md for recovery.
+- [x] Docker startup, migration, probes, local checks and document, blob and Redis restore rehearsal. See [development](development.md) for commands and [operations](operator.md) for recovery.
 - [x] Separate build and filtered production stages. Smoke-tested a non-demo container against the isolated database and confirmed authentication, cross-origin rejection and fixture isolation.
 - [ ] No production certification. Remote CI has not run. A single replica member does not provide high availability. Recovery on an independent host and encryption key rotation remain untested.
 
@@ -69,7 +71,7 @@ Tests use synthetic data only. The disposable Compose project uses a different o
 | sh scripts/restore-check.sh | Exit 0, all collection contents and counts matched, blob archive compared and Redis AOF replay verified |
 | bun scripts/upstream.ts with isolated npm package | Exit 0, MCP 7.21.2 initialized and 13 tools listed |
 
-The commands below supplement the exact setup and test commands in [README](../README.md).
+The commands below supplement the exact setup and test commands in [development](development.md).
 
 | Command | Result |
 | --- | --- |
