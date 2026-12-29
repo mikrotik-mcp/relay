@@ -34,11 +34,12 @@ RUN mkdir -p /app/.data && chown bun:bun /app/.data
 COPY compose.yml compose.prod.yml relay /opt/relay/
 ARG VERSION=dev
 ARG REVISION=unknown
-LABEL org.opencontainers.image.title="Relay" \
+LABEL org.opencontainers.image.title="MikroTik MCP Relay" \
       org.opencontainers.image.description="Self-hosted MikroTik chat, diagnostics and automation" \
       org.opencontainers.image.source="https://github.com/mikrotik-mcp/relay" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.revision="${REVISION}"
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.authors="Ali Torki"
 USER bun
 EXPOSE 4391
 CMD ["bun","apps/api/server.ts"]

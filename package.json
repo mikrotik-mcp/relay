@@ -1,5 +1,5 @@
 {
-  "name": "mikrotik-chat-portal",
+  "name": "@usex/mikrotik-mcp-relay",
   "private": true,
   "type": "module",
   "workspaces": [
