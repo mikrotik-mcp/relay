@@ -216,3 +216,20 @@ test("disposable second factor enrollment and replay check", async ({
   expect((await post("login", { login, code })).status()).toBe(401);
   await ctx.close();
 });
+test("mobile keeps only anonymous samples when offline", async ({ page }) => {
+  test.skip(!process.env.RELAY_REPLAY, "recorded samples required");
+  await page.goto("/operations/mobile");
+  await page.getByRole("button", { name: "Save offline" }).click();
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.context().setOffline(true);
+  try {
+    await page.goto("/network");
+    await expect(page.locator("article")).toHaveCount(3);
+    await expect(page.locator("body")).not.toContainText("home-ax3");
+    await page.getByRole("button", { name: "Erase copy" }).click();
+    await expect(page.locator("article")).toHaveCount(0);
+  } finally {
+    await page.context().setOffline(false);
+  }
+});

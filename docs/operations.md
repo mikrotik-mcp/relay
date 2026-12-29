@@ -93,3 +93,7 @@ Review a completed chat answer, record a lesson, and optionally separate require
 ## 22. Public snapshots
 
 Create an API integration in Settings → Integrations. Choose the permitted devices and copy the token once. Use HTTPS. The base path is /bridge/{key}/v1. GET /snapshot and POST /mcp (network_snapshot) use Authorization: Bearer <secret>. See [OpenAPI](openapi.json) and the [TypeScript](../sdk/relay.ts) and [Python](../sdk/relay.py) clients. Connect to /stream over WSS, sending Bearer <secret> as the first text frame within five seconds. Each update checks authorization again at 30-second intervals. All transports share 60 reads/minute per integration and the bridge's aggregate limit. Remove access in Integrations. All three expose stored readings from the last hour and cannot execute commands.
+
+## 23. Mobile and offline
+
+Open Operations → Mobile and add Relay to the home screen over HTTPS or localhost. Set up passkeys and Web Push or open Chat to start voice. Save offline opts in on this browser only. The offline screen displays the last numbered CPU and RAM readings for the selected page of devices for up to 24 hours after sampling. Anyone using the browser can see them. The offline page discards expired copies on access. Erase or sign out to remove the copy. Only a static offline page and its assets are cached. No offline commands or chat queue.
