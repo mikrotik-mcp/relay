@@ -1,6 +1,6 @@
 # Relay documentation
 
-[Quickstart](../README.md#quickstart) · [API](api.md) · [Development](development.md) · [Troubleshooting](development.md#troubleshooting)
+[Docker installation, upgrades and backups](docker.md) · [Quickstart](../README.md#quickstart) · [API](api.md) · [Development](development.md) · [Troubleshooting](development.md#troubleshooting)
 
 **New here?** Start with [two synthetic routers](network.md#compare-devices). Ask the same question in [chat](chat.md#first-conversation), then inspect the evidence. When those agree, [connect your own server](operator.md#real-services).
 

@@ -9,7 +9,8 @@
 Compare devices, trace answers to tool calls and build dashboards in English or Persian.</p>
 
 <p align="center">
-  <a href="#quickstart">Quickstart</a> ·
+  <a href="#docker-production">Docker</a> ·
+  <a href="#quickstart">Demo</a> ·
   <a href="#connect-your-routers">Routers</a> ·
   <a href="docs/README.md">Guides</a> ·
   <a href="docs/api.md">API</a> ·
@@ -20,7 +21,45 @@ Relay is a self-hosted web app. It connects your chosen model to an external Mik
 
 **Preview** · Run the built-in lab without a router or API key. Live connections require your own credentials. Review the [deployment limits](docs/implementation.md) before using real infrastructure.
 
+## Docker production
+
+[**Get Relay on Docker Hub**](https://hub.docker.com/r/alimaster/mikrotik-relay) · Linux AMD64 + ARM64 · [Installation and recovery guide](docs/docker.md)
+
+Run these commands in a new directory with Bash, Docker Compose 2.24.4+, OpenSSL and tar. The image includes the [controller](relay) and both Compose files. No Git checkout or local build is required.
+
+```bash
+image=alimaster/mikrotik-relay:0.1.0
+docker pull "$image" &&
+docker run --rm --network none --entrypoint cat "$image" /opt/relay/relay > relay &&
+chmod +x relay && ./relay install 0.1.0
+```
+
+Open **[localhost:4391](http://localhost:4391)**. Sign in as `owner` using `OWNER_PASSWORD` in `~/.local/share/relay/production/.env`. The installer prints the settings path if you use a custom data directory. Keep this file private. The production stack starts with the demo disabled and its own database.
+
+**Run `./relay` for the interactive menu.** Already cloned the repository? Start here and choose **Install** to use `latest`.
+
+```text
+  ◉───╮   R E L A Y   / relay-production
+  ╰───◉   Docker control
+
+  DEPLOY              OPERATE              DATA
+  1  Install          3  Status            7  Backup
+  2  Upgrade          4  Start             8  Remove (keep data)
+  0  Exit             5  Stop              9  Logs
+                      6  Restart
+```
+
+| Command | Result |
+| --- | --- |
+| `./relay status` | Check the pinned image, port and service health |
+| `./relay upgrade` | Pull `latest`, take a cold backup if the digest changed, then migrate and start |
+| `./relay remove` | Remove containers and network. `./relay start` brings your data back |
+
+For an occupied port, use `RELAY_PORT=4492 ./relay install` on first launch. For remote access, configure [HTTPS and your public origin](docs/docker.md#remote-access) first. Review [deployment limits](docs/implementation.md) before connecting infrastructure.
+
 ## Quickstart
+
+**Local demo from source** · This separate stack uses synthetic routers. Choose another port for production if running both.
 
 You need Git, a POSIX shell, OpenSSL and Docker Compose with `--wait` support. Keep port `4391` free. Docker builds the web app and worker from one image.
 
@@ -61,7 +100,7 @@ MCP_URLS=http://127.0.0.1:8000/mcp
 PROVIDER_URLS=https://api.intelligence.sotoon.ir/v1
 ```
 
-1. Set these values in that deployment’s `.env` before startup. For a running stack, apply them with `docker compose up -d --force-recreate web worker`.
+1. Set these values in that deployment’s `.env` before startup. Apply them with `./relay restart` for the controller, or `docker compose up -d --force-recreate web worker` for source deployments.
 2. In **Apps → Add custom**, choose **Streamable HTTP**. Enter the exact MCP URL, scoped credential and allowed device aliases. Test and save. In **Devices**, use **Check access** and read one router.
 3. In **Settings → Providers**, add the matching adapter and key. For Sotoon, use **Custom provider** with the OpenAI-compatible adapter and `google/gemini-4-neon`. Test the connection and select a tool-capable model in chat.
 
