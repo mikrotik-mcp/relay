@@ -77,3 +77,7 @@ Use Cmd/Ctrl Shift P everywhere or Cmd/Ctrl K outside chat. Chat retains its sid
 ## 18. Time machine
 
 Choose a completed sample from the latest 240 within 30 days. See the latest measurements, prior alerts, configuration drift records and the historical port map. Only links still known and declared by the selected time can appear. Click Traffic history on the selected router to see recorded rates. The model question uses up to eight completed samples and 20 preceding events for the original selected device. Imported local log files are not retained.
+
+## 19. Investigation team
+
+Choose the provider for each role and a request cap. Capacity, routing and VPN review separate numeric projections of the same six recent observations in parallel. Each receives the same user question. The optional fourth request sends successful reviews to the first provider for reconciliation. Workspace cost controls still apply. No specialist receives router tools.
