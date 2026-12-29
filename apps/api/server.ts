@@ -18,7 +18,7 @@ import {
   planKey,
 } from "../../packages/core/subscription";
 import { upgradeWebSocket } from "@hono/bun";
-import { usage, dates, range } from "./usage";
+import { usage, dates, range, usageAgent, agentFilter } from "./usage";
 import { discover } from "../../packages/core/discovery";
 import { ObjectId } from "mongodb";
 import { incidents } from "../../packages/core/incidents";
@@ -959,10 +959,11 @@ const cursor = z
 app.get("/api/usage", usage);
 app.get("/api/history", async (c) => {
   const scope = c.get("scope");
-  const { kind, before, q, from, to } = z
+  const { kind, before, q, from, to, agent } = z
     .strictObject({
       ...range,
       kind: z.enum(["chat", "usage"]),
+      agent: usageAgent,
       before: cursor,
       q: z.string().max(120).default(""),
     })
@@ -972,6 +973,7 @@ app.get("/api/history", async (c) => {
   const filter = {
     scope,
     kind,
+    ...(kind === "usage" ? agentFilter(agent) : {}),
     ...dates(from, to),
     ...(before ? { _id: { $lt: new ObjectId(before) } } : {}),
   };

@@ -125,17 +125,3 @@
 .file-items[data-grid=true] a{flex-direction:column;gap:14px}
 .file-items[data-grid=true] a svg{width:44px;height:44px;stroke-width:1.4;color:var(--sub)}
 .file-items[data-grid=true] button{position:absolute;inset-block-start:4px;inset-inline-end:4px}
-.usage-overview{display:grid;grid-template-columns:1fr minmax(0,1.8fr);gap:38px;align-items:center;padding:26px 0}
-.usage-overview>div{min-width:0}
-.usage-overview strong{font-size:clamp(26px,4cqw,42px);font-weight:600;line-height:1.2}
-.usage-overview dl{margin-top:24px}
-.usage-overview dl div{display:flex;gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--edge);font-size:14px}
-.usage-overview dt:before{content:"";display:inline-block;width:8px;height:8px;background:#d85587;border-radius:50%;margin-inline-end:8px}
-.usage-overview dl div:nth-child(2) dt:before{background:#c78beb}
-.usage-overview dl div:nth-child(3) dt:before{background:var(--rx)}
-.usage-plot{display:flex;min-width:0;gap:6px;overflow:auto;height:232px;background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),var(--edge) calc(25% - 1px) 25%);margin-top:18px}
-.usage-plot>div{display:flex;flex:1 0 84px;align-items:center;justify-content:flex-end;gap:6px;flex-direction:column;min-width:0;font-size:13px}
-.usage-plot small{font-size:12px;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.usage-plot i{background:#d85587;width:14px;border-radius:4px 4px 0 0;min-height:2px}
-.usage-plot>div:hover i{background:#c78beb}
-@container(max-width:720px){.usage-overview{grid-template-columns:1fr;gap:18px}}

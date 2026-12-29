@@ -168,6 +168,7 @@ const Skills = lazy(async () => ({
   default: (await import("./skills")).Skills,
 }));
 const Apps = lazy(() => import("./apps").then((m) => ({ default: m.Apps })));
+const Usage = lazy(() => import("./usage"));
 const Settings = lazy(async () => ({
   default: (await import("./settings")).Settings,
 }));
@@ -303,6 +304,7 @@ function App() {
   const [login, L] = useState("owner"),
     [password, W] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
+  const [usageBar, setUsageBar] = useState<HTMLDivElement | null>(null);
   const [compose, openCompose] = useState(false);
   const [memo, setMemo] = useState<Memo>();
   const allowNotes = state?.role === "admin" && state.policy.memory;
@@ -1907,7 +1909,8 @@ function App() {
                   </B>
                 </>
               ) : null}
-              {!settings && section !== "apps" && state.demo && (
+              {section === "usage" && <div className="usage-bar" ref={setUsageBar} />}
+              {!settings && section !== "apps" && section !== "usage" && state.demo && (
                 <small className="tag">
                   {mcp && mcp !== "lab"
                     ? provider === "demo"
@@ -2907,7 +2910,8 @@ function App() {
                         }}
                       />
                     )}
-                    {["devices", "settings", "usage"].includes(section) && (
+                    {section === "usage" && <Usage {...{ state, plan, reload, usageBar }} />}
+                    {["devices", "settings"].includes(section) && (
                       <Settings
                         key={section === "devices" ? mcp : section}
                         plan={plan}

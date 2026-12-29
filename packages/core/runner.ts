@@ -882,6 +882,7 @@ async function generate(
           "data.input": inputTokens ?? null,
           "data.output": outputTokens ?? null,
           "data.cached": part.usage.inputTokenDetails.cacheReadTokens ?? null,
+          "data.cacheWrite": part.usage.inputTokenDetails.cacheWriteTokens ?? null,
           "data.ms": Date.now() - started,
           "data.first": first ?? null,
         });

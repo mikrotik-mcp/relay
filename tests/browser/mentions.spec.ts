@@ -158,6 +158,8 @@ test("AffectUI dates and MCP alias chips work in dark mode without saving change
   await page.locator(".mention-trigger").waitFor();
   await page.evaluate(() => (localStorage.theme = "dark"));
   await page.goto("/usage");
+  await page.getByLabel("بازه مصرف").click();
+  await page.getByRole("option", { name: "دلخواه" }).click();
   await page.locator(".ui-dpkc__trigger").first().click();
   await page
     .locator(".ui-dpkc__day[aria-current=date]:visible")

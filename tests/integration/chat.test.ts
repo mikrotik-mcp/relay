@@ -59,6 +59,19 @@ test("Persian evidence, idempotency, scoped event replay, plain chat", async () 
     totals.find((r: { _id: string }) => r._id === "relay-lab").unknown,
   ).toBeGreaterThanOrEqual(2);
   expect(await api("usage?from=1990-01-01&to=1990-01-02")).toEqual([]);
+  const report = await api("usage?group=dashboard");
+  const count = (rows: { n: number }[]) =>
+    rows.reduce((sum, row) => sum + row.n, 0);
+  expect(report.sessions).toBeGreaterThan(0);
+  expect(report.user).toBeGreaterThanOrEqual(report.assistant);
+  expect(report.assistant).toBeGreaterThan(0);
+  for (const rows of [report.model, report.daily, report.agent, report.skill])
+    expect(count(rows)).toBe(count(totals));
+  expect((await api("usage?group=dashboard&agent=missing")).daily).toEqual([]);
+  expect((await api("history?kind=usage&agent=missing")).items).toEqual([]);
+  expect(
+    (await api("usage?group=dashboard&agent=direct")).daily.length,
+  ).toBeGreaterThan(0);
   const csv = await fetch(origin + "/api/usage?csv=1", { headers: { cookie } });
   expect(csv.headers.get("content-disposition")).toContain("usage.csv");
   expect(await csv.text()).toContain("relay_lab");

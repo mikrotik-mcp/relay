@@ -1,9 +1,8 @@
-import { FileLibrary, UsageSummary } from "./library";
+import { FileLibrary } from "./library";
 import { PreferencesPanel } from "./preferences-panel";
 import type { Preferences } from "./preferences";
 import { Devices } from "./devices";
 import { SpeechSettings } from "./speech";
-import { DatePicker } from "@/components/affect/date-picker";
 import { Card } from "@/components/affect/card";
 import { Badge } from "@/components/affect/badge";
 import { ServerList } from "./apps";
@@ -15,10 +14,9 @@ import Intelligence from "./intelligence";
 import type { Selection } from "./provider-choice";
 import { CodeBlock } from "@/components/affect/code-block";
 import { Button as AffectButton } from "@/components/affect/button";
-import { Meter } from "./visuals";
 import { Admin } from "./admin";
-import { useEffect, useState } from "react";
-import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
+import { useState } from "react";
+import { api, Button as B, Input, useLang, type State } from "./ui";
 import { policy } from "../../../packages/core/catalog";
 export function Settings({
   plan,
@@ -58,44 +56,6 @@ export function Settings({
   const t = useLang();
 
   const [instructions, I] = useState(state.instructions);
-  const [from, From] = useState(""),
-    [to, To] = useState(""),
-    [group, Group] = useState("day");
-  const [usage, Ledger] = useState<State["usage"]>(state.usage);
-  const [nextPage, NextPage] = useState("");
-  const [totals, Totals] = useState<
-    { _id: string; n: number; cost: number; unknown: number; audioMs: number }[]
-  >([]);
-  const period = new URLSearchParams({ from, to }).toString();
-  useEffect(() => {
-    let active = true;
-    if (section === "usage") {
-      Ledger([]);
-      Totals([]);
-      NextPage("");
-      if (from && to && from > to) return;
-      Promise.all([
-        api("history?kind=usage&" + period),
-        api("usage?group=" + group + "&" + period),
-      ]).then(([page, summary]) => {
-        if (active) {
-          Ledger(page.items);
-          NextPage(page.next);
-          Totals(summary);
-        }
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [state, section, group, period]);
-  const format = (micros: number) =>
-    new Intl.NumberFormat(document.documentElement.lang, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 6,
-    }).format(micros / 1e6);
-
   if (section === "devices")
     return (
       <Devices
@@ -107,156 +67,6 @@ export function Settings({
           setChanges(false);
         }}
       />
-    );
-  const largest = totals.reduce((high, row) => Math.max(high, row.n), 1);
-  if (section === "usage")
-    return (
-      <div className="stack usage">
-        {state.subscription?.online && state.subscription.enabled && (
-          <PlanCard plan={plan} />
-        )}
-        <section className="sheet stack">
-          <h2>
-            {t("Requests this month", "درخواست‌های این ماه")}
-            <bdi dir="ltr">
-              <strong>{state.requests.toLocaleString("en-US")}</strong> /{" "}
-              {state.policy.limit.toLocaleString("en-US")}
-            </bdi>
-          </h2>
-          <Meter value={state.requests} limit={state.policy.limit} />
-          <p role="status">
-            {t("Monthly estimates and holds", "برآورد و رزرو ماهانه")} ·{" "}
-            {state.unpriced ? t("Unknown", "نامشخص") : format(state.micros)}{" "}
-            {state.policy.cap != null && (
-              <>
-                / {format(state.policy.cap)}{" "}
-                {state.micros >= state.policy.cap * 0.8 &&
-                  t("Budget warning", "هشدار بودجه")}
-              </>
-            )}
-          </p>
-          {state.requests >= state.policy.limit * 0.8 && (
-            <p role="status">
-              {t(
-                "Monthly request limit approaching or reached",
-                "نزدیک سقف ماهانه یا در سقف مجاز",
-              )}
-            </p>
-          )}
-        </section>
-        <div className="row toolbar">
-          {[
-            { label: t("From", "از"), date: from, set: From },
-            { label: t("To", "تا"), date: to, set: To },
-          ].map(({ label, date, set }) => (
-            <DatePicker
-              key={label}
-              label={label}
-              placeholder={t("Choose date", "انتخاب تاریخ")}
-              locale={t("en-US", "fa-IR-u-ca-gregory")}
-              value={date ? new Date(date + "T12:00:00") : null}
-              onChange={(d) =>
-                set(
-                  [
-                    d.getFullYear(),
-                    String(d.getMonth() + 1).padStart(2, "0"),
-                    String(d.getDate()).padStart(2, "0"),
-                  ].join("-"),
-                )
-              }
-            />
-          ))}
-          {(from || to) && (
-            <B
-              variant="ghost"
-              onClick={() => {
-                From("");
-                To("");
-              }}
-            >
-              {t("Clear dates", "پاک کردن تاریخ‌ها")}
-            </B>
-          )}
-          <Pick
-            label={t("Group by", "گروه‌بندی")}
-            options={[
-              ["day", t("Day", "روز")],
-              ["month", t("Month", "ماه")],
-              ["model", t("Model", "مدل")],
-              ["provider", t("Provider", "سرویس")],
-              ["agent", t("Agent version", "نسخه عامل")],
-            ]}
-            value={group}
-            set={Group}
-          />
-          <B
-            disabled={!totals.length}
-            onClick={() => location.assign("/api/usage?csv=1&" + period)}
-          >
-            CSV
-          </B>
-        </div>
-        {totals.length > 0 && (
-          <UsageSummary totals={totals} group={group} format={format} />
-        )}
-        <h2>{t("Breakdown", "جزئیات مصرف")}</h2>
-        <div className="breakdown">
-          {totals.map((row) => (
-            <div key={row._id}>
-              <bdi>{row._id || "—"}</bdi>
-              <Meter value={row.n} limit={largest} />
-              <strong>{row.n}</strong>
-              <small>
-                {row.unknown < row.n && format(row.cost)}{" "}
-                {row.unknown > 0 &&
-                  row.unknown + " " + t("unknown costs", "هزینه نامشخص")}{" "}
-                {row.audioMs > 0 && row.audioMs / 1000 + " s"}
-              </small>
-            </div>
-          ))}
-        </div>
-        <h2>{t("Request history", "تاریخچهٔ درخواست‌ها")}</h2>
-        <div className="row">
-          <small>
-            {usage.length} ·{" "}
-            {t("Loaded attempts · UTC", "درخواست‌های بارگذاری‌شده · UTC")}
-          </small>
-          {nextPage && (
-            <B
-              variant="outline"
-              onClick={async () => {
-                const page = await api(
-                  "history?kind=usage&" + period + "&before=" + nextPage,
-                );
-                Ledger((v) => [...v, ...page.items]);
-                NextPage(page.next);
-              }}
-            >
-              {t("Load older usage", "سوابق قدیمی‌تر")}
-            </B>
-          )}
-        </div>
-        {usage.length === 0 && t("No attempts yet", "هنوز درخواستی ثبت نشده")}
-        <div className="ledger">
-          {usage.map((a, i) => (
-            <div className="panel-row" key={i}>
-              <strong>{a.model}</strong>
-              <p>
-                {new Date(a.created).toLocaleString(
-                  document.documentElement.lang,
-                )}{" "}
-                · {a.ms} ms
-              </p>
-              {a.audioMs != null ? <span>{a.audioMs / 1000} s · </span> : null}
-              {t("Tokens in / out", "توکن ورودی و خروجی")} {a.input ?? "—"} /{" "}
-              {a.output ?? "—"} ·{" "}
-              {a.micros == null
-                ? t("Cost unknown", "هزینه نامشخص")
-                : format(a.micros)}
-            </div>
-          ))}
-        </div>
-      </div>
     );
   if (section !== "settings") return null;
   return (

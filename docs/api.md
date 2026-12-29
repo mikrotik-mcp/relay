@@ -78,6 +78,12 @@ Paths below are relative to **`/api`**. Replace colon-prefixed parameters with U
 | Operations | `POST /operations` · `POST /operations/:id` |
 | Approval lifecycle | `POST /approvals/:id/confirmation` · `POST /approvals/:id/review` · `POST /approvals/:id/decision` · `POST /approvals/:id/resume` · `POST /approvals/:id/reconcile` |
 
+### Usage report
+
+`GET /api/usage?group=dashboard` returns the signed-in member’s daily provider totals, breakdowns by model, agent version and skill, available agent versions, distinct sessions and message counts. Costs use millionths of a US dollar. Use `priced` and `n` to distinguish partial estimates from fully priced totals. `cacheInput` counts input tokens on records with a cache measurement.
+
+Apply the same optional inclusive UTC `from` and `to` dates and `agent` version ID to this report, `GET /api/history?kind=usage` and `GET /api/usage?csv=1`. Omit `agent` for all usage or pass `direct` for activity without an agent version. Report totals cover all matching records regardless of the history cursor.
+
 ### Feature modules
 
 Append each path to its module prefix. A slash alone denotes the module root. For example, a series request uses `GET /api/metrics/:mcp/series`.

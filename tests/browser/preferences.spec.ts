@@ -55,11 +55,20 @@ test("settings preserve the chat draft and apply saved preferences to a new turn
   );
   await page.goto("/usage");
   await expect(page.locator(".usage-overview")).toBeVisible();
-  const bars = await page.locator(".usage-plot span").allTextContents();
-  const count = bars.reduce((sum, value) => sum + Number(value), 0);
+  await page.getByLabel("Usage metric").click();
+  await page.getByRole("option", { name: "Requests", exact: true }).click();
+  const total = await page.locator(".u-overview strong").innerText();
+  await page.getByRole("button", { name: "View daily data" }).click();
+  const counts = await page
+    .locator(".u-daily tbody td:nth-child(3)")
+    .allTextContents();
+  const count = counts.reduce((sum, n) => sum + Number(n), 0);
   expect(count).toBeGreaterThan(0);
-  await expect(page.locator(".usage-overview dd").first()).toHaveText(
-    String(count),
+  expect(total).toBe(
+    new Intl.NumberFormat("en-US", {
+      notation: "compact",
+      maximumFractionDigits: 2,
+    }).format(count),
   );
 });
 
