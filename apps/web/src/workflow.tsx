@@ -106,6 +106,7 @@ export default function WorkflowEditor({
       ],
     };
   }
+  const [hours, replay] = useState("0");
   const [f, set] = useState(() => template()),
     [saved, edit] = useState<Saved>(),
     [focus, select] = useState(f.start),
@@ -148,7 +149,15 @@ export default function WorkflowEditor({
     show("");
     try {
       const base = "reports/flows";
-      if (action === "preview") result(await api(base + "/preview", f));
+      if (action === "preview")
+        result(
+          await api(
+            base +
+              "/preview" +
+              (+hours ? "?at=" + (Date.now() - Number(hours) * 3600000) : ""),
+            f,
+          ),
+        );
       if (action === "save") {
         const r = await api(base, {
           key: saved?.key,
@@ -251,6 +260,11 @@ export default function WorkflowEditor({
               </bdi>
             )}
             {a.text}
+            {a.retried?.flat().map((k) => (
+              <B key={k} onClick={() => open(k)}>
+                {t("Failed attempt", "تلاش ناموفق")}
+              </B>
+            ))}
             {a.chats?.map((k, i) => (
               <B key={k} onClick={() => open(k)}>
                 {t("Report", "گزارش")} {i + 1}
@@ -507,6 +521,12 @@ export default function WorkflowEditor({
                     "۱ تا ۴ عامل منتشرشده انتخاب کنید. هر عامل روی فهرست دستگاه‌های خودش اجرا می‌شود.",
                   )}
                 </small>
+                <Select
+                  label={t("Retry failed reports", "تلاش مجدد گزارش ناموفق")}
+                  value={String(n.retries ?? 0)}
+                  options={["0", "1", "2"].map((k) => [k, k])}
+                  onChange={(v) => patch(n.key, { retries: Number(v) })}
+                />
                 {data.versions
                   .filter(
                     (v) =>
@@ -585,6 +605,24 @@ export default function WorkflowEditor({
           </div>
         </div>
         <div className="wf-row">
+          <Select
+            label={t("Workflow timeout (s)", "مهلت گردش‌کار (ثانیه)")}
+            value={String(f.timeoutSeconds ?? 300)}
+            options={["30", "60", "120", "300"].map((k) => [k, k])}
+            onChange={(v) => change({ timeoutSeconds: Number(v) })}
+          />
+          <Select
+            label={t("Replay preview", "بازپخش آزمایشی")}
+            value={hours}
+            options={["0", "1", "6", "24", "168"].map((k) => [
+              k,
+              k === "0" ? t("Latest", "آخرین") : "−" + k + "h",
+            ])}
+            onChange={(v) => {
+              replay(v);
+              result(undefined);
+            }}
+          />
           <B disabled={busy} onClick={() => send("preview")}>
             {t("Preview path", "پیش‌نمایش مسیر")}
           </B>

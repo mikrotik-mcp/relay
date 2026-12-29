@@ -1,3 +1,4 @@
+import { retrySlots } from "./retry";
 import { z } from "zod";
 import { entries, entry, get, turns, uid, client } from "../db";
 import { active } from "./runner";
@@ -5,7 +6,7 @@ import { alias, id, label, identityName } from "./contracts";
 import { launch, next } from "./automation";
 import { proposeOperation } from "./operations";
 import { allowed, history } from "./collector";
-import { units, hour, type Measure, type Sample } from "./history";
+import { frameTime, units, hour, type Measure, type Sample } from "./history";
 
 const point = {
   key: id,
@@ -26,6 +27,7 @@ const step = z.discriminatedUnion("kind", [
     ...point,
     kind: z.literal("team"),
     versions: z.array(id).min(1).max(4),
+    retries: z.number().int().min(0).max(2).optional(),
   }),
   z.strictObject({ ...point, kind: z.literal("notice"), text: label }),
   z.strictObject({
@@ -40,6 +42,7 @@ const structure = z.strictObject({
   revision: id,
   device: alias,
   start: id,
+  timeoutSeconds: z.number().int().min(30).max(300).optional(),
   nodes: z.array(step).min(1).max(16),
   trigger: z.enum([
     "manual",
@@ -64,6 +67,7 @@ export type Action = {
   matches?: boolean;
   text?: string;
   chats?: string[];
+  retried?: string[][];
   operation?: string;
 };
 export function graph(raw: unknown) {
@@ -157,10 +161,20 @@ async function latest(scope: string, f: Workflow, now: number) {
     await history(scope, f.mcp, f.revision, f.device, now - hour, now, false)
   ).at(-1);
 }
-export async function preview(scope: string, raw: unknown) {
+export async function preview(scope: string, raw: unknown, at = Date.now()) {
   const spec = graph(raw);
   await authorize(scope, spec);
-  const s = await latest(scope, spec, Date.now());
+  const s = (
+    await history(
+      scope,
+      spec.mcp,
+      spec.revision,
+      spec.device,
+      at - hour,
+      at,
+      false,
+    )
+  ).findLast((s) => frameTime(s) <= at);
   return { ...route(spec, s), at: s?.at };
 }
 export async function enqueue(
@@ -279,7 +293,7 @@ async function advance(scope: string, key: string) {
     if (current?.data.version !== version) return await finish("cancelled");
     const f = graph(current.data.spec);
     await authorize(scope, f);
-    if (Date.now() - Number(run.created) > 5 * 60000)
+    if (Date.now() - Number(run.created) > (f.timeoutSeconds ?? 300) * 1000)
       return await finish("expired");
     for (; i < actions.length; i++) {
       const a = actions[i],
@@ -298,13 +312,32 @@ async function advance(scope: string, key: string) {
           return await finish("waiting");
         }
         const rows = await turns
-          .find({ scope, key: { $in: a.chats } }, { projection: { status: 1 } })
+          .find(
+            { scope, key: { $in: a.chats } },
+            { projection: { key: 1, status: 1 } },
+          )
           .toArray();
         if (
           rows.length !== a.chats.length ||
           rows.some((r) => r.status === "running")
         )
           return await finish("waiting");
+        const retry = retrySlots(
+          a.chats,
+          rows.map((r) => ({ key: r.key, status: r.status })),
+          s.retries ?? 0,
+          a.retried?.length ?? 0,
+        );
+        if (retry.length) {
+          (a.retried ??= []).push(retry.map((j) => a.chats![j]));
+          for (const j of retry) a.chats[j] = uid();
+          const results = await Promise.allSettled(
+            retry.map((j) => launch(scope, s.versions[j], a.chats![j])),
+          );
+          return await finish(
+            results.some((r) => r.status === "rejected") ? "denied" : "waiting",
+          );
+        }
         if (rows.some((r) => r.status !== "done"))
           return await finish("failed");
       } else if (s.kind === "notice") {

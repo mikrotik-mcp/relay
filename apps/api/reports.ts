@@ -51,7 +51,19 @@ reports.get("/", async (c) => {
   });
 });
 reports.post("/flows/preview", async (c) =>
-  c.json(await preview(c.get("scope"), await c.req.json())),
+  c.json(
+    await preview(
+      c.get("scope"),
+      await c.req.json(),
+      z.coerce
+        .number()
+        .int()
+        .min(Date.now() - 30 * 86400000)
+        .max(Date.now())
+        .optional()
+        .parse(c.req.query("at")),
+    ),
+  ),
 );
 reports.post("/flows", async (c) => {
   const { key, version, spec } = z
