@@ -57,3 +57,7 @@ Admins with workspace memory consent can read the ten most recent device notes a
 ## 13. MCP inspector
 
 Admins can list tool signatures, prompts and resources. Inspection lists metadata only, without invoking tools or reading resource contents. Compare with the last successful inspect for this connection revision. Signatures show up to 100 top-level field names, types and required flags per tool, excluding values and defaults. Inventory is capped at 256 per list. Device explorer handles approved read tests separately.
+
+## 14. Morning briefing
+
+Preview a daily summary, download it or listen with the browser's speech engine. Supported voices depend on the browser. The preview uses the last 240 samples in 24 hours. Admins can opt a Telegram or webhook integration into one daily dispatch at a selected UTC hour. Dispatch uses the full day of stored measurements for that channel’s granted devices. Disable delivery separately from alert muting. Check delivery status after the scheduled time. Failed summaries wait until the next day.
