@@ -53,3 +53,24 @@ test("name alone is not a tunnel or link and missing observations are not outage
     ports: [{ name: "wg-home", states: 3 }],
   });
 });
+import { candidates } from "../../packages/core/twin";
+test("tunnel suggestions exclude generic names, ambiguous pairs and explicit links", () => {
+  const device = (d: string) =>
+    describeDevice(d, [
+      {
+        ports: ["wireguard1", "site-link"].map((name) => ({
+          name,
+          type: "wireguard",
+          running: true,
+          disabled: false,
+        })),
+      } as Sample,
+    ]);
+  const twin = { at: 1, devices: [device("a"), device("b")], links: [] };
+  const match = candidates(twin);
+  expect(match.map((m) => m.a.port)).toEqual(["site-link"]);
+  expect(candidates({ ...twin, links: [{ ...match[0], at: 1 }] })).toEqual([]);
+  expect(
+    candidates({ ...twin, devices: [...twin.devices, device("c")] }),
+  ).toEqual([]);
+});

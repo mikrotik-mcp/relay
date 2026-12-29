@@ -56,7 +56,8 @@ test("explorer matches recorded interfaces for each router", async ({
   const profile = (
     await (await page.request.get("/api/state")).json()
   ).profiles.find(
-    (p: { key: string }) => p.key === "capture" && p.revision === "readonly",
+    (p: { key: string; revision: string }) =>
+      p.key === "capture" && p.revision === "readonly",
   );
   test.skip(!profile, "requires replay data");
   await page.goto("/operations/explorer");
@@ -84,4 +85,21 @@ test("explorer matches recorded interfaces for each router", async ({
     expect(ports.length).toBeGreaterThan(0);
     await expect(desk.locator(".op-facts dt")).toHaveCount(ports.length);
   }
+});
+test("topology presents the granted fleet and a selectable router", async ({
+  page,
+}) => {
+  await page.goto("/operations/topology");
+  const desk = page.locator(".ops");
+  await expect(desk.locator(".nt-devices button").first()).toBeVisible();
+  const names = await desk.locator(".nt-devices button bdi").allTextContents();
+  const nodes = desk
+    .locator("details[open] .nt-diagram")
+    .first()
+    .locator(".react-flow__node");
+  await expect(nodes).toHaveCount(names.length);
+  await nodes.last().click();
+  await expect(desk.locator(".op-controls button").last()).toContainText(
+    names.at(-1)!,
+  );
 });
