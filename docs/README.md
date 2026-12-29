@@ -2,6 +2,8 @@
 
 [Docker installation, upgrades and backups](docker.md) · [Quickstart](../README.md#quickstart) · [API](api.md) · [Development](development.md) · [Troubleshooting](development.md#troubleshooting)
 
+**Installing with an AI agent?** Give it the [installation guide](agent-install.md) and the [copyable prompt](../README.md#install-with-an-ai-agent).
+
 **New here?** Start with [two synthetic routers](network.md#compare-devices). Ask the same question in [chat](chat.md#first-conversation), then inspect the evidence. When those agree, [connect your own server](operator.md#real-services).
 
 ## Use the workspace

@@ -10,6 +10,7 @@ Compare devices, trace answers to tool calls and build dashboards in English or 
 
 <p align="center">
   <a href="#docker-production">Docker</a> ·
+  <a href="#install-with-an-ai-agent">AI install</a> ·
   <a href="#quickstart">Demo</a> ·
   <a href="#connect-your-routers">Routers</a> ·
   <a href="docs/README.md">Guides</a> ·
@@ -26,6 +27,23 @@ Relay is a self-hosted web app. It connects your chosen model to an external Mik
 [**Get Relay on Docker Hub**](https://hub.docker.com/r/alimaster/mikrotik-relay) · Linux AMD64 + ARM64 · [Installation and recovery guide](docs/docker.md)
 
 Use the controller for your operating system. Download it once into a new directory and run it again to manage Relay. You only need Docker with Compose 2.24.4+ and a running Linux container engine.
+
+### Install with an AI agent
+
+Give an agent with terminal access the [installation guide](docs/agent-install.md) and paste this prompt. It works with a local checkout or the standalone guide.
+
+```text
+Install or start Relay on this machine. Follow the attached guide or the
+local docs/agent-install.md. If neither is available, read this file first:
+https://raw.githubusercontent.com/mikrotik-mcp/relay/master/docs/agent-install.md
+Detect my OS and check Docker first. Reuse an existing installation and
+preserve its data. For a fresh install, use a free local port and the
+official controller. Verify all four services and ready=true, demo=false.
+Give me the dashboard URL, username, private password file location and
+status command. Keep secrets out of chat and leave my routers untouched.
+```
+
+With a checkout open, agents that read [AGENTS.md](AGENTS.md) can start from “Install Relay and verify it locally.”
 
 ### Linux & macOS · [Download Bash script](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay)
 
@@ -116,6 +134,8 @@ Use a separate deployment with fresh secrets and storage. Start with a read-only
 1. Set `DEMO=false` in that deployment’s `.env` before startup. Apply them with `./relay restart` for the controller, or `docker compose up -d --force-recreate web worker` for source deployments.
 2. In **Overview → Connect by URL** or **Apps → Add custom → Streamable HTTP**, enter your server URL (for example `http://127.0.0.1:8000/mcp`), scoped credential and allowed device aliases. Test and save. Adding an HTTP MCP server requires no environment change or restart. In **Devices**, use **Check access** and read one router.
 3. In **Settings → Providers**, add the matching adapter and key. For an OpenAI-compatible service, choose **Custom provider**, enter its base URL (for example `https://provider.example.com/v1`), then select **Find models**. Choose a model and submit. No environment changes or restart are required to add providers. See [provider-specific settings](docs/operator.md#real-services). Test the connection and select a tool-capable model in chat.
+
+**Server settings** · The owner manages voice services, address suggestions, integration destinations, push contact, upload retention and MCP permissions in [Settings → Server configuration](docs/operator.md#server-configuration). Existing installations should transfer custom values there when upgrading.
 
 **Data boundary** · The selected provider can receive prompts and device summaries. Review [provider access, MCP permissions and OAuth](docs/operator.md#real-services). Router changes require a separate [review and recovery workflow](docs/operator.md#review-and-recovery).
 
