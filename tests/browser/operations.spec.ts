@@ -109,24 +109,22 @@ test("local probe import keeps failed checks and zeroes separate", async ({
   await page.goto("/operations/quality");
   await lab(page);
   const desk = page.locator(".ops");
-  await desk
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "local.ndjson",
-      mimeType: "application/x-ndjson",
-      buffer: Buffer.from(
-        [0, null]
-          .map((ms, i) =>
-            JSON.stringify({
-              kind: "icmp",
-              label: "loop",
-              ms,
-              at: Date.now() - i - 10000,
-            }),
-          )
-          .join("\n"),
-      ),
-    });
+  await desk.locator("input[type=file]").setInputFiles({
+    name: "local.ndjson",
+    mimeType: "application/x-ndjson",
+    buffer: Buffer.from(
+      [0, null]
+        .map((ms, i) =>
+          JSON.stringify({
+            kind: "icmp",
+            label: "loop",
+            ms,
+            at: Date.now() - i - 10000,
+          }),
+        )
+        .join("\n"),
+    ),
+  });
   await expect(desk.getByText(/Loss 50.00%/)).toBeVisible();
 });
 test("incident evidence to local demo provider", async ({ page }) => {
@@ -141,4 +139,22 @@ test("incident evidence to local demo provider", async ({ page }) => {
   ).toBeVisible();
   await desk.getByRole("button", { name: "Send evidence to model" }).click();
   await expect(desk.locator(".answer")).toBeVisible({ timeout: 15000 });
+});
+test("canvas applies a template, publishes a stripped layout and undoes it", async ({
+  page,
+}) => {
+  test.skip(!process.env.RELAY_REPLAY, "disposable database only");
+  await page.goto("/board");
+  const studio = page.locator(".st");
+  await studio.getByText("Templates and saved layouts").click();
+  await studio.getByRole("button", { name: "Resources", exact: true }).click();
+  await studio.getByRole("button", { name: "Replace canvas" }).click();
+  await studio.getByRole("button", { name: /Share layout/ }).click();
+  await expect(
+    studio.locator("code").filter({ hasText: "#layout=" }),
+  ).toBeVisible();
+  await studio.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(
+    studio.getByRole("button", { name: "Redo", exact: true }),
+  ).toBeEnabled();
 });

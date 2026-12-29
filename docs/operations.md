@@ -29,3 +29,7 @@ Refresh stored telemetry, review source IDs and select a provider before sending
 ## 7. Log explorer
 
 Select the router associated with a local syslog or MCP text export. Search the last 5,000 lines (up to 1 MB) locally. Browsers with file handles can follow a local log every three seconds. Stop following before analysis for a stable view. Clear or leave to discard it. Review counts, first and last times, level, topic and sampled telemetry before asking a question. Raw lines stay in the tab. Undated times cannot establish cross-day ordering. This does not start a syslog listener or require router configuration.
+
+## 8. Canvas templates
+
+Expand Templates and saved layouts. Review the device mapping before replacing a board. Each template uses your connected servers in order, within the 48-tile limit. Undo/redo tracks ten successful saves in this Studio session, using version checks against concurrent writes. Save a layout before using NOC full screen. Share layout generates a one-hour, workspace-only URL. The recipient previews a copy mapped to their own devices. Shared templates exclude titles, port filters, notes, messages, snapshots and credentials.
