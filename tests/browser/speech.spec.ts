@@ -372,7 +372,8 @@ test("Sotoon Live reports a rejected upgrade before microphone access and never 
       name: "Workspace",
       revision: "v1",
       adapter: "openai",
-      url: "https://api.intelligence.sotoon.ir/v1",
+      url: "https://gateway.example.com/v1",
+      sotoon: true,
       tools: true,
       model: "google/gemini-4-neon",
       discovery: { models: ["openai/gpt-live-1.2", "openai/gpt-6-luna"] },
@@ -428,7 +429,8 @@ test("Neon Voice Agent keeps its scope across turns, streams tools and stops pla
       adapter: "openai",
       tools: true,
       model,
-      url: "https://api.intelligence.sotoon.ir/v1",
+      url: "https://gateway.example.com/v1",
+      sotoon: true,
       discovery: { models: [model, "google/gemini-3.8-flash-tts"] },
     });
     await route.fulfill({ response, json: state });

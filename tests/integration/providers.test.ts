@@ -220,13 +220,14 @@ test("Sotoon streaming requests opt into usage and retain token counts", async (
   const p = {
     ...profile.parse({
       name: "Sotoon",
-      url: "https://api.intelligence.sotoon.ir/v1",
+      url: "https://gateway.example.com/v1",
       adapter: "openai",
       model: "fixture",
       tools: true,
     }),
     revision: "fixture",
     key: "test",
+    sotoon: true,
   };
   const request = Object.assign(
     async (_url: RequestInfo | URL, init?: RequestInit) => {

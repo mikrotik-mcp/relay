@@ -82,7 +82,7 @@ export function model(p: Profile, request: typeof fetch = transport(p)) {
         ...config,
         name: "compatible",
         // Some compatible servers reject stream_options. Sotoon supports opt-in usage.
-        includeUsage: new URL(p.url).hostname === "api.intelligence.sotoon.ir",
+        includeUsage: p.sotoon === true,
       }).chatModel(p.model);
     case "responses":
       return createOpenAI(config).responses(p.model);

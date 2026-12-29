@@ -6,7 +6,7 @@ export function neonVoice(p: Profile & { discovery?: { models?: string[] } }) {
   return (
     p.adapter === "openai" &&
     p.tools &&
-    p.url === "https://api.intelligence.sotoon.ir/v1" &&
+    p.sotoon === true &&
     !!p.discovery?.models?.includes(neonModel) &&
     p.discovery.models.includes(speechModel)
   );
@@ -19,7 +19,7 @@ export const directLive = "owner-live";
 export function livePrefix(p: Profile & { discovery?: { models?: string[] } }) {
   if (!p.tools || !["openai", "responses"].includes(p.adapter)) return;
   if (p.url === "https://api.openai.com/v1") return "";
-  if (p.url !== "https://api.intelligence.sotoon.ir/v1") return;
+  if (!p.sotoon) return;
   const models = p.discovery?.models ?? [];
   if ([liveModel, liveBackend].every((m) => models.includes("openai/" + m)))
     return "openai/";

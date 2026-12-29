@@ -71,6 +71,7 @@ export const profile = z.strictObject({
   outputPrice: z.number().int().min(0).max(100000000).nullable().default(null),
 });
 export type Profile = Omit<z.infer<typeof profile>, "models"> & {
+  sotoon?: boolean;
   models?: (ModelSpec & { plan?: PlanModel["plan"] })[];
   key: string;
   revision: string;

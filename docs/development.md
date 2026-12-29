@@ -28,6 +28,7 @@ Run commands from the repository root. Use Bun 1.5.0 and Node.js 24 to match CI.
 | `MONGO_PASSWORD`, `MONGO_ROOT_PASSWORD` | Database application and bootstrap credentials. Retain them with the data volumes. |
 | `DATABASE_URL`, `REDIS_URL` | Host process connections. Compose supplies its own internal addresses. |
 | `PROVIDER_URLS`, `MCP_URLS` | Comma-separated exact allowed provider bases and Streamable HTTP endpoints. |
+| `SOTOON_URL` | Optional HTTPS base URL for Sotoon voice and streaming usage. Must also appear in `PROVIDER_URLS`. |
 | `MCP_STDIO_LAUNCHES` | JSON array of approved [launch specifications](operator.md#apps-and-mcp-connections). |
 | `MCP_OAUTH_ISSUERS`, `MCP_ISOLATED_DEVICES` | Pinned issuers and physical device mappings for [optional operations](operator.md#optional-policies). |
 | `INTEGRATION_URLS`, `PUSH_SUBJECT` | Approved outbound integration URLs and Web Push contact. |

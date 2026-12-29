@@ -84,6 +84,7 @@ import {
   storedProfile,
   demo,
   endpoint,
+  isSotoon,
 } from "../../packages/core/security";
 import { connect, openSession } from "../../packages/core/mcp";
 const origin = z.url().parse(process.env.ORIGIN);
@@ -351,6 +352,7 @@ app.get("/api/state", async (c) => {
     key,
     ...data,
     secret: undefined,
+    sotoon: isSotoon(data.url),
     discovery:
       probes.get(key)?.revision === data.revision ? probes.get(key) : undefined,
   }));

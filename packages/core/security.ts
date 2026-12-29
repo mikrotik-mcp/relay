@@ -22,6 +22,13 @@ export async function decrypt(token: string, context: string) {
 }
 const localMcp = "http://127.0.0.1:8000/mcp";
 const localModels = new Set(Object.values(modelServers));
+export function isSotoon(url: string) {
+  return (
+    url === process.env.SOTOON_URL &&
+    url.startsWith("https://") &&
+    !!process.env.PROVIDER_URLS?.split(",").includes(url)
+  );
+}
 export function endpoint(raw: string, kind: string) {
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -199,6 +206,7 @@ export async function storedProfile(
       ...credentials,
     } as object),
     key: k,
+    sotoon: isSotoon(data.url),
     revision,
   };
 }

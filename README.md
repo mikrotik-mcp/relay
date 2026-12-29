@@ -107,17 +107,17 @@ The demo uses scripted answers and synthetic observations. Run `docker compose s
 
 ## Connect your routers
 
-Use a separate deployment with fresh secrets and storage. Start with a read-only MCP credential. The following example assumes a MikroTik MCP server on the Docker Desktop host and a Sotoon account. Replace the addresses with your approved endpoints.
+Use a separate deployment with fresh secrets and storage. Start with a read-only MCP credential. The following example assumes a MikroTik MCP server on the Docker Desktop host and an OpenAI-compatible provider. Replace the example addresses with your approved endpoints.
 
 ```dotenv
 DEMO=false
 MCP_URLS=http://127.0.0.1:8000/mcp
-PROVIDER_URLS=https://api.intelligence.sotoon.ir/v1
+PROVIDER_URLS=https://provider.example.com/v1
 ```
 
 1. Set these values in that deployment’s `.env` before startup. Apply them with `./relay restart` for the controller, or `docker compose up -d --force-recreate web worker` for source deployments.
 2. In **Apps → Add custom**, choose **Streamable HTTP**. Enter the exact MCP URL, scoped credential and allowed device aliases. Test and save. In **Devices**, use **Check access** and read one router.
-3. In **Settings → Providers**, add the matching adapter and key. For Sotoon, use **Custom provider** with the OpenAI-compatible adapter and `google/gemini-4-neon`. Test the connection and select a tool-capable model in chat.
+3. In **Settings → Providers**, add the matching adapter and key. For an OpenAI-compatible service, choose **Custom provider** and enter the same base URL as in `PROVIDER_URLS`. See [provider-specific settings](docs/operator.md#real-services). Test the connection and select a tool-capable model in chat.
 
 **Data boundary** · The selected provider can receive prompts and device summaries. Review [provider access, MCP permissions and OAuth](docs/operator.md#real-services). Router changes require a separate [review and recovery workflow](docs/operator.md#review-and-recovery).
 
