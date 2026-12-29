@@ -49,3 +49,7 @@ Run `status` from monitoring to alert on missing or stale snapshots (>36h). Sche
 Sign in again after upgrading. Previous cookies have no session ID. View recent successful sign-ins, revoke a session, review passkeys and export audit history from Operations. Full logout still ends all sessions. Configure privacy controls in Devices → Changes.
 
 Enroll a backup passkey first. Start TOTP with your password and enter the key into an authenticator (six digits every 30 seconds). Confirm a new code within five minutes. Future password logins require an unused code. Passkeys remain independent. To disable, provide your password and a fresh code, or sign in with a passkey within five minutes and leave the code blank. Losing both factors may lock you out.
+
+## 12. Network memory
+
+Admins with workspace memory consent can read the ten most recent device notes and draft roles, peer dependencies, fixes, runbooks and preferences. Review the destination, kind and rendered text. Confirm explicitly to call MCP memory_remember. These labels describe context, never authorize device actions. Existing chat suggestions still require individual review.
