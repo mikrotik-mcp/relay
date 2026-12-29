@@ -16,6 +16,7 @@ const channel = z.strictObject({
   name: label,
   kind: z.enum([
     "prometheus",
+    "api",
     "telegram",
     "incoming",
     "outgoing",
@@ -158,7 +159,7 @@ export async function createChannel(scope: string, raw: unknown) {
   );
   return {
     key,
-    secret: ["prometheus", "incoming", "telegram"].includes(s.kind)
+    secret: ["api", "prometheus", "incoming", "telegram"].includes(s.kind)
       ? secret
       : undefined,
   };

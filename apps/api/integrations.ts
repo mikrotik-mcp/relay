@@ -1,3 +1,4 @@
+import { publicApi } from "./public";
 import { serverSettings } from "../../packages/core/server-settings";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -35,6 +36,7 @@ integrations.get("/", async (c) => {
     mcp: data.mcp,
     revision: data.revision,
     kind: data.kind,
+    requests: data.requests,
     devices: data.devices,
     enabled: data.enabled,
     status: data.status,
@@ -216,6 +218,7 @@ bridge.post("/:key/ask", async (c) => {
   const answer = await askTelegram(ctx, "/ask " + text);
   return answer ? c.json({ answer }) : c.body(null, 403);
 });
+bridge.route("/", publicApi);
 bridge.all("*", (c) => c.body(null, 404));
 import { query } from "../../packages/core/telegram-ask";
 import { analyze } from "../../packages/core/analysis";

@@ -5,6 +5,7 @@ import { FieldSelect as Select } from "@/components/ui/field-select";
 import { api, download, Button as B, Input, type State, useLang } from "./ui";
 import { Option } from "./preferences-panel";
 const types = {
+  api: "Relay API · MCP",
   prometheus: "Prometheus · Grafana",
   telegram: "Telegram Bot · Mini App",
   incoming: "Webhook → Relay",
@@ -24,6 +25,7 @@ type Data = {
   channels: {
     key: string;
     kind: Kind;
+    requests?: number;
     name: string;
     enabled: boolean;
     assistant?: string;
@@ -153,6 +155,7 @@ export default function Integrations({ state }: { state: State }) {
         const path = (
           {
             prometheus: "metrics",
+            api: "v1/snapshot",
             incoming: "hook",
             telegram: "telegram",
           } as Partial<Record<Kind, string>>
@@ -244,6 +247,12 @@ export default function Integrations({ state }: { state: State }) {
                 </B>
               </small>
             )}
+            {c.kind === "api" && (
+              <small>
+                GET · Bearer · {c.requests ?? 0} total · 60 rpm · WS /v1/stream
+                · MCP /v1/mcp
+              </small>
+            )}
             {c.kind === "incoming" && (
               <small dir="ltr">
                 POST · Authorization Bearer · {'{"event":"unique-id"}'}
@@ -253,7 +262,8 @@ export default function Integrations({ state }: { state: State }) {
               {c.kind === "prometheus" ? (
                 <B onClick={dashboard}>Grafana JSON</B>
               ) : (
-                c.kind !== "incoming" && (
+                c.kind !== "incoming" &&
+                c.kind !== "api" && (
                   <B
                     disabled={!c.enabled || busy}
                     onClick={() =>
