@@ -15,6 +15,8 @@ Each phase requires its own tests and local commit. Live validation is restricte
 
 ## 1. Network history
 
+History, replay and dashboard charts start in By sample mode, which spaces readings evenly. By time preserves elapsed time between the first and last readings. Full range includes the entire requested window. Long gaps break the line in all three views. Drag across the chart or focus the slider and use the arrow keys to inspect a reading. The average weights each bucket by its sample count.
+
 Open /network, choose the MCP connection and router and use Sample now. A sample runs eight approved read operations. The underlying MCP may batch interface reads. No sampling runs on page load. Administrators can select up to eight routers and a 5, 15 or 60 minute interval. Set the interval to Off and save to stop. Changing the connection revision invalidates that schedule and isolates old readings. Viewers cannot sample. Manual and scheduled reads share a 20 second minimum interval per router.
 
 The worker expires hourly buckets after 30 days. Reads enforce the cutoff even before cleanup. Short histories preserve individual measurements. Longer histories show up to 240 time buckets with minimum, mean, maximum and count. CSV uses UTC and base units. Failed measurements stay missing. A sum of interface rates can include both an overlay and its underlying link.

@@ -1,12 +1,20 @@
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
-import { Activity, Router, Download, RefreshCw, Clock3 } from "lucide-react";
+import {
+  Activity,
+  Router,
+  Download,
+  RefreshCw,
+  Clock3,
+  ChartNoAxesColumn,
+  UnfoldHorizontal,
+} from "lucide-react";
+import { HistoryPlot } from "./history-plot";
 import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button, useLang, download } from "./ui";
 import {
   units,
   trend,
-  hour,
   type Measure,
   type Sample,
   type Point,
@@ -54,12 +62,14 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
   const t = useLang(),
     fa = t("en", "fa") === "fa";
   const { points, count, failed, latest } = series;
-  const [fit, zoom] = useState(true);
-  const start = fit && points.length > 1 ? points[0].at : series.start;
-  const end =
-    fit && points.length > 1 ? points[points.length - 1].at : series.end;
-  const [stamp, select] = useState<number>();
-  const current = points.find((p) => p.at === stamp) ?? points.at(-1);
+  const [axis, setAxis] = useState<"samples" | "time" | "range">("samples");
+  const fit = axis === "time" && points.length > 1;
+  const [stamp, select] = useState<{ at: number; frame?: string }>();
+  const current =
+    (stamp &&
+      stamp.frame === latest?.id &&
+      points.find((p) => p.at === stamp.at)) ||
+    points.at(-1);
   const show = (v?: number) => metricValue(v, field, fa);
   const date = (at: number) =>
     new Date(at).toLocaleString(fa ? "fa-IR" : "en-GB", {
@@ -69,28 +79,16 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
       minute: "2-digit",
       second: "2-digit",
     });
-  const high = Math.max(
-    1,
-    ...points.map((p) => p.max),
-    units[field] === "%" ? 100 : 0,
-  );
-  const x = (p: Point) => 8 + ((p.at - start) / (end - start)) * 784,
-    y = (v: number) => 204 - (v / high) * 192;
-  const gap = Math.max(hour * 1.1, (end - start) / 120);
-  const path = points
-    .map(
-      (p, i) =>
-        (i && p.at - points[i - 1].at < gap ? "L" : "M") +
-        x(p) +
-        " " +
-        y(p.mean),
-    )
-    .join(" ");
+  const measured = points.reduce((sum, p) => sum + p.count, 0);
+  const average = measured
+    ? points.reduce((sum, p) => sum + p.mean * p.count, 0) / measured
+    : undefined;
   return (
-    <section className="nt-trace">
-      <div className="nt-row">
-        <div>
+    <section className="nt-trace" data-field={field}>
+      <div className="nt-heading">
+        <div className="nt-reading">
           <small>
+            <Activity size={15} />
             {t(...names[field])} ·{" "}
             {current && current.count > 1
               ? t("Bin average", "میانگین این بخش")
@@ -98,131 +96,105 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
                 ? t("Selected sample", "نمونهٔ انتخابی")
                 : t("Latest value", "آخرین مقدار")}
           </small>
-          <h2>
-            <bdi dir="ltr">{show(current?.mean)}</bdi>
-          </h2>
-        </div>
-        <div>
-          <small>
-            {t("Samples", "نمونه‌ها")} · {count}
-          </small>
           <div>
-            {t("With errors", "دارای خطا")} · {failed}
+            <h2>
+              <bdi dir="ltr">{show(current?.mean)}</bdi>
+            </h2>
+            {current && <small>{date(current.at)}</small>}
           </div>
         </div>
-        {points.length > 1 && (
-          <Button aria-pressed={fit} onClick={() => zoom(!fit)}>
-            {t("Fit samples", "بزرگ‌نمایی نمونه‌ها")}
+        <div className="nt-controls nodrag">
+          {points.length > 1 && (
+            <div role="group" aria-label={t("Horizontal axis", "محور افقی")}>
+              <button
+                type="button"
+                aria-pressed={axis === "samples"}
+                onClick={() => setAxis("samples")}
+              >
+                <ChartNoAxesColumn size={15} />
+                {t("By sample", "بر اساس نمونه")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={fit}
+                title={t("Fit samples", "بزرگ‌نمایی نمونه‌ها")}
+                onClick={() => setAxis("time")}
+              >
+                <Clock3 size={15} />
+                {t("By time", "بر اساس زمان")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={axis === "range"}
+                onClick={() => setAxis("range")}
+              >
+                <UnfoldHorizontal size={15} />
+                {t("Full range", "کل بازه")}
+              </button>
+            </div>
+          )}
+          <Button
+            disabled={!points.length}
+            onClick={() =>
+              download(
+                field + ".csv",
+                "time_utc,count,min,mean,max\n" +
+                  points
+                    .map((p) =>
+                      [
+                        new Date(p.at).toISOString(),
+                        p.count,
+                        p.min,
+                        p.mean,
+                        p.max,
+                      ].join(","),
+                    )
+                    .join("\n"),
+              )
+            }
+          >
+            <Download size={15} />
+            CSV
           </Button>
-        )}
-        <Button
-          disabled={!points.length}
-          onClick={() =>
-            download(
-              field + ".csv",
-              "time_utc,count,min,mean,max\n" +
-                points
-                  .map((p) =>
-                    [
-                      new Date(p.at).toISOString(),
-                      p.count,
-                      p.min,
-                      p.mean,
-                      p.max,
-                    ].join(","),
-                  )
-                  .join("\n"),
-            )
-          }
-        >
-          <Download size={15} />
-          CSV
-        </Button>
+        </div>
       </div>
       {current ? (
         <>
-          <div className="nt-plot" dir="ltr">
-            <svg
-              viewBox="0 0 800 216"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              onPointerMove={(e) => {
-                const r = e.currentTarget.getBoundingClientRect(),
-                  at = ((e.clientX - r.left) * 800) / r.width;
-                select(
-                  points.reduce((best, p) =>
-                    Math.abs(x(p) - at) < Math.abs(x(best) - at) ? p : best,
-                  ).at,
-                );
-              }}
-            >
-              {[0, 1, 2, 3, 4].map((i) => (
-                <path
-                  key={i}
-                  d={"M8 " + (12 + i * 48) + " h784"}
-                  stroke="var(--edge)"
-                  strokeDasharray="4 4"
-                />
-              ))}
-              <path
-                d={path}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                vectorEffect="non-scaling-stroke"
-              />
-              {points.map((p) => (
-                <g key={p.at}>
-                  <path
-                    d={"M" + x(p) + " " + y(p.min) + "V" + y(p.max)}
-                    stroke="currentColor"
-                    strokeWidth="4"
-                    opacity=".55"
-                  />
-                  <circle cx={x(p)} cy={y(p.mean)} r="2" fill="currentColor" />
-                </g>
-              ))}
-              <path
-                d={"M" + x(current) + " 6V210"}
-                stroke="currentColor"
-                strokeDasharray="3 4"
-              />
-              <circle
-                cx={x(current)}
-                cy={y(current.mean)}
-                r="6"
-                fill="var(--surface)"
-                stroke="currentColor"
-                strokeWidth="3"
-              />
-            </svg>
-            <input
-              type="range"
-              aria-label={t("Inspect sample", "بررسی نمونه")}
-              aria-valuetext={date(current.at) + " " + show(current.mean)}
-              min={0}
-              max={points.length - 1}
-              value={points.indexOf(current)}
-              onChange={(e) => select(points[+e.target.value]?.at)}
-            />
-            <div className="nt-row">
-              <small>{date(start)}</small>
-              <small>{date(end)}</small>
-            </div>
-          </div>
+          <HistoryPlot
+            points={points}
+            field={field}
+            start={fit ? points[0].at : series.start}
+            end={fit ? points[points.length - 1].at : series.end}
+            bySample={axis === "samples" && points.length > 1}
+            index={points.indexOf(current)}
+            inspect={(index) =>
+              points[index] !== current &&
+              select({ at: points[index].at, frame: latest?.id })
+            }
+          />
           <div className="nt-detail">
-            <time>
-              <Clock3 size={14} />
-              {date(current.at)}
-            </time>
-            <span>
-              {t("Min", "کمینه")} <bdi>{show(current.min)}</bdi>
-            </span>
-            <span>
-              {t("Max", "بیشینه")} <bdi>{show(current.max)}</bdi>
-            </span>
-            <span dir="ltr">× {current.count}</span>
+            {(
+              [
+                [t("Min", "کمینه"), Math.min(...points.map((p) => p.min))],
+                [t("Average", "میانگین"), average],
+                [t("Max", "بیشینه"), Math.max(...points.map((p) => p.max))],
+              ] as const
+            ).map(([label, v]) => (
+              <div key={label}>
+                <small>{label}</small>
+                <bdi dir="ltr">{show(v)}</bdi>
+              </div>
+            ))}
           </div>
+          {current.count > 1 && (
+            <small>
+              {t("Selected bin", "بخش انتخابی")} · {current.count}{" "}
+              {t("samples", "نمونه")} ·{" "}
+              <bdi dir="ltr">
+                {show(current.min)} – {show(current.max)}
+              </bdi>
+            </small>
+          )}
         </>
       ) : (
         <p className="nt-empty">
@@ -237,25 +209,35 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
               )}
         </p>
       )}
-      {latest && (
-        <footer>
-          {t("Last sample", "آخرین نمونه")} · {date(latest.at)}{" "}
-          {points.length > 0 && points.at(-1)!.at < latest.at && (
-            <div role="status">
-              {t(
-                "Metric missing from the last sample. Showing earlier readings.",
-                "آخرین نمونه این شاخص را ندارد. مقادیر مربوط به نمونه‌های قبلی است.",
-              )}
-            </div>
-          )}
-          {latest.errors.length > 0 && (
-            <div role="status">
-              {t("Unavailable", "ناموجود")} ·{" "}
-              <bdi>{latest.errors.join(", ")}</bdi>
-            </div>
-          )}
-        </footer>
-      )}
+      <footer>
+        <div className="nt-count">
+          <span>
+            {t("Samples", "نمونه‌ها")} · {count}
+          </span>
+          <span data-errors={failed > 0}>
+            {t("With errors", "دارای خطا")} · {failed}
+          </span>
+        </div>
+        {latest && (
+          <div>
+            {t("Last sample", "آخرین نمونه")} · {date(latest.at)}{" "}
+            {points.length > 0 && points.at(-1)!.at < latest.at && (
+              <div role="status">
+                {t(
+                  "Metric missing from the last sample. Showing earlier readings.",
+                  "آخرین نمونه این شاخص را ندارد. مقادیر مربوط به نمونه‌های قبلی است.",
+                )}
+              </div>
+            )}
+            {latest.errors.length > 0 && (
+              <div role="status">
+                {t("Unavailable", "ناموجود")} ·{" "}
+                <bdi>{latest.errors.join(", ")}</bdi>
+              </div>
+            )}
+          </div>
+        )}
+      </footer>
     </section>
   );
 }
@@ -811,7 +793,7 @@ function Replay({
             </output>
           </div>
           <Trace
-            key={current.id + field}
+            key={device + field}
             field={field}
             series={{
               start: Math.min(frames[0].at, current.at - 1),

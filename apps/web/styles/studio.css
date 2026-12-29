@@ -40,7 +40,7 @@
 .st-body{padding:12px;overflow:auto;user-select:text;overscroll-behavior:contain}
 .st .st-chart,.st-monitor .st-chart{width:100%;margin:0;padding:0;gap:6px;max-width:none;min-width:0}
 .st-chart .nt-trace{border:0;padding:6px;gap:10px}
-.st-chart .nt-plot svg{height:140px}
+.st-chart .nt-graph{height:140px}
 .st-chart .nt-detail{font-size:12px;padding:8px}
 .st-chart .nt-row{gap:7px}
 .st-heat{display:grid;gap:9px;overflow:auto;font-variant-numeric:tabular-nums;padding-bottom:8px}
@@ -73,7 +73,7 @@
 .st-preview[data-current=true]{border-color:var(--accent)}
 .st-preview>button{max-width:100%;margin-bottom:6px}
 .st-preview>button bdi{overflow:hidden;text-overflow:ellipsis}
-.st-preview .nt-plot svg{height:clamp(150px,27cqw,285px)}
+.st-preview .nt-graph{height:clamp(150px,27cqw,285px)}
 .st-preview .st-heat{max-height:430px}
 .st-editor{min-width:0}
 .st-editor form.st-bar{display:grid;grid-template-columns: minmax(0,1fr)}

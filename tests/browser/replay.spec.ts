@@ -31,7 +31,11 @@ test("playback follows the cursor, compares to a pinned frame and stays read-onl
   await click("Replay");
   const cursor = panel.getByLabel("Recorded frame");
   await expect(cursor).toHaveValue("2");
+  const axis = panel.getByRole("button", { name: "By time" });
+  await axis.click();
   await click("Previous");
+  await expect(axis).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".nt-trace h2")).toHaveText("10%");
   await click("Pin baseline");
   await click("Next");
   await expect(panel.locator("tr[data-current=true]").last()).toContainText(
