@@ -150,6 +150,12 @@ ops.post("/quality", async (c) => {
 });
 import { analyze } from "../../packages/core/analysis";
 const analystRoles = {
+  capacity: "Review only capacity and availability.",
+  routing:
+    "Review only route and traffic evidence. Counts do not prove reachability.",
+  vpn: "Review only VPN session counts. Handshake is not throughput.",
+  lead: "Compare the supplied specialist reviews and list disagreements, unverified claims and next steps.",
+
   logs: "Review aggregated log categories. Times without dates have unknown date and zone. Never infer identity or cause from counts.",
   incident:
     "Correlate timestamps, metric changes and tool failures across routers. Rank possible causes with confidence. Separate impact, counterevidence and next read-only checks.",
@@ -175,7 +181,14 @@ ops.post("/investigate", async (c) => {
       priceRevision: id,
       question: z.string().trim().min(1).max(800),
       lang: z.enum(["fa", "en"]),
-      purpose: z.enum(["incident", "logs"]),
+      purpose: z.enum([
+        "incident",
+        "logs",
+        "capacity",
+        "routing",
+        "vpn",
+        "lead",
+      ]),
       records: z
         .array(
           z.strictObject({

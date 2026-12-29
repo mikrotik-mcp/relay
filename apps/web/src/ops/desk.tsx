@@ -1,3 +1,5 @@
+import { Team } from "./team";
+import { UsersRound } from "lucide-react";
 import { Timeline } from "./timeline";
 import { History } from "lucide-react";
 import { Brief } from "./brief";
@@ -68,6 +70,7 @@ export function useOperationPages() {
     ["inspector", Braces, t("MCP inspector", "بازرس MCP"), Inspector],
     ["brief", Sunrise, t("Morning briefing", "گزارش صبحگاهی"), Brief],
     ["timeline", History, t("Time machine", "سفر در زمان"), Timeline],
+    ["team", UsersRound, t("Investigation team", "تیم بررسی"), Team],
   ] as const;
   return pages;
 }
