@@ -46,6 +46,20 @@ Look for `lab-edge CPU 17%` and `lab-west CPU 24%`. A response can contain both 
 - Include the exact configured `Origin` and `X-Relay: 1` on every non-GET API request, including login. Send JSON unless the handler accepts an upload. The API body limit is 4,000,000 bytes.
 - For a 400, verify the schema and upstream availability. For a 401, check credentials or sign in again. For a 403, check origin, request headers and grants. Avoid logging cookies, secrets or raw device payloads.
 
+### Passkeys
+
+These endpoints use the same origin and request headers as password login. Options return `{ ticket, options }`. Send the browser’s WebAuthn JSON response with the matching single-use ticket. Always request fresh options after a failed attempt.
+
+| Route | Request and result |
+| --- | --- |
+| `POST /api/login/passkey/options` | Send `{}` for discoverable authentication options. The ticket expires in ten minutes. |
+| `POST /api/login/passkey` | Send `{ ticket, response }` from explicit or conditional authentication. Successful verification issues the same session cookie as password login. |
+| `GET /api/passkeys` | List the signed-in account’s key IDs, names, creation and last-use times, device and backup flags. When recorded, `aaguid` identifies the authenticator type. Known IDs include a `provider` object with `name` and optional `icon` and `iconDark` image data URLs. |
+| `POST /api/passkeys/options` | Send `{ password }` to confirm the current account and get registration options valid for three minutes. |
+| `POST /api/passkeys` | Send `{ ticket, name, response }` to register a verified credential. |
+| `PATCH /api/passkeys/:id` | Send `{ name }` with a trimmed name of 1–60 characters. |
+| `DELETE /api/passkeys/:id` | Send `{ password }` to revoke the key. Use the ID from the account list. |
+
 ## Stream a chat turn
 
 1. Obtain the active profiles from `GET /api/state`. Use the connection key and an authorized device alias. Check the [turn schema](../packages/core/contracts.ts) for compatible fields.

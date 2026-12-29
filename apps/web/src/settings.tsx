@@ -1,3 +1,4 @@
+import { Passkeys } from "./passkeys";
 import { FileLibrary } from "./library";
 import { PreferencesPanel } from "./preferences-panel";
 import type { Preferences } from "./preferences";
@@ -71,6 +72,7 @@ export function Settings({
   if (section !== "settings") return null;
   return (
     <PreferencesPanel {...{ state, tab, setTab, preferences }}>
+      {tab === "passkeys" && <Passkeys login={state.login} />}
       {tab === "intelligence" && state.role !== "viewer" && (
         <Intelligence state={state} />
       )}

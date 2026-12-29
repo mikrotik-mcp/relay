@@ -90,6 +90,8 @@ curl -fsS http://localhost:4391/health
 
 Expect `{"ready":true,"demo":true}`. Open **[localhost:4391](http://localhost:4391)** and sign in as **`owner`** with `OWNER_PASSWORD` from the generated `.env`. Setup refuses to overwrite an existing file. The bootstrap password applies only to an empty database. Keep `.env` private.
 
+**Prefer a passkey?** Go to **Settings → Passkeys → Add passkey**. Next time, pick your account in the username field or choose **Sign in with a passkey**. [Setup and recovery](docs/operator.md#passkeys)
+
 ### Check the demo
 
 1. Open **Devices → Diagnostics**. With **Lab MCP** and **System resources** selected, click **Compare 2 routers**. Expect **17% CPU** on `lab-edge` and **24%** on `lab-west`.

@@ -1,5 +1,5 @@
 import { reads } from "../../../packages/core/catalog";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 const defaults = {
   send: "enter",
@@ -39,7 +39,10 @@ export function usePreferences() {
       return defaults;
     }
   });
-  const [theme, setTheme] = useState(localStorage.theme || "light");
+  const [theme, setTheme] = useState<string>(() => {
+    const saved = localStorage.getItem("theme");
+    return saved === "light" || saved === "dark" ? saved : "system";
+  });
   const [fa, setFa] = useState(localStorage.lang === "fa");
   const [system, setSystem] = useState(
     () => matchMedia("(prefers-color-scheme: dark)").matches,
@@ -48,10 +51,11 @@ export function usePreferences() {
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const change = () => setSystem(mq.matches);
+    change();
     mq.addEventListener("change", change);
     return () => mq.removeEventListener("change", change);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     localStorage.theme = theme;
     localStorage.lang = fa ? "fa" : "en";
     localStorage.setItem("relay:display", JSON.stringify(values));

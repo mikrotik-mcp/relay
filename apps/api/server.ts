@@ -40,7 +40,8 @@ import { governance } from "./governance";
 import { intelligence } from "./intelligence";
 import { studio } from "./studio";
 import { Hono } from "hono";
-import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { signedIn, passkeys } from "./passkeys";
+import { getCookie, deleteCookie } from "hono/cookie";
 import { serveStatic } from "@hono/bun";
 import { streamSSE } from "hono/streaming";
 import { secureHeaders } from "hono/secure-headers";
@@ -163,7 +164,11 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
     (c.req.header("origin") !== origin || c.req.header("x-relay") !== "1")
   )
     return c.body(null, 403);
-  const login = c.req.path === "/api/login";
+  const options = c.req.path === "/api/login/passkey/options";
+  const login =
+    options ||
+    c.req.path === "/api/login" ||
+    c.req.path === "/api/login/passkey";
   if (!login) {
     const token = getCookie(c, "relay");
     if (!token) return c.body(null, 401);
@@ -179,13 +184,21 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
       return c.body(null, 401);
     }
   }
+  const confirmPassword =
+    c.req.path === "/api/passkeys/options" ||
+    (c.req.method === "DELETE" && c.req.path.startsWith("/api/passkeys/"));
   const key =
     "rate:" +
     Math.floor(Date.now() / 60000) +
     ":" +
-    (login ? "login" : c.get("scope"));
-  if ((await redis.incr(key)) === 1) await redis.expire(key, 70);
-  if (Number(await redis.get(key)) > (login ? 24 : 300))
+    (options
+      ? "passkey-options"
+      : login
+        ? "login"
+        : (confirmPassword ? "reauth:" : "") + c.get("scope"));
+  const attempts = await redis.incr(key);
+  if (attempts === 1) await redis.expire(key, 70);
+  if (attempts > ((login && !options) || confirmPassword ? 24 : 300))
     return c.body(null, 429);
   await next();
 });
@@ -237,18 +250,9 @@ app.post("/api/login", async (c) => {
   const a = await prisma.orm.accounts.where({ login }).first();
   if (!a?.active || !(await Bun.password.verify(password, a.hash)))
     return c.body(null, 401);
-  const scope = scopeOf(a);
-  setCookie(
-    c,
-    "relay",
-    await encrypt(
-      JSON.stringify({ scope, epoch: a.epoch, expires: Date.now() + 43200000 }),
-      "session",
-    ),
-    { httpOnly: true, secure, sameSite: "Strict", path: "/", maxAge: 43200 },
-  );
-  return c.json({ ok: true });
+  return signedIn(c, scopeOf(a), a.epoch);
 });
+app.route("/api", passkeys(origin, redis));
 app.post("/api/logout", async (c) => {
   await accounts.updateOne(
     { _id: (await active(c.get("scope")))._id },

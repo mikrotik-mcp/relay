@@ -15,7 +15,7 @@ import { MessageActions } from "@/components/affect/message-actions";
 import { claims } from "./studio-model";
 import { EmptyState } from "@/components/affect/empty-state";
 import { GhostedChat } from "@/components/affect/ghosted-chat";
-import { TextReveal } from "@/components/affect/text-reveal";
+import { SignIn } from "./sign-in";
 import { ShimmerText } from "@/components/affect/shimmer-loader";
 import { MentionTags, readCount } from "./mentions";
 import { neonModel } from "../../../packages/core/live";
@@ -79,7 +79,6 @@ import {
   ShieldAlert,
   LogOut,
   Download,
-  CornerDownLeft,
 } from "lucide-react";
 import { Answer } from "./answer";
 import { Elapsed, Reading } from "./elapsed";
@@ -301,8 +300,6 @@ function App() {
     [change, C] = useState(false),
     [busy, U] = useState(false),
     [progress, G] = useState("");
-  const [login, L] = useState("owner"),
-    [password, W] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
   const [usageBar, setUsageBar] = useState<HTMLDivElement | null>(null);
   const [compose, openCompose] = useState(false);
@@ -801,12 +798,6 @@ function App() {
       </B>
     </>
   );
-  const brand = (
-    <div className="brand">
-      <Peer />
-      <strong>Relay</strong>
-    </div>
-  );
   const notice = error && (
     <div role="alert" onClick={() => E("")}>
       {error}
@@ -820,54 +811,15 @@ function App() {
     );
   if (!state)
     return (
-      <ScrollArea
-        className="signin-area"
-        dir={t("ltr", "rtl") as "ltr" | "rtl"}
-      >
-        <main className="login">
-          <section className="cover">
-            {brand}
-
-            <TextReveal
-              text={t(
-                "MikroTik network workspace",
-                "فضای مدیریت شبکهٔ میکروتیک",
-              )}
-              as="p"
-            />
-          </section>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await api("login", { login, password });
-              W("");
-              E("");
-              await reload();
-            }}
-          >
-            <h1>{t("Sign in to your workspace", "ورود به فضای کاری")}</h1>
-            <Input
-              autoComplete="username"
-              label={t("Username", "نام کاربری")}
-              value={login}
-              onChange={L}
-            />
-            <Input
-              label={t("Password", "گذرواژه")}
-              autoComplete="current-password"
-              type="password"
-              value={password}
-              onChange={W}
-            />
-            {notice}
-            <B type="submit">
-              {t("Sign in", "ورود")}
-              <CornerDownLeft />
-            </B>
-            <div className="row">{modes}</div>
-          </form>
-        </main>
-      </ScrollArea>
+      <Lang.Provider value={t}>
+        <SignIn
+          preferences={preferences}
+          onSignedIn={async () => {
+            E("");
+            await reload();
+          }}
+        />
+      </Lang.Provider>
     );
   const history = (query ? results : allChats)
     .filter((x) => !!x.archived === arch)

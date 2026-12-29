@@ -4,6 +4,7 @@ import {
   ChartColumn,
   AudioLines,
   CircleUserRound,
+  Fingerprint,
   Files,
   Keyboard,
   Network,
@@ -455,6 +456,12 @@ export function PreferencesPanel({
           CircleUserRound,
           t("Profile", "پروفایل"),
           "role login نام کاربری نقش",
+        ],
+        [
+          "passkeys",
+          Fingerprint,
+          t("Passkeys", "کلیدهای عبور"),
+          "security fingerprint face id webauthn sign in autofill ورود امنیت اثر انگشت",
         ],
         [
           "instructions",

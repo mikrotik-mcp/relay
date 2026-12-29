@@ -39,14 +39,6 @@ aside [data-slot="scroll-area-thumb"],
 .page {
   flex: 1;
 }
-.signin-area {
-  height: 100dvh;
-}
-.signin-area .login {
-  height: auto;
-  min-height: 100dvh;
-  overflow: visible;
-}
 .context-area {
  flex:1;
  width:100%;

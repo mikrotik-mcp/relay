@@ -41,6 +41,11 @@ html:root.dark {
   --popover: var(--surface);
   --popover-foreground: var(--ink);
 }
+@media (prefers-color-scheme: dark) {
+  html:not(.light):not(.dark) body {
+    background: #151515;
+  }
+}
 body {
   margin: 0;
   font: 15px/1.55 var(--font-inter);
@@ -844,8 +849,9 @@ main .bg-background-tertiary-default:has(input) {
 main .bg-background-tertiary-default:focus-within {
   outline: 2px solid var(--accent);
 }
-.login form > button[type="submit"] {
-  font-size: 16px;
+.login {
+  align-items: center;
+  justify-content: center;
 }
 nav .truncate {
   unicode-bidi: plaintext;
@@ -898,7 +904,6 @@ nav .truncate {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .login form,
   .workspace,
   .composer,
   .thread > article:last-child,
@@ -1038,13 +1043,6 @@ nav .truncate {
   }
   .suggest svg:last-child {
     margin-inline-start: auto;
-  }
-  .login form button,
-  .login form input {
-    min-height: 44px;
-  }
-  .login input {
-    font-size: 16px;
   }
   .suggest button {
     font-size: 14px;
