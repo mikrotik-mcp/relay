@@ -1,4 +1,5 @@
-FROM oven/bun:1.5.0 AS manifests
+ARG BUN_IMAGE=oven/bun:1.5.0
+FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS manifests
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY apps/web/package.json apps/web/
@@ -18,7 +19,9 @@ COPY packages/core packages/core
 COPY tsconfig.json .
 RUN bun run build
 
-FROM manifests AS runtime
+FROM ${BUN_IMAGE} AS runtime
+WORKDIR /app
+COPY --from=manifests /app/ /app/
 RUN bun install --production --frozen-lockfile --filter '!@portal/web' && rm -r /root/.bun/install/cache
 COPY --from=web-build /app/apps/web/dist apps/web/dist
 COPY apps/api apps/api
@@ -28,5 +31,14 @@ COPY tests/fixture.ts tests/
 COPY prisma.config.ts .
 COPY --chown=bun:bun migrations migrations
 RUN mkdir -p /app/.data && chown bun:bun /app/.data
+COPY compose.yml compose.prod.yml relay /opt/relay/
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="Relay" \
+      org.opencontainers.image.description="Self-hosted MikroTik chat, diagnostics and automation" \
+      org.opencontainers.image.source="https://github.com/mikrotik-mcp/relay" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
 USER bun
+EXPOSE 4391
 CMD ["bun","apps/api/server.ts"]

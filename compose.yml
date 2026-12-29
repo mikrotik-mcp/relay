@@ -71,7 +71,7 @@ services:
       VOSK_FA: ${VOSK_FA:-}
       OWNER_PASSWORD: ${OWNER_PASSWORD:?run setup}
       MASTER_KEY: ${MASTER_KEY:?run setup}
-      ORIGIN: ${ORIGIN}
+      ORIGIN: ${ORIGIN:?set ORIGIN}
       DEMO: ${DEMO:-false}
       FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
       PROVIDER_URLS: ${PROVIDER_URLS:-}
@@ -94,14 +94,14 @@ services:
     mem_limit: 768m
     command: ["bun","apps/worker/index.ts"]
     healthcheck:
-      test: ["CMD","bun","-e","if(Date.now()-Bun.file('/tmp/relay-tick').lastModified>45000)process.exit(1)"]
+      test: ["CMD","bun","-e","const tick=Bun.file('/tmp/relay-tick'); if(!await tick.exists()||Date.now()-tick.lastModified>45000)process.exit(1)"]
       interval: 15s
       start_period: 25s
     depends_on: *ready
     environment:
       <<: *common
-      MASTER_KEY: ${MASTER_KEY}
-      ORIGIN: ${ORIGIN}
+      MASTER_KEY: ${MASTER_KEY:?run setup}
+      ORIGIN: ${ORIGIN:?set ORIGIN}
       DEMO: ${DEMO:-false}
       FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
       PROVIDER_URLS: ${PROVIDER_URLS:-}

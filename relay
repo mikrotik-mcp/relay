@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Relay • production controller for Docker Compose
+set -euo pipefail
+umask 077
+repo=alimaster/mikrotik-relay
+instance=${RELAY_INSTANCE:-production}
+[[ $instance =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo "Invalid RELAY_INSTANCE" >&2; exit 2; }
+project=relay-$instance
+root=${XDG_DATA_HOME:-$HOME/.local/share}/relay/$instance
+[[ $root = /* ]] || { echo "Use an absolute XDG_DATA_HOME" >&2; exit 2; }
+envfile=$root/.env
+mint='' blue='' dim='' bold='' reset=''
+if [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-} != dumb ]]; then
+  mint=$'\033[38;5;79m' blue=$'\033[38;5;75m' dim=$'\033[2m' bold=$'\033[1m' reset=$'\033[0m'
+fi
+step() { printf '%s  ◆  %s%s\n' "$mint" "$reset" "$*"; }
+die() { printf '\n  ✕  %s\n' "$*" >&2; exit 1; }
+printf '\n%s  ◉───╮ %s  R E L A Y  %s / %s%s\n%s  ╰───◉ %s  Docker control%s\n\n' \
+  "$mint" "$bold" "$dim" "$project" "$reset" "$blue" "$dim" "$reset"
+action=${1:-}
+if [[ -z $action && -t 0 ]]; then
+  if [[ -s $root/current ]]; then
+    printf '  %s●%s  %s\n' "$blue" "$reset" "$root"
+    docker ps --filter "label=com.docker.compose.project=$project" --format '     {{.Label "com.docker.compose.service"}}  {{.Status}}'
+  else
+    printf '  First launch   %s[1] Install%s   •   port %s\n' "$mint" "$reset" "${RELAY_PORT:-4391}"
+  fi
+  printf '\n  %sDEPLOY%s              %sOPERATE%s              %sDATA%s\n' "$mint" "$reset" "$blue" "$reset" "$bold" "$reset"
+  printf '  1  Install          3  Status            7  Backup\n  2  Upgrade          4  Start             8  Remove (keep data)\n  0  Exit             5  Stop              9  Logs\n                      6  Restart\n\n'
+  read -r -p "  › Choose an action  " action || exit 0
+fi
+case $action in
+  1|install) action=install ;;
+  2|upgrade) action=upgrade ;;
+  3|status) action=status ;;
+  4|start) action=start ;;
+  5|stop) action=stop ;;
+  6|restart) action=restart ;;
+  7|backup) action=backup ;;
+  8|remove) action=remove ;;
+  9|logs) action=logs ;;
+  0|q) exit 0 ;;
+  ''|help|-h|--help)
+    echo '  ./relay install [version] | upgrade [version] | status | start | stop'
+    echo '          restart | logs [service] | backup | remove | purge'
+    echo '  First install uses RELAY_PORT and RELAY_ORIGIN. Upgrade targets latest.'
+    echo "  Private settings  $envfile"
+    exit 0 ;;
+  purge) ;;
+  *) die "Unknown action. Run ./relay help." ;;
+esac
+docker compose version >/dev/null || die "Install Docker with Compose 2.24.4 or newer."
+docker info >/dev/null || die "Start the Docker daemon first."
+# Shell variables otherwise override the installation's private settings.
+unset MONGO_PASSWORD MONGO_ROOT_PASSWORD MASTER_KEY OWNER_PASSWORD ORIGIN WEB_PORT DEMO \
+  INTEGRATION_URLS PUSH_SUBJECT OPENAI_API_KEY VOSK_EN VOSK_FA FILE_RETENTION_DAYS \
+  PROVIDER_URLS MCP_OAUTH_ISSUERS MCP_URLS MCP_STDIO_LAUNCHES MCP_ISOLATED_DEVICES \
+  RELAY_INSTALL_ID COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES IMAGE_TAG
+mkdir -p "$root"
+if [[ $action != status && $action != logs ]]; then
+  mkdir "$root/.lock" 2>/dev/null || die "Another operation holds $root/.lock"
+  trap 'rmdir "$root/.lock"' EXIT
+fi
+compose() {
+  RELAY_IMAGE="$repo@$1" docker compose -p "$project" --env-file "$envfile" \
+    -f "$root/$1/compose.yml" -f "$root/$1/compose.prod.yml" "${@:2}"
+}
+up() {
+  step "Starting services and waiting for health checks"
+  compose "$1" up -d --no-build --wait --wait-timeout 180 || die "Startup failed. Inspect ./relay logs and the last backup before retrying."
+  compose "$1" exec -T web bun -e 'const r=await fetch("http://127.0.0.1:4391/health");const h=await r.json();if(!r.ok||!h.ready||h.demo!==false)process.exit(1)'
+  step "Ready   $(sed -n 's/^ORIGIN=//p' "$envfile")   •   owner   •   demo off"
+}
+backup() {
+  local dir
+  dir="$root/backups/$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "$root/backups" && mkdir "$dir" || return 1
+  cp "$envfile" "$root/current" "$dir/" || return 1
+  cp -R "$root/$current" "$dir/" || return 1
+  docker run --rm --network none --read-only --user 0:0 --entrypoint tar \
+    -v "${project}_mongo:/snapshot/mongo:ro" -v "${project}_key:/snapshot/key:ro" \
+    -v "${project}_redis:/snapshot/redis:ro" -v "${project}_blobs:/snapshot/blobs:ro" \
+    "$repo@$current" -C /snapshot -czf - mongo key redis blobs > "$dir/partial" || return 1
+  tar -tzf "$dir/partial" >/dev/null || return 1
+  mv "$dir/partial" "$dir/volumes.tar.gz" || return 1
+  step "Snapshot   $dir"
+}
+current=''
+if [[ -s $root/current ]]; then
+  current=$(cat "$root/current")
+  [[ $current =~ ^sha256:[a-f0-9]{64}$ && -s $envfile ]] || die "Restore the installation settings from backup."
+elif [[ $action != install ]]; then
+  die "No installation at $root. Run ./relay install."
+fi
+# Refuse to adopt a different installation on this Docker context.
+volumes=$(docker volume ls -q --filter "name=^${project}_")
+id=''
+if [[ -s $envfile ]]; then id=$(sed -n 's/^RELAY_INSTALL_ID=//p' "$envfile"); fi
+for volume in mongo key redis blobs; do
+  name=${project}_$volume
+  if grep -qxF "$name" <<< "$volumes"; then
+    [[ -n $id && $(docker volume inspect -f '{{index .Labels "relay.install"}}' "$name") == "$id" ]] || die "Volume ownership mismatch. Check your Docker context and $envfile."
+  elif [[ -n $current && $action != status && $action != logs ]]; then
+    die "Missing $name. Check your Docker context and backups before proceeding."
+  fi
+done
+case $action in
+  install|upgrade)
+    [[ $action != install || -z $current ]] || die "Already installed. Use start or upgrade."
+    tag=${2:-latest}
+    [[ $tag =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || die "Invalid release tag."
+    step "Resolving   $repo:$tag"
+    if [[ ${RELAY_OFFLINE:-0} != 1 ]]; then docker pull "$repo:$tag"; fi
+    digests=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:$tag")
+    next=$(printf '%s\n' "$digests" | sed -n "s|^$repo@||p" | head -1)
+    [[ $next =~ ^sha256:[a-f0-9]{64}$ ]] || die "Image digest unavailable."
+    if [[ $next == "$current" ]]; then step "Already on $next"; exit 0; fi
+    mkdir -p "$root/$next"
+    for file in compose.yml compose.prod.yml; do
+      docker run --rm --network none --entrypoint cat "$repo@$next" "/opt/relay/$file" > "$root/$next/$file"
+    done
+    if [[ ! -e $envfile ]]; then
+      port=${RELAY_PORT:-4391}
+      [[ $port =~ ^[1-9][0-9]{0,4}$ && $port -le 65535 ]] || die "Invalid port."
+      origin=${RELAY_ORIGIN:-http://localhost:$port}
+      [[ $origin == "http://localhost:$port" || $origin =~ ^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$ ]] || die "Use an HTTPS origin without a trailing slash."
+      {
+        printf 'WEB_PORT=%s\nORIGIN=%s\nDEMO=false\n' "$port" "$origin"
+        for key in RELAY_INSTALL_ID MONGO_ROOT_PASSWORD MONGO_PASSWORD MASTER_KEY OWNER_PASSWORD; do
+          secret=$(openssl rand -hex 32)
+          printf '%s=%s\n' "$key" "$secret"
+        done
+      } > "$envfile.new"
+      mv "$envfile.new" "$envfile"
+    fi
+    compose "$next" config --quiet
+    [[ $action == upgrade ]] || step "Sign in as owner   •   OWNER_PASSWORD in $envfile"
+    if [[ ${RELAY_OFFLINE:-0} != 1 ]]; then compose "$next" pull --policy missing mongo redis; fi
+    if [[ -n $current ]]; then
+      step "Pausing writes for a cold backup"
+      compose "$current" stop
+      if ! backup; then up "$current"; die "Backup failed. Upgrade cancelled."; fi
+    fi
+    printf '%s\n' "$next" > "$root/current.new"
+    mv "$root/current.new" "$root/current"
+    up "$next" ;;
+  backup)
+    step "Pausing services for a cold backup"
+    compose "$current" stop
+    if ! backup; then up "$current"; die "Backup failed."; fi
+    up "$current" ;;
+  start) up "$current" ;;
+  stop) compose "$current" stop ;;
+  restart) compose "$current" stop; up "$current" ;;
+  status)
+    step "$(sed -n 's/^ORIGIN=//p' "$envfile")   •   $envfile"
+    printf '     %s@%s\n\n' "$repo" "$current"
+    compose "$current" ps --all --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}' ;;
+  logs) compose "$current" logs --tail 80 --follow -- "${@:2}" ;;
+  remove)
+    compose "$current" down
+    step "Removed containers. Run ./relay start to resume with your data." ;;
+  purge)
+    echo "  Delete all active volumes and settings for $project? Backups stay on disk."
+    read -r -p "  Type 'purge $project' to confirm  " answer
+    [[ $answer == "purge $project" ]] || die "Cancelled."
+    compose "$current" down --volumes
+    rm "$envfile" "$root/current"
+    step "Installation deleted. Check $root/backups for retained secrets." ;;
+esac

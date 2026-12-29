@@ -14,3 +14,11 @@ playwright-report
 skills-lock.json
 
 .taste-skill
+**/.env*
+**/.data
+**/*.pem
+**/*.key
+**/.DS_Store
+apps/desktop/target
+assets
+docs

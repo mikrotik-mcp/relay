@@ -1,0 +1,48 @@
+# Merge with compose.yml. The controller supplies an immutable digest.
+name: relay-production
+x-runtime: &runtime
+  image: ${RELAY_IMAGE:-alimaster/mikrotik-relay:0.1.0}
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=256m,mode=1777
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  pids_limit: 256
+  stop_grace_period: 45s
+  logging: &logs
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  mongo:
+    stop_grace_period: 1m
+    logging: *logs
+  init:
+    logging: *logs
+  redis:
+    stop_grace_period: 45s
+    logging: *logs
+  migrate:
+    <<: *runtime
+    # Prisma updates migrations/app/refs/db.json in this disposable container.
+    read_only: false
+    build: !reset null
+  web:
+    <<: *runtime
+    environment:
+      DEMO: "false"
+  worker:
+    <<: *runtime
+    environment:
+      DEMO: "false"
+
+volumes:
+  mongo: &owned
+    labels:
+      relay.install: ${RELAY_INSTALL_ID:-manual}
+  key: *owned
+  redis: *owned
+  blobs: *owned
