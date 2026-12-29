@@ -25,7 +25,7 @@
 .selectors button:focus-visible{outline-offset:-3px}
 .cursor-line{position:absolute;background:var(--rx);height:3px;inset:auto 0 0;border-radius:4px}
 .instruments,.evidence-charts,.sessions-grid{display:grid;gap:16px;align-items:start;grid-template-columns:repeat(12,minmax(0,1fr));font-variant-numeric:tabular-nums}
-.instruments>div,.evidence-charts .metric,.outputs .metric{background:var(--surface);border:1px solid var(--edge);border-radius:14px;overflow:hidden;box-shadow:0 3px 4px #0e393903;min-width:0}
+.instruments>div,.evidence-charts .metric{background:var(--surface);border:1px solid var(--edge);border-radius:14px;overflow:hidden;box-shadow:0 3px 4px #0e393903;min-width:0}
 .instruments>div{align-self:stretch}
 .instruments .main-panel{grid-column:span 8;position:relative}
 .resource-panel,.vpn-panel,.routing,.ports{grid-column:span 4}
@@ -102,10 +102,10 @@
 .pending{display:grid;justify-items:center;gap:8px;align-content:center;min-height:142px;padding:16px;text-align:center;clear:both}
 .pending small{font-size:12px;overflow-wrap:anywhere}
 .evidence-charts{margin-block:14px;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;align-items:stretch}
-.evidence-charts .metric,.outputs .metric{padding:16px;background:var(--paper);border-radius:16px}
+.evidence-charts .metric{padding:16px;background:var(--paper);border-radius:16px}
 .evidence-charts .traffic,.evidence-charts .counters,.evidence-charts .metric:only-child{grid-column:1/-1}
-.evidence-charts .bars,.outputs .bars{height:130px}
-.evidence-charts .sample strong,.outputs .sample strong{font-size:17px}
+.evidence-charts .bars{height:130px}
+.evidence-charts .sample strong{font-size:17px}
 .evidence-charts .metric time{font-size:11px}
 .read-cpu,.router-name,.mode-status,.router-fields>div{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
 .read-cpu{flex-wrap:wrap;justify-content:space-around;row-gap:6px}

@@ -220,9 +220,8 @@ article[data-from=assistant]{padding-inline-start:45px}
 .desk .flow-mode{margin:12px 12px 0}
 .shell .page .flow-mode button{min-height:26px;font-size:12px}
 @container(min-width:840px){
- .workspace .devices .split{grid-template-columns:300px 1fr;gap:22px}
  .workspace .reports{grid-template-columns:minmax(320px,.82fr) minmax(0,1.18fr);gap:22px}
- .workspace .reports>.sheet,.workspace .devices .split>.sheet{position:sticky;top:14px}
+ .workspace .reports>.sheet{position:sticky;top:14px}
 }
 @container(max-width:839px){
  .workspace .split{display:flex;flex-direction:column;align-items:stretch}
@@ -264,8 +263,6 @@ article .row:has(>[data-peer="6"]){--sender:light-dark(#4940be,#99a1ff)}
 .skill-grid h3 svg:first-child{color:var(--category,var(--sub));width:29px;height:29px;padding:6px;border-radius:9px;background:color-mix(in srgb,currentColor 11%,transparent)}
 .workspace .reports .sheet :is(input,textarea){color:var(--ink)}
 .workspace .reports .sheet :is(input,textarea):not([type=number]){background:var(--paper);border-radius:9px}
-.workspace .devices .split>.sheet button:has(bdi){justify-content:start;gap:10px;padding-inline:12px;min-height:40px}
-.workspace .devices .split>.sheet button:has(bdi) svg{color:var(--sub)}
 @media(hover:none){.history-area time{visibility:hidden}}
 @media(max-width:760px){.shell .network-start .suggest{flex-direction:row;flex-wrap:wrap;margin-inline:auto;max-width:350px}.shell .network-start .suggest button{width:auto}.history-head:before{content:'Relay';font-size:17px;font-weight:600;margin-inline-start:8px}}
 @media(max-width:365px){.shell header .read,.shell header .warn{font-size:11px;gap:2px}.shell .network-start .brief-list button{flex-wrap:wrap}}

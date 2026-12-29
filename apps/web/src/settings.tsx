@@ -1,7 +1,7 @@
 import { FileLibrary, UsageSummary } from "./library";
 import { PreferencesPanel } from "./preferences-panel";
 import type { Preferences } from "./preferences";
-import { Reading } from "./elapsed";
+import { Devices } from "./devices";
 import { SpeechSettings } from "./speech";
 import { DatePicker } from "@/components/affect/date-picker";
 import { Card } from "@/components/affect/card";
@@ -16,14 +16,11 @@ import type { Selection } from "./provider-choice";
 import { CodeBlock } from "@/components/affect/code-block";
 import { Separator } from "@/components/affect/separator";
 import { Button as AffectButton } from "@/components/affect/button";
-import { Chart } from "./metrics";
-import { Meter, CpuReading } from "./visuals";
-import { Router, Activity, SlidersHorizontal } from "lucide-react";
-import { Operations } from "./operations";
+import { Meter } from "./visuals";
 import { Admin } from "./admin";
 import { useEffect, useState } from "react";
 import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
-import { policy, reads } from "../../../packages/core/catalog";
+import { policy } from "../../../packages/core/catalog";
 export function Settings({
   plan,
   section,
@@ -61,8 +58,7 @@ export function Settings({
 }) {
   const t = useLang();
 
-  const [instructions, I] = useState(state.instructions),
-    [result, R] = useState("");
+  const [instructions, I] = useState(state.instructions);
   const [from, From] = useState(""),
     [to, To] = useState(""),
     [group, Group] = useState("day");
@@ -101,207 +97,17 @@ export function Settings({
       maximumFractionDigits: 6,
     }).format(micros / 1e6);
 
-  const [operation, Op] = useState<string>("get_system_resources");
-  const [observations, Obs] = useState<
-    import("../../../packages/core/telemetry").Reading[]
-  >([]);
-  const [watch, Watch] = useState(false),
-    [live, Live] = useState<{
-      at: string;
-      subscribed: boolean;
-      devices: { device: string; value: string | null }[];
-    }>();
-  useEffect(() => {
-    Live(undefined);
-    if (!mcp || !watch || section !== "devices") return;
-    const source = new EventSource("/api/devices/" + mcp + "/live");
-    source.onmessage = (e) => Live(JSON.parse(e.data));
-    source.onerror = () => Live(undefined);
-    return () => source.close();
-  }, [watch, mcp, section]);
-  const servers = state.profiles.filter((p) => p.adapter === "mcp");
   if (section === "devices")
     return (
-      <div className="stack devices">
-        <div className="row toolbar">
-          {servers.length ? (
-            <Pick
-              label="MCP"
-              options={servers.map((s) => [s.key, s.name])}
-              value={mcp}
-              set={(k) => {
-                M(k);
-                V("");
-                Obs([]);
-                R("");
-                setChanges(false);
-              }}
-            />
-          ) : (
-            t(
-              "Add an MCP connection in Settings.",
-              "در تنظیمات یک اتصال MCP اضافه کنید.",
-            )
-          )}
-          {mcp && (
-            <B
-              variant="outline"
-              aria-pressed={watch}
-              onClick={() => Watch(!watch)}
-            >
-              {watch
-                ? t("Stop monitoring", "توقف پایش")
-                : t("Monitor Safe Mode", "پایش Safe Mode")}
-            </B>
-          )}
-          {mcp && (
-            <B
-              onClick={async () =>
-                R(JSON.stringify(await api("profiles/" + mcp + "/test", {})))
-              }
-            >
-              {t("Check access", "بررسی دسترسی")}
-            </B>
-          )}
-          <pre>{result}</pre>
-        </div>
-        {watch && (
-          <div role="status">
-            {live ? (
-              <>
-                <small>
-                  {new Date(live.at).toLocaleString()} ·{" "}
-                  {live.subscribed
-                    ? t("Subscribed", "اشتراک فعال")
-                    : t("Periodic checks", "بررسی دوره‌ای")}
-                </small>
-                {live.devices.map((d) => (
-                  <p key={d.device}>
-                    <bdi>{d.device}</bdi> ·{" "}
-                    {d.value ?? t("Unavailable", "نامشخص")}
-                  </p>
-                ))}
-              </>
-            ) : (
-              t("Connecting…", "در حال اتصال…")
-            )}
-          </div>
-        )}
-        {mcp && state.role !== "viewer" && (
-          <div className="tabs">
-            <B
-              variant="ghost"
-              aria-pressed={!changes}
-              onClick={() => setChanges(false)}
-            >
-              <Activity />
-              {t("Diagnostics", "عیب‌یابی")}
-            </B>
-            <B
-              variant="ghost"
-              aria-pressed={changes}
-              onClick={() => setChanges(true)}
-            >
-              <SlidersHorizontal />
-              {t("Changes", "تغییرات")}
-            </B>
-          </div>
-        )}
-        <div hidden={!changes}>
-          {mcp && state.role !== "viewer" && (
-            <Operations
-              key={mcp}
-              {...{ mcp, state, reload }}
-              devices={servers.find((s) => s.key === mcp)?.devices ?? []}
-            />
-          )}
-        </div>
-        <div hidden={changes}>
-          <section className="split">
-            <div className="stack sheet">
-              <h2>{t("Run a check", "اجرای بررسی")}</h2>
-              <Pick
-                value={operation}
-                set={Op}
-                label={t("Read", "بررسی")}
-                options={reads.map((k) => [k, k])}
-              />
-              {servers
-                .find((s) => s.key === mcp)
-                ?.devices.slice(0, 8)
-                .map((d) => (
-                  <B
-                    variant="outline"
-                    key={d}
-                    onClick={async () =>
-                      Obs(
-                        await api("devices/" + mcp + "/check", {
-                          operation,
-                          devices: [d],
-                        }),
-                      )
-                    }
-                  >
-                    <Router />
-                    <bdi>{d}</bdi>
-                  </B>
-                ))}
-              {mcp && (
-                <B
-                  onClick={async () =>
-                    Obs(
-                      await api("devices/" + mcp + "/check", {
-                        operation,
-                        devices: servers
-                          .find((s) => s.key === mcp)
-                          ?.devices.slice(0, 8),
-                      }),
-                    )
-                  }
-                >
-                  {t("Compare first eight devices", "مقایسه هشت روتر اول")}
-                </B>
-              )}
-            </div>
-            <div className="stack outputs">
-              <h2>{t("Results", "نتایج")}</h2>
-              {!observations.length && (
-                <div className="blank">
-                  <Activity />
-                  <p>
-                    {t(
-                      "Choose a router to run the selected check.",
-                      "برای اجرای بررسی روتر را انتخاب کنید.",
-                    )}
-                  </p>
-                </div>
-              )}
-              {observations.map((o) => (
-                <div key={o.device} className="panel-row">
-                  <CpuReading value={o.value} />
-                  <strong>{o.device}</strong>
-                  <p>{o.tool}</p>
-                  <Chart reading={o} />
-                  <pre>
-                    {o.value ? (
-                      <Reading text={o.value} />
-                    ) : (
-                      t("Unavailable or denied", "در دسترس نیست یا مجاز نیست")
-                    )}
-                  </pre>
-                  <small>
-                    {o.at &&
-                      new Date(o.at).toLocaleString(
-                        document.documentElement.lang,
-                      )}{" "}
-                    {o.ref}
-                  </small>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      </div>
+      <Devices
+        {...{ mcp, state, reload, changes, setChanges }}
+        connect={() => openApps()}
+        switchServer={(key) => {
+          M(key);
+          V("");
+          setChanges(false);
+        }}
+      />
     );
   const largest = totals.reduce((high, row) => Math.max(high, row.n), 1);
   if (section === "usage")

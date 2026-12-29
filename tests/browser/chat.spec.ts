@@ -149,7 +149,7 @@ test("device comparison, usage, settings and agents are reachable", async ({
   await page.locator("input[type=password]").press("Enter");
   await page.getByRole("button", { name: "Devices", exact: true }).click();
   await page
-    .getByRole("button", { name: "Compare first eight devices" })
+    .getByRole("button", { name: "Compare 2 routers" })
     .click();
   await expect(page.getByText(/CPU 24%/)).toBeVisible();
   await page.getByRole("button", { name: "Monitor Safe Mode" }).click();

@@ -2659,7 +2659,7 @@ function App() {
             ) : (
               <Page className="page" key={section}>
                 <div className="workspace" data-page={section}>
-                  {!settings && section !== "usage" && (
+                  {!settings && section !== "usage" && section !== "devices" && (
                     <h1>
                       {links.find((x) => x[0] === section)?.[2] ??
                         t("Conversation", "گفت‌وگو")}

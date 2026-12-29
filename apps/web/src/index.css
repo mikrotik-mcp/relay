@@ -796,11 +796,6 @@ article .lucide-waypoints {
 .tabs button[aria-pressed="true"]::before {
   transform: none;
 }
-.devices .tabs {
-  border-block-start: 1px solid var(--edge);
-  padding-top: 16px;
-}
-.devices .compact,
 .sheet .compact {
   width: 100%;
   max-width: 100%;
@@ -830,13 +825,6 @@ article .lucide-waypoints {
 }
 .reports {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.outputs pre {
-  margin-top: 14px;
-}
-.outputs small {
-  display: block;
-  margin-top: 8px;
 }
 .meter {
   height: 8px;
@@ -874,14 +862,6 @@ nav .truncate {
   height: auto;
   direction: ltr;
   margin: 6px auto;
-}
-.outputs .gauge {
-  float: inline-end;
-  margin: 0 0 8px;
-  width: min(34%, 128px);
-}
-.outputs .panel-row {
-  display: flow-root;
 }
 .ledger {
   border: 1px solid var(--edge);
@@ -981,7 +961,6 @@ nav .truncate {
   .snapshot,
   .copied,
   .settings section:not([hidden]),
-  .outputs pre,
   .welcome h1,
   .welcome p,
   .suggest button,
