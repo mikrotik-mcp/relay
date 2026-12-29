@@ -7,6 +7,12 @@ import { api, Button as B, Input, useLang, type State } from "./ui";
 import { units, type Measure } from "../../../packages/core/history";
 import type { Workflow, Step, Action } from "../../../packages/core/workflow";
 import "../styles/workflow.css";
+
+// React Flow 13 batches changes, while 12 supplies the array directly.
+function nodeChanges<T>(changes: T[] | { toArray(): T[] }) {
+  return Array.isArray(changes) ? changes : changes.toArray();
+}
+
 type Saved = {
   spec: Workflow;
   key: string;
@@ -425,7 +431,7 @@ export default function WorkflowEditor({
               deleteKeyCode={null}
               onNodeClick={(_, v) => select(v.id)}
               onNodesChange={(changes) => {
-                const pos = changes.find(
+                const pos = nodeChanges(changes).find(
                   (c) => c.type === "position" && c.position,
                 );
                 if (pos?.type === "position" && pos.position)

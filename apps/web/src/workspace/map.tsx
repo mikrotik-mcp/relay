@@ -10,7 +10,7 @@ import {
 import { readableDurations } from "../duration";
 import {
   addEdge,
-  applyNodeChanges,
+  useNodesState,
   useEdgesState,
   type NodeProps,
 } from "@xyflow/react";
@@ -126,7 +126,8 @@ export default function MapView({ row, visit }: Run) {
       ])
     : [["0", end]];
   const [highlight, setHighlight] = useState("0");
-  const [layout, arrange] = useState<import("@xyflow/react").Node[]>([]);
+  const [layout, arrange, onNodesChange] =
+    useNodesState<import("@xyflow/react").Node>(initial);
   const choose = (id: string) => {
     setHighlight(id);
     if (id !== "0" && id !== "end") setBranch(id);
@@ -222,7 +223,10 @@ export default function MapView({ row, visit }: Run) {
           onNodesChange={
             vertical
               ? undefined
-              : (changes) => arrange(applyNodeChanges(changes, nodes))
+              : (changes) => {
+                  if (nodes.length !== layout.length) arrange(nodes);
+                  onNodesChange(changes);
+                }
           }
           onEdgesChange={onEdgesChange}
           panOnDrag

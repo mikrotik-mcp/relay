@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { entries, entry, get, uid } from "../db";
