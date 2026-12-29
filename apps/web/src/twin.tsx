@@ -13,6 +13,7 @@ import {
 import { api, Button, useLang } from "./ui";
 import { metricValue } from "./metric-value";
 import {
+  candidates,
   otherEnd,
   type Twin,
   type TwinDevice,
@@ -28,6 +29,7 @@ type Props = {
   readonly: boolean;
   inspect: (name: string) => void;
   until?: number;
+  fleet?: boolean;
 };
 const rate = (n?: number) => metricValue(n, "rx");
 type Port = TwinDevice["ports"][number];
@@ -214,6 +216,7 @@ export default function MapPanel({
   version,
   inspect,
   until,
+  fleet,
 }: Props) {
   const t = useLang();
   const [twin, setTwin] = useState<Twin>(),
@@ -300,6 +303,19 @@ export default function MapPanel({
   }
   return (
     <div className="nt-map">
+      <details open={fleet}>
+        <summary>{t("Router links", "ارتباط روترها")}</summary>
+        <FleetGraph
+          twin={twin}
+          device={device}
+          pick={(d) => {
+            pick(d);
+            select("");
+            filter(false);
+          }}
+          live={!until}
+        />
+      </details>
       <div className="nt-devices">
         {twin.devices.map((d) => (
           <button
@@ -527,6 +543,130 @@ export default function MapPanel({
           )}
         </p>
       )}
+    </div>
+  );
+}
+import { useReducedMotion } from "motion/react";
+function FleetGraph({
+  twin,
+  device,
+  pick,
+  live,
+}: {
+  twin: Twin;
+  device: string;
+  pick: (d: string) => void;
+  live: boolean;
+}) {
+  const t = useLang(),
+    still = useReducedMotion(),
+    [hint, set] = useState(false);
+  const n = twin.devices.length,
+    r = Math.max(210, n * 52);
+  const nodes: Node[] = twin.devices.map((d, i) => ({
+    id: String(i),
+    position: {
+      x: r * Math.cos((2 * Math.PI * i) / n),
+      y: r * 0.74 * Math.sin((2 * Math.PI * i) / n),
+    },
+    className: d.device === device ? "nt-selected" : "",
+    data: {
+      label: (
+        <>
+          <b>
+            <Router size={14} />
+            {d.device}
+          </b>
+          <span>
+            {d.values?.portsUp ?? "—"} / {d.values?.interfaces ?? "—"} ·{" "}
+            {d.at ? new Date(d.at).toLocaleTimeString() : "—"}
+          </span>
+          <span>
+            RX {rate(d.values?.rx)} · TX {rate(d.values?.tx)}
+          </span>
+        </>
+      ),
+    },
+  }));
+  const rows = [
+    ...twin.links.map((l) => ({ ...l, guess: false })),
+    ...(hint ? candidates(twin).map((l) => ({ ...l, guess: true })) : []),
+  ];
+  const edges: Edge[] = rows.flatMap(({ a, b, guess }, i) => {
+    const index = (d: string) => twin.devices.findIndex((v) => v.device === d);
+    const x = index(a.device),
+      y = index(b.device);
+    if (x < 0 || y < 0) return [];
+    const d = twin.devices[x],
+      p = d.ports.find((v) => v.name === a.port),
+      speed = Math.max(p?.tx ?? 0, p?.rx ?? 0);
+    const fresh = [d, twin.devices[y]].every(
+      (h) => !!h.at && !h.failedAt && Date.now() - h.at < 120000,
+    );
+    return [
+      {
+        id: String(i),
+        source: String(x),
+        target: String(y),
+        type: "straight",
+        animated: !!(live && !still && !guess && fresh && speed && p?.running),
+        style: {
+          stroke: guess ? "var(--sub)" : "var(--accent)",
+          strokeDasharray: guess ? "3 7" : undefined,
+          strokeWidth: guess ? 1 : 1 + Math.log10(1 + speed) / 3,
+        },
+      },
+    ];
+  });
+  return (
+    <div className="op-stack">
+      <div className="row flex-wrap">
+        <Button
+          variant="outline"
+          aria-pressed={hint}
+          onClick={() => set(!hint)}
+        >
+          {t("Suggest tunnel matches", "پیشنهاد تونل‌های مشابه")}
+        </Button>
+        <small>
+          {t(
+            "Stored samples · refresh every 30 s. Dotted lines indicate possible name matches only.",
+            "نمونه‌های ذخیره‌شده · تازه‌سازی هر ۳۰ ثانیه. خط‌چین فقط تطابق احتمالی نام است.",
+          )}
+        </small>
+      </div>
+      <div className="nt-diagram" dir="ltr">
+        <Canvas
+          key={n}
+          nodes={nodes}
+          edges={edges}
+          fitViewOptions={{ padding: 0.2, maxZoom: 1.2 }}
+          nodesConnectable={false}
+          nodesDraggable={false}
+          panOnDrag
+          panOnScroll={false}
+          selectionOnDrag={false}
+          zoomOnScroll={false}
+          deleteKeyCode={null}
+          onNodeClick={(_, v) => pick(twin.devices[Number(v.id)].device)}
+        >
+          <Controls showInteractive={false} />
+        </Canvas>
+      </div>
+      {!rows.length && (
+        <small>
+          {t(
+            "No known links. Select a port below to record a peer.",
+            "اتصالی ثبت نشده است. برای ثبت همتا یک رابط را انتخاب کنید.",
+          )}
+        </small>
+      )}
+      {rows.map(({ a, b, guess }, i) => (
+        <small key={i} dir="ltr">
+          {a.device} / {a.port} ↔ {b.device} / {b.port} ·{" "}
+          {guess ? t("Possible", "احتمالی") : t("Manual", "دستی")}
+        </small>
+      ))}
     </div>
   );
 }

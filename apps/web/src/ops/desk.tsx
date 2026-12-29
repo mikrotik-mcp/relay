@@ -1,3 +1,5 @@
+import { Topology } from "./topology";
+import { Waypoints } from "lucide-react";
 import { Explorer } from "./explorer";
 import { MonitorDot } from "lucide-react";
 import { SystemHealth } from "./system";
@@ -34,6 +36,7 @@ export function OperationsDesk(
     ["setup", ListChecks, t("Setup", "راه‌اندازی"), Setup],
     ["system", HeartPulse, t("System health", "سلامت سامانه"), SystemHealth],
     ["explorer", MonitorDot, t("Device explorer", "مرور دستگاه‌ها"), Explorer],
+    ["topology", Waypoints, t("Live topology", "نقشهٔ زنده"), Topology],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];

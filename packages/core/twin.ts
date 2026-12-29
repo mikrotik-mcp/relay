@@ -75,3 +75,28 @@ export function describeDevice(device: string, samples: Sample[]) {
 }
 export type TwinDevice = ReturnType<typeof describeDevice>;
 export type Twin = { at: number; devices: TwinDevice[]; links: Link[] };
+
+// A candidate is only a visual hint. Never use these pairs to simulate reachability.
+export function candidates({ devices, links }: Twin) {
+  const groups = new Map<string, ReadingPair[]>();
+  for (const d of devices)
+    for (const p of d.ports) {
+      if (
+        !p.tunnel ||
+        /^(wireguard|gre|wg|eoip|ipip|sstp|l2tp)[-_]?\d*$/i.test(p.name)
+      )
+        continue;
+      const key = JSON.stringify([p.type, p.name]);
+      const pair = { device: d.device, port: p.name };
+      const g = groups.get(key) ?? [];
+      g.push(pair);
+      groups.set(key, g);
+    }
+  return Array.from(groups.values()).flatMap((g) =>
+    g.length === 2 &&
+    g[0].device !== g[1].device &&
+    !g.some((p) => otherEnd(links, p))
+      ? [{ a: g[0], b: g[1] }]
+      : [],
+  );
+}
