@@ -1,7 +1,7 @@
 # Merge with compose.yml. The controller supplies an immutable digest.
 name: relay-production
 x-runtime: &runtime
-  image: ${RELAY_IMAGE:-alimaster/mikrotik-relay:0.4.0}
+  image: ${RELAY_IMAGE:-alimaster/mikrotik-relay:0.4.1}
   init: true
   read_only: true
   tmpfs:
