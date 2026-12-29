@@ -65,3 +65,7 @@ Preview a daily summary, download it or listen with the browser's speech engine.
 ## 15. Telegram assistant
 
 Enable an API provider on a Telegram integration. Private /ask, /incident and /skill <installed-id> [question] requests use the latest authorized hourly measurements. A skill supplies guidance only. The assistant does not execute chat tools. One analysis per channel per 15 seconds. The question and stored measurements may reach the selected model. The Mini App adds dictation where browser speech recognition is available, speech playback and printable metrics for Save as PDF. Dictation may use the browser vendor’s service. Voice note attachments are not processed.
+
+## 16. Portable skills
+
+Download SKILL.md from a card. Inside the editor load a file or a public raw.githubusercontent.com URL ending in /SKILL.md. Prefer a commit-pinned URL. Compare its displayed version and instructions before applying and saving. The Relay format accepts a single-line name, optional version and space-separated allowed-tools in front matter, then Markdown instructions. No scripts run. Select at least one approved read manually if tools are absent. Earlier versions keeps up to five definitions per personal skill. Restoring one saves a new revision.
