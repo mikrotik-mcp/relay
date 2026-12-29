@@ -7,6 +7,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/settings\/providers$/);
   await expect(page.locator(".providers")).toBeVisible();
 });
+test.afterEach(async ({ page }) => {
+  // Let in-flight account refreshes finish reading their intercepted responses.
+  await page.unrouteAll({ behavior: "wait" });
+});
 test("provider hover reaches both edges in either direction", async ({
   page,
 }) => {
