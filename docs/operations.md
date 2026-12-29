@@ -53,3 +53,7 @@ Enroll a backup passkey first. Start TOTP with your password and enter the key i
 ## 12. Network memory
 
 Admins with workspace memory consent can read the ten most recent device notes and draft roles, peer dependencies, fixes, runbooks and preferences. Review the destination, kind and rendered text. Confirm explicitly to call MCP memory_remember. These labels describe context, never authorize device actions. Existing chat suggestions still require individual review.
+
+## 13. MCP inspector
+
+Admins can list tool signatures, prompts and resources. Inspection lists metadata only, without invoking tools or reading resource contents. Compare with the last successful inspect for this connection revision. Signatures show up to 100 top-level field names, types and required flags per tool, excluding values and defaults. Inventory is capped at 256 per list. Device explorer handles approved read tests separately.
