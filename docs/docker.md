@@ -2,11 +2,11 @@
 
 [Quick install](../README.md#docker-production) · [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-relay) · [Operator guide](operator.md)
 
-Use a private Linux host or Docker Desktop with Linux containers, Bash, OpenSSL, tar and Docker Compose 2.24.4 or newer. The controller runs without Bun, Git or a Docker socket mounted in the app. It supports Linux ARM64 and AMD64. Use the same OS user, Docker context and instance name for every operation.
+Use Docker Compose 2.24.4 or newer with Linux containers. Download the [Bash or PowerShell controller](../README.md#docker-production). Linux and macOS require Bash, OpenSSL and tar. Windows uses PowerShell and Docker Desktop. The controller runs without Bun, Git or a Docker socket mounted in the app. It supports Linux ARM64 and AMD64. Use the same OS user, Docker context and instance name for every operation.
 
 ## First launch
 
-Run `./relay` in a terminal to see the menu or `./relay install 0.2.0` to install a specific release. With no tag, install and upgrade resolve `latest`. The controller pins the pulled digest and extracts that release’s Compose files. MongoDB, Redis, the replica-set initializer and migrations run before Relay becomes ready. An exit code of zero is expected for `init` and `migrate`.
+On Linux or macOS run `./relay` in a terminal to see the menu or `./relay install 0.2.0` to install a specific release. With no tag, install and upgrade resolve `latest`. The controller pins the pulled digest and extracts that release’s Compose files. MongoDB, Redis, the replica-set initializer and migrations run before Relay becomes ready. An exit code of zero is expected for `init` and `migrate`.
 
 ```bash
 ./relay status
@@ -21,9 +21,23 @@ Read `OWNER_PASSWORD` privately from the indicated settings file and sign in as 
 | `RELAY_INSTANCE` | `production` | Compose project suffix. Use lowercase letters, digits and hyphens. Keep exporting this for subsequent commands. |
 | `RELAY_PORT` | `4391` | Loopback host port |
 | `RELAY_ORIGIN` | `http://localhost:4391` | Browser origin, derived from the chosen port unless specified |
-| `XDG_DATA_HOME` | `~/.local/share` | Parent directory of `relay/<instance>`, required on subsequent runs if customized |
+| `XDG_DATA_HOME` | `~/.local/share` | Bash only. Parent directory of `relay/<instance>`, required on subsequent runs if customized |
 
 The controller uses project `relay-production` by default. It leaves source installations such as `mikrotik-chat-portal` alone. A fresh install does not import their chats, accounts or settings. Use a different port if running both. For manual Compose deployment, supply a private environment file with the same keys as the controller and use `docker compose --env-file /private/relay.env -f compose.yml -f compose.prod.yml up -d --no-build --wait --wait-timeout 180`. Keep manual and controller projects separate. Never add `compose.local.yml` to production.
+
+## Windows
+
+Use Windows PowerShell 5.1 or PowerShell 7 with Docker Desktop set to Linux containers. Download [relay.ps1](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1) into a writable directory. If Windows marks the file as downloaded, inspect it before using `Unblock-File -LiteralPath .\relay.ps1` and follow any organization policy. Use the same Windows account for each operation.
+
+```powershell
+# Optional alternate port for a new instance
+$env:RELAY_PORT = '4492'
+.\relay.ps1 install 0.2.0
+.\relay.ps1 status
+Invoke-RestMethod http://localhost:4492/health
+```
+
+For every command below, replace `./relay` with `.\relay.ps1`. Run it without arguments for the menu. Set options in the current terminal using `$env:RELAY_INSTANCE = 'office'` or `$env:RELAY_ORIGIN = 'https://relay.example.com'`. Settings and backups are under `%LOCALAPPDATA%\Relay\<instance>`. Use a local Docker Desktop context so the backup container can write to that directory. The controller stores digest directories as `sha256-<hex>` on Windows. The `current` file always contains the original digest. The Bash recovery example below assumes Linux paths.
 
 ## Remote access
 
@@ -48,7 +62,7 @@ Edit the installation’s `.env` to set `MCP_URLS`, `PROVIDER_URLS` and other [s
 | `./relay remove` | Remove containers and network. Keep settings, snapshots and volumes. Resume with `./relay start`. |
 | `./relay purge` | Require the typed project confirmation, delete active volumes and settings. Existing backup copies remain sensitive. |
 
-Schedule downtime for backups and upgrades. Ensure sufficient free space and pause scheduled jobs first. Keep an encrypted off-host copy of each completed backup. `RELAY_OFFLINE=1` skips explicit pulls during staging tests. It requires the images to be present with matching digests. To update the controller itself, repeat the extraction in the README into a new file, inspect it and replace the old script.
+Schedule downtime for backups and upgrades. Ensure sufficient free space and pause scheduled jobs first. Keep an encrypted off-host copy of each completed backup. `RELAY_OFFLINE=1` skips explicit pulls during staging tests. It requires the images to be present with matching digests. To update the controller itself, repeat the download in the README into a new file, inspect it and replace the old script.
 
 ## Recovery
 

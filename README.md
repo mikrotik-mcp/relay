@@ -25,18 +25,31 @@ Relay is a self-hosted web app. It connects your chosen model to an external Mik
 
 [**Get Relay on Docker Hub**](https://hub.docker.com/r/alimaster/mikrotik-relay) · Linux AMD64 + ARM64 · [Installation and recovery guide](docs/docker.md)
 
-Run these commands in a new directory with Bash, Docker Compose 2.24.4+, OpenSSL and tar. The image includes the [controller](relay) and both Compose files. No Git checkout or local build is required.
+Use the controller for your operating system. Download it once into a new directory and run it again to manage Relay. You only need Docker with Compose 2.24.4+ and a running Linux container engine.
+
+### Linux & macOS · [Download Bash script](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay)
 
 ```bash
-image=alimaster/mikrotik-relay:0.2.0
-docker pull "$image" &&
-docker run --rm --network none --entrypoint cat "$image" /opt/relay/relay > relay &&
+curl -fsSL https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay -o relay &&
 chmod +x relay && ./relay install 0.2.0
 ```
 
-Open **[localhost:4391](http://localhost:4391)**. Sign in as `owner` using `OWNER_PASSWORD` in `~/.local/share/relay/production/.env`. The installer prints the settings path if you use a custom data directory. Keep this file private. The production stack starts with the demo disabled and its own database.
+Run `./relay` to open the menu. Bash, OpenSSL and tar are required.
 
-**Run `./relay` for the interactive menu.** Already cloned the repository? Start here and choose **Install** to use `latest`.
+### Windows · [Download PowerShell script](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1)
+
+Start Docker Desktop in **Linux containers** mode. In Windows PowerShell 5.1 or PowerShell 7, run
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1 -OutFile relay.ps1 -ErrorAction Stop
+.\relay.ps1 install 0.2.0
+```
+
+Run `.\relay.ps1` to open the menu. No Bash or WSL shell is required. If Windows blocks the download, [check the PowerShell instructions](docs/docker.md#windows).
+
+### Sign in and manage Relay
+
+Open **[localhost:4391](http://localhost:4391)** and sign in as `owner`. Read `OWNER_PASSWORD` from the private file printed by the controller. The default locations are `~/.local/share/relay/production/.env` on Linux and macOS and `%LOCALAPPDATA%\Relay\production\.env` on Windows. The production stack starts with its own database and demo mode disabled.
 
 ```text
   ◉───╮   R E L A Y   / relay-production
@@ -49,13 +62,15 @@ Open **[localhost:4391](http://localhost:4391)**. Sign in as `owner` using `OWNE
                       6  Restart
 ```
 
-| Command | Result |
-| --- | --- |
-| `./relay status` | Check the pinned image, port and service health |
-| `./relay upgrade` | Pull `latest`, take a cold backup if the digest changed, then migrate and start |
-| `./relay remove` | Remove containers and network. `./relay start` brings your data back |
+| Linux & macOS | Windows | Action |
+| --- | --- | --- |
+| `./relay status` | `.\relay.ps1 status` | Show the image, URL and service health |
+| `./relay upgrade 0.2.0` | `.\relay.ps1 upgrade 0.2.0` | Back up and upgrade to this release. Omit the version to follow `latest`. |
+| `./relay backup` | `.\relay.ps1 backup` | Save settings and all four volumes |
+| `./relay remove` | `.\relay.ps1 remove` | Remove the stack and keep your data |
+| `./relay start` | `.\relay.ps1 start` | Start or restore the existing stack |
 
-For an occupied port, use `RELAY_PORT=4492 ./relay install` on first launch. For remote access, configure [HTTPS and your public origin](docs/docker.md#remote-access) first. Review [deployment limits](docs/implementation.md) before connecting infrastructure.
+If port 4391 is occupied, set `RELAY_PORT` before installing. See [first launch](docs/docker.md#first-launch), [remote HTTPS access](docs/docker.md#remote-access) and [deployment limits](docs/implementation.md).
 
 ## Quickstart
 
