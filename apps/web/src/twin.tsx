@@ -219,6 +219,7 @@ export default function MapPanel({
   fleet,
 }: Props) {
   const t = useLang();
+  const [showFleet, setShowFleet] = useState(!!fleet);
   const [twin, setTwin] = useState<Twin>(),
     [error, fail] = useState(false),
     [busy, lock] = useState(false);
@@ -303,18 +304,23 @@ export default function MapPanel({
   }
   return (
     <div className="nt-map">
-      <details open={fleet}>
+      <details
+        open={showFleet}
+        onToggle={(e) => setShowFleet(e.currentTarget.open)}
+      >
         <summary>{t("Router links", "ارتباط روترها")}</summary>
-        <FleetGraph
-          twin={twin}
-          device={device}
-          pick={(d) => {
-            pick(d);
-            select("");
-            filter(false);
-          }}
-          live={!until}
-        />
+        {showFleet && (
+          <FleetGraph
+            twin={twin}
+            device={device}
+            pick={(d) => {
+              pick(d);
+              select("");
+              filter(false);
+            }}
+            live={!until}
+          />
+        )}
       </details>
       <div className="nt-devices">
         {twin.devices.map((d) => (
