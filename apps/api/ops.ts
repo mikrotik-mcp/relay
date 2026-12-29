@@ -359,3 +359,48 @@ ops.post("/timeline", async (c) => {
     })),
   );
 });
+import { turns, list } from "../../packages/db";
+import { supportedTools } from "../../packages/core/learning";
+import { safeNote } from "../../packages/core/security";
+ops.post("/feedback", async (c) => {
+  const scope = c.get("scope");
+  const { run, helpful, note, expected } = z
+    .strictObject({
+      run: id,
+      helpful: z.boolean(),
+      note: z.string().trim().min(1).max(900).refine(safeNote),
+      expected: z.string().trim().max(300).refine(safeNote),
+    })
+    .parse(await c.req.json());
+  const row = await turns.findOne({ scope, key: run, status: "done" });
+  if (!row) return c.body(null, 404);
+  const rows = await events
+    .find({ scope, run, "data.type": "evidence" })
+    .limit(64)
+    .toArray();
+  await save(scope, "feedback", run, {
+    helpful,
+    note,
+    expected,
+    tools: supportedTools(rows.map((e) => e.data.tool)),
+    at: Date.now(),
+    model: row.config.model ?? row.config.provider,
+  });
+  return c.json({ ok: true });
+});
+ops.get("/feedback", async (c) =>
+  c.json(
+    (await list(c.get("scope"), "feedback")).map((r) => ({
+      ...r.data,
+      key: r.key,
+    })),
+  ),
+);
+ops.delete("/feedback/:run", async (c) => {
+  await entries.deleteOne({
+    scope: c.get("scope"),
+    kind: "feedback",
+    key: id.parse(c.req.param("run")),
+  });
+  return c.json({ ok: true });
+});

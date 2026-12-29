@@ -1,3 +1,5 @@
+import { Learning } from "./learning";
+import { GraduationCap } from "lucide-react";
 import { Team } from "./team";
 import { UsersRound } from "lucide-react";
 import { Timeline } from "./timeline";
@@ -71,6 +73,12 @@ export function useOperationPages() {
     ["brief", Sunrise, t("Morning briefing", "گزارش صبحگاهی"), Brief],
     ["timeline", History, t("Time machine", "سفر در زمان"), Timeline],
     ["team", UsersRound, t("Investigation team", "تیم بررسی"), Team],
+    [
+      "learning",
+      GraduationCap,
+      t("Review and learning", "بازبینی و یادگیری"),
+      Learning,
+    ],
   ] as const;
   return pages;
 }

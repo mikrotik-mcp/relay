@@ -1,3 +1,4 @@
+import {Rating} from "./ops/learning"
 import {OperationsDesk,useOperationPages} from "./ops/desk";
 import {ListChecks} from "lucide-react";
 import { DropdownMenu } from "radix-ui";
@@ -2159,6 +2160,7 @@ function App() {
                                     })}
                                   </div>
                                 )}
+                              {hasAnswer && r.status==="done" && <Rating run={r.key}/>}
                               {canUseMemory && (
                                 <MemoryActions row={r} open={setMemo} />
                               )}
