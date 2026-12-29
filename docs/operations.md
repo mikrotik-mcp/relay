@@ -73,3 +73,7 @@ Download SKILL.md from a card. Inside the editor load a file or a public raw.git
 ## 17. Universal search
 
 Use Cmd/Ctrl Shift P everywhere or Cmd/Ctrl K outside chat. Chat retains its sidebar shortcut. Search skill names and tools in either language, chat previews, Operations and up to 500 interfaces from the first eight devices on the current server. Persian/Arabic spelling and numerals are normalized. Prefix a query with ? to explicitly search knowledge excerpts using your configured retrieval method.
+
+## 18. Time machine
+
+Choose a completed sample from the latest 240 within 30 days. See the latest measurements, prior alerts, configuration drift records and the historical port map. Only links still known and declared by the selected time can appear. Click Traffic history on the selected router to see recorded rates. The model question uses up to eight completed samples and 20 preceding events for the original selected device. Imported local log files are not retained.
