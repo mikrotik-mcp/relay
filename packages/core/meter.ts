@@ -66,6 +66,26 @@ export async function reserve(
         { session },
       );
       if (!r.modifiedCount) throw Error("budget");
+      const workspace = scope.split("/")[0];
+      const org = (
+        await entries.findOne(
+          { scope: workspace, kind: "organization", key: "active" },
+          { session },
+        )
+      )?.data;
+      if (org) {
+        const meter = { scope: workspace, kind: "org-meter", key };
+        const updated = await entries.findOneAndUpdate(
+          meter,
+          {
+            $inc: { "data.requests": 1, "data.total": org.cents },
+            $setOnInsert: { created: new Date() },
+          },
+          { session, upsert: true, returnDocument: "after" },
+        );
+        if (!updated || updated.data.requests > org.limit)
+          throw Error("budget");
+      }
       if (!bill) return;
       const claimed = await entries.updateOne(
         {

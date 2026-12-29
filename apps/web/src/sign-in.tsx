@@ -39,7 +39,10 @@ export function SignIn({
   const [busy, setBusy] = useState<"" | "password" | "passkey" | "another">("");
   const [hint] = useState(readPicker);
   const [verifying, setVerifying] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    new URLSearchParams(location.search).get("sso") === "failed" ? "sso" : "",
+  );
+  const [domain, setDomain] = useState("");
   const choices = [
     ["light", Sun, t("Light", "روشن")],
     ["system", Monitor, t("System", "سیستم")],
@@ -225,30 +228,35 @@ export function SignIn({
           )}
           {error && (
             <div role="alert">
-              {error === "rejected"
+              {error === "sso"
                 ? t(
-                    "Passkey sign-in failed. Choose the key saved for this Relay. If several keys appear, sign in with your password once, then sign out and use the passkey button.",
-                    "ورود با این کلید انجام نشد. کلید همین Relay را انتخاب کنید. اگر چند کلید می‌بینید، یک‌بار با گذرواژه وارد شوید، خارج شوید و دکمهٔ ورود با کلید عبور را بزنید.",
+                    "Organization sign-in failed. Check your account mapping or use your password.",
+                    "ورود سازمانی انجام نشد. اتصال حساب را بررسی کنید یا با رمز وارد شوید.",
                   )
-                : error === "passkey"
+                : error === "rejected"
                   ? t(
-                      "Passkey sign-in didn’t finish. Try again or use your password.",
-                      "ورود با کلید عبور کامل نشد. دوباره تلاش کنید یا از گذرواژه استفاده کنید.",
+                      "Passkey sign-in failed. Choose the key saved for this Relay. If several keys appear, sign in with your password once, then sign out and use the passkey button.",
+                      "ورود با این کلید انجام نشد. کلید همین Relay را انتخاب کنید. اگر چند کلید می‌بینید، یک‌بار با گذرواژه وارد شوید، خارج شوید و دکمهٔ ورود با کلید عبور را بزنید.",
                     )
-                  : error === "401" || error === "400"
+                  : error === "passkey"
                     ? t(
-                        "Check your username and password and try again.",
-                        "نام کاربری و گذرواژه را بررسی و دوباره تلاش کنید.",
+                        "Passkey sign-in didn’t finish. Try again or use your password.",
+                        "ورود با کلید عبور کامل نشد. دوباره تلاش کنید یا از گذرواژه استفاده کنید.",
                       )
-                    : error === "429"
+                    : error === "401" || error === "400"
                       ? t(
-                          "Too many attempts. Try again later.",
-                          "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.",
+                          "Check your username and password and try again.",
+                          "نام کاربری و گذرواژه را بررسی و دوباره تلاش کنید.",
                         )
-                      : t(
-                          "Couldn’t sign in. Check your connection and try again.",
-                          "ورود انجام نشد. اتصال را بررسی و دوباره تلاش کنید.",
-                        )}
+                      : error === "429"
+                        ? t(
+                            "Too many attempts. Try again later.",
+                            "تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.",
+                          )
+                        : t(
+                            "Couldn’t sign in. Check your connection and try again.",
+                            "ورود انجام نشد. اتصال را بررسی و دوباره تلاش کنید.",
+                          )}
             </div>
           )}
           <Button
@@ -297,6 +305,21 @@ export function SignIn({
             </button>
           )}
         </form>
+        <details>
+          <summary>{t("Organization sign-in", "ورود سازمانی")}</summary>
+          <form action="/sso/start" method="get">
+            <Input
+              label={t("Organization domain", "دامنه سازمان")}
+              name="domain"
+              value={domain}
+              onChange={setDomain}
+              isRequired
+            />
+            <Button type="submit" disabled={!domain}>
+              {t("Continue with SSO", "ادامه با ورود سازمانی")}
+            </Button>
+          </form>
+        </details>
       </div>
     </main>
   );

@@ -1,3 +1,5 @@
+import { Organizations } from "./organizations";
+import { Building2 } from "lucide-react";
 import { Simulator } from "./twin";
 import { Route } from "lucide-react";
 import { Mobile } from "./mobile";
@@ -85,6 +87,12 @@ export function useOperationPages() {
     ],
     ["mobile", Smartphone, t("Mobile", "موبایل"), Mobile],
     ["twin", Route, t("Digital twin", "شبیه‌ساز شبکه"), Simulator],
+    [
+      "organizations",
+      Building2,
+      t("Organizations", "سازمان‌ها"),
+      Organizations,
+    ],
   ] as const;
   return pages;
 }

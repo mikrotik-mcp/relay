@@ -1755,6 +1755,7 @@ function App() {
           )}
           <main ref={main} inert={mobile && side}>
             <header>
+              {state.organization&&<strong title={state.organization.domain} className="truncate max-w-36"><span style={{color:state.organization.color}}>● </span>{state.organization.name}</strong>}
               {!historyVisible && (mobile || section === "chat") && (
                 <B
                   variant="ghost"
@@ -2061,7 +2062,7 @@ function App() {
                             <MessageContent>
                               <div className="row">
                                 <Peer id={chat} />
-                                <strong>Relay</strong>
+                                <strong>{state.organization?.name??"Relay"}</strong>
                                 <B
                                   variant="ghost"
                                   className="inspect-run"

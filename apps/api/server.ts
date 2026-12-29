@@ -1,3 +1,4 @@
+import { organizations, oidc } from "./organizations";
 import { issueFactor, stepFor } from "./factors";
 import { ops } from "./ops";
 import { serverSettings } from "../../packages/core/server-settings";
@@ -157,6 +158,7 @@ app.use("/bridge/*", async (c, next) => {
   await next();
 });
 app.route("/bridge", bridge);
+app.route("/sso", oidc(origin, redis));
 app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
   c.header("Cache-Control", "no-store");
   if (
@@ -574,6 +576,7 @@ app.get("/api/state", async (c) => {
   )?.data;
   return c.json({
     policy,
+    organization: (await get(workspace, "organization", "active"))?.data,
     setup: (await get(scope, "setup", "progress"))?.data,
     directLive:
       !!liveSecret && scope.endsWith("/owner") && c.get("role") === "admin",
@@ -1515,6 +1518,7 @@ app.post("/api/notifications/:id", async (c) => {
   return c.json({ ok: true });
 });
 app.route("/api/ops", ops);
+app.route("/api/organizations", organizations);
 app.route("/api/metrics", metrics);
 app.route("/api/governance", governance);
 app.route("/api/intelligence", intelligence);
