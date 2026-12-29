@@ -1,3 +1,4 @@
+import { issueFactor, stepFor } from "./factors";
 import { ops } from "./ops";
 import { serverSettings } from "../../packages/core/server-settings";
 import { inspectApp, launchOptions } from "../../packages/core/mcp-client";
@@ -48,6 +49,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import {
   accounts,
+  client as dbClient,
   db,
   entries,
   turns,
@@ -106,7 +108,7 @@ if (!(await prisma.orm.accounts.where({ login: "owner" }).first())) {
     { upsert: true },
   );
 }
-type Env = { Variables: { scope: string; role: string } };
+type Env = { Variables: { scope: string; role: string; sid?: string } };
 const app = new Hono<Env>();
 const redis = new Bun.RedisClient(process.env.REDIS_URL!);
 // Only the isolated speech worker may compile WASM and stream to a chosen ASR service.
@@ -171,11 +173,25 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
     const token = getCookie(c, "relay");
     if (!token) return c.body(null, 401);
     try {
-      const { scope, epoch, expires } = JSON.parse(
+      const { scope, epoch, expires, sid } = JSON.parse(
         await decrypt(token, "session"),
       );
       const user = await active(scope);
       if (expires < Date.now() || epoch !== user.epoch) throw Error();
+      if (
+        !sid ||
+        !(await entries.findOne(
+          {
+            scope,
+            kind: "login-session",
+            key: sid,
+            "data.revoked": { $ne: true },
+          },
+          { projection: { _id: 1 } },
+        ))
+      )
+        throw Error();
+      c.set("sid", sid);
       c.set("scope", scope);
       c.set("role", user.role);
     } catch {
@@ -186,6 +202,7 @@ app.use("/api/*", bodyLimit({ maxSize: 4_000_000 }), async (c, next) => {
     (c.req.method === "PUT" && c.req.path === "/api/server-settings") ||
     c.req.path === "/api/passkeys/options" ||
     c.req.path === "/api/setup/password" ||
+    c.req.path === "/api/factor" ||
     (c.req.method === "DELETE" && c.req.path.startsWith("/api/passkeys/"));
   const key =
     "rate:" +
@@ -244,13 +261,51 @@ app.get(
   voice,
 );
 app.post("/api/login", async (c) => {
-  const { login, password } = z
-    .strictObject({ login: id, password: z.string().max(200) })
+  const { login, password, code } = z
+    .strictObject({
+      login: id,
+      password: z.string().max(200),
+      code: z.string().max(6).optional(),
+    })
     .parse(await c.req.json());
   const a = await prisma.orm.accounts.where({ login }).first();
   if (!a?.active || !(await Bun.password.verify(password, a.hash)))
     return c.body(null, 401);
-  return signedIn(c, scopeOf(a), a.epoch, new ObjectId(a.id));
+  const scope = scopeOf(a);
+  const account = await accounts.findOne({
+    _id: new ObjectId(a.id),
+    epoch: a.epoch,
+    active: true,
+  });
+  if (!account) return c.body(null, 401);
+  const factor = (await get(scope, "otp", "auth"))?.data.factor;
+  if (factor) {
+    if (!code) return c.json({ needsCode: true });
+    const step = stepFor(await decrypt(factor, scope + "/otp"), code);
+    if (
+      step === null ||
+      !(
+        await entries.updateOne(
+          {
+            scope,
+            kind: "otp",
+            key: "auth",
+            "data.factor": factor,
+            "data.step": { $lt: step },
+          },
+          { $set: { "data.step": step } },
+        )
+      ).modifiedCount
+    )
+      return c.body(null, 401);
+  }
+  return signedIn(
+    c,
+    scope,
+    a.epoch,
+    account._id,
+    factor ? "password + TOTP" : "password",
+  );
 });
 app.route("/api", passkeys(origin, redis));
 app.post("/api/logout", async (c) => {
@@ -337,6 +392,98 @@ app.post("/api/subscription", async (c) => {
   await save(scope, "subscription", planKey, data);
   return c.json({ ok: true });
 });
+app.get("/api/sessions", async (c) => {
+  const scope = c.get("scope"),
+    user = await active(scope);
+  const rows = await list(scope, "login-session");
+  return c.json({
+    enabled: !!(await get(scope, "otp", "auth")),
+    sessions: rows.map(({ key, data, created }) => ({
+      key,
+      agent: data.agent,
+      method: data.method,
+      created,
+      current: key === c.get("sid"),
+      active:
+        data.epoch === user.epoch && !data.revoked && data.expires > Date.now(),
+    })),
+  });
+});
+app.delete("/api/sessions/:id", async (c) => {
+  const key = z.uuid().parse(c.req.param("id"));
+  if (key === c.get("sid")) return c.body(null, 400);
+  await entries.updateOne(
+    { scope: c.get("scope"), kind: "login-session", key },
+    { $set: { "data.revoked": true } },
+  );
+  return c.json({ ok: true });
+});
+app.post("/api/factor", async (c) => {
+  const scope = c.get("scope"),
+    user = await active(scope);
+  const { password, code, action } = z
+    .strictObject({
+      password: z.string().max(200),
+      code: z.string().max(6),
+      action: z.enum(["start", "enable", "disable"]),
+    })
+    .parse(await c.req.json());
+  if (!(await Bun.password.verify(password, user.hash)))
+    return c.body(null, 403);
+  const otp = (await get(scope, "otp", "auth"))?.data;
+  const challenge = "factor:" + c.get("sid"),
+    aad = scope + "/otp";
+  if (action === "start" && !otp?.factor) {
+    const secret = issueFactor();
+    await redis.send("SET", [
+      challenge,
+      await encrypt(secret, aad),
+      "EX",
+      "300",
+    ]);
+    return c.json({ secret });
+  }
+  if ((action === "disable") !== !!otp?.factor || action === "start")
+    return c.body(null, 409);
+  const factor = otp?.factor ?? (await redis.get(challenge));
+  const session = await get(scope, "login-session", c.get("sid")!);
+  const recover =
+    otp?.factor &&
+    session?.data.method === "passkey" &&
+    Date.now() - +session.created < 300000 &&
+    !code;
+  const step = factor ? stepFor(await decrypt(factor, aad), code) : null;
+  if (!recover && (step === null || step <= (otp?.step ?? -1)))
+    return c.body(null, 403);
+  const changed = await dbClient.withSession((tx) =>
+    tx.withTransaction(async () => {
+      const result = await accounts.updateOne(
+        { _id: user._id, epoch: user.epoch, active: true },
+        { $inc: { epoch: 1 } },
+        { session: tx },
+      );
+      if (!result.modifiedCount) return false;
+      if (action === "disable") {
+        if (
+          !(
+            await entries.deleteOne(
+              { scope, kind: "otp", key: "auth", "data.step": otp?.step },
+              { session: tx },
+            )
+          ).deletedCount
+        )
+          throw Error("factor changed");
+      } else
+        await entries.insertOne(entry(scope, "otp", "auth", { factor, step }), {
+          session: tx,
+        });
+      return true;
+    }),
+  );
+  if (!changed) return c.body(null, 409);
+  await redis.del(challenge);
+  return signedIn(c, scope, user.epoch + 1, user._id, "factor " + action);
+});
 app.post("/api/setup/password", async (c) => {
   const scope = c.get("scope");
   const { current, password } = z
@@ -353,7 +500,7 @@ app.post("/api/setup/password", async (c) => {
     { $set: { hash: await Bun.password.hash(password) }, $inc: { epoch: 1 } },
   );
   if (!result.modifiedCount) return c.body(null, 409);
-  return signedIn(c, scope, user.epoch + 1, user._id);
+  return signedIn(c, scope, user.epoch + 1, user._id, "password changed");
 });
 app.put("/api/setup", async (c) => {
   const progress = z

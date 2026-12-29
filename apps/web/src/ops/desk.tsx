@@ -1,3 +1,5 @@
+import { Security } from "./security";
+import { ShieldEllipsis } from "lucide-react";
 import { Inbox } from "./inbox";
 import { BellRing } from "lucide-react";
 import { Logs } from "./logs";
@@ -49,6 +51,12 @@ export function OperationsDesk(
     ["incident", ScanLine, t("Incident investigator", "بررسی رخداد"), Incident],
     ["logs", ScrollText, t("Log explorer", "مرور لاگ‌ها"), Logs],
     ["inbox", BellRing, t("Notification center", "مرکز اعلان‌ها"), Inbox],
+    [
+      "security",
+      ShieldEllipsis,
+      t("Security and privacy", "امنیت و حریم خصوصی"),
+      Security,
+    ],
   ] as const;
   const [id, Icon, label, Page] =
     pages.find(([name]) => name === props.tab) ?? pages[0];

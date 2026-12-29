@@ -33,6 +33,7 @@ export function SignIn({
   const { theme, setTheme, fa, setFa } = preferences;
   const t = useLang();
   const [login, setLogin] = useState("owner");
+  const [code, otp] = useState<string>();
   const [password, setPassword] = useState("");
   const [visible, reveal] = useState(false);
   const [busy, setBusy] = useState<"" | "password" | "passkey" | "another">("");
@@ -109,7 +110,16 @@ export function SignIn({
     setBusy("password");
     setError("");
     try {
-      rememberPicker(await api("login", { login: login.trim(), password }));
+      const result = await api("login", {
+        login: login.trim(),
+        password,
+        code,
+      });
+      if (result.needsCode) {
+        otp("");
+        return;
+      }
+      rememberPicker(result);
       setPassword("");
       await onSignedIn();
     } catch (e) {
@@ -203,6 +213,16 @@ export function SignIn({
               {visible ? <EyeOff /> : <Eye />}
             </button>
           </div>
+          {code !== undefined && (
+            <Input
+              label={t("Authenticator code", "کد ورود دومرحله‌ای")}
+              autoComplete="one-time-code"
+              value={code}
+              onChange={otp}
+              maxLength={6}
+              isRequired
+            />
+          )}
           {error && (
             <div role="alert">
               {error === "rejected"

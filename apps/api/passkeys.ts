@@ -50,14 +50,27 @@ export async function signedIn(
   scope: string,
   epoch: number,
   owner: ObjectId,
+  method = "passkey",
 ) {
+  const sid = uid(),
+    expires = Date.now() + 43200000;
+  await entries.insertOne(
+    entry(scope, "login-session", sid, {
+      method,
+      epoch,
+      expires,
+      agent: (c.req.header("user-agent") ?? "").slice(0, 128),
+    }),
+  );
+  await entries.deleteMany({
+    scope,
+    kind: "login-session",
+    "data.expires": { $lt: Date.now() - 30 * 86400000 },
+  });
   setCookie(
     c,
     "relay",
-    await encrypt(
-      JSON.stringify({ scope, epoch, expires: Date.now() + 43200000 }),
-      "session",
-    ),
+    await encrypt(JSON.stringify({ scope, epoch, expires, sid }), "session"),
     {
       httpOnly: true,
       secure: process.env.ORIGIN!.startsWith("https:"),

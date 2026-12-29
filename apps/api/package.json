@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@simplewebauthn/server": "14.2.1"
+    "@simplewebauthn/server": "14.2.1",
+    "otpauth": "9.6.0"
   }
 }
