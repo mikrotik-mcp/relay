@@ -29,7 +29,7 @@ function docker {
 
 if (Test-Path -LiteralPath $root) { throw 'Test directory already in use.' }
 try {
-    & $controller install 0.2.0
+    & $controller install 0.3.0
     if ($env:MASTER_KEY -ne 'must-be-restored') { throw 'Shell environment changed.' }
     if ((Get-Content -LiteralPath "$root/current") -ne $digest) { throw 'Digest not pinned.' }
     if (!(Test-Path -LiteralPath "$root/$($digest.Replace(':','-'))/compose.prod.yml")) { throw 'Invalid Windows path.' }

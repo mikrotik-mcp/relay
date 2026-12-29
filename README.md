@@ -31,7 +31,7 @@ Use the controller for your operating system. Download it once into a new direct
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay -o relay &&
-chmod +x relay && ./relay install 0.2.0
+chmod +x relay && ./relay install 0.3.0
 ```
 
 Run `./relay` to open the menu. Bash, OpenSSL and tar are required.
@@ -42,7 +42,7 @@ Start Docker Desktop in **Linux containers** mode. In Windows PowerShell 5.1 or 
 
 ```powershell
 Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1 -OutFile relay.ps1 -ErrorAction Stop
-.\relay.ps1 install 0.2.0
+.\relay.ps1 install 0.3.0
 ```
 
 Run `.\relay.ps1` to open the menu. No Bash or WSL shell is required. If Windows blocks the download, [check the PowerShell instructions](docs/docker.md#windows).
@@ -65,7 +65,7 @@ Open **[localhost:4391](http://localhost:4391)** and sign in as `owner`. Read `O
 | Linux & macOS | Windows | Action |
 | --- | --- | --- |
 | `./relay status` | `.\relay.ps1 status` | Show the image, URL and service health |
-| `./relay upgrade 0.2.0` | `.\relay.ps1 upgrade 0.2.0` | Back up and upgrade to this release. Omit the version to follow `latest`. |
+| `./relay upgrade 0.3.0` | `.\relay.ps1 upgrade 0.3.0` | Back up and upgrade to this release. Omit the version to follow `latest`. |
 | `./relay backup` | `.\relay.ps1 backup` | Save settings and all four volumes |
 | `./relay remove` | `.\relay.ps1 remove` | Remove the stack and keep your data |
 | `./relay start` | `.\relay.ps1 start` | Start or restore the existing stack |
