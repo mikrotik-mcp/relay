@@ -43,3 +43,9 @@ Review the newest 150 events per connection. Groups show the latest status, time
 On the installation host install Restic and Bun. Set RESTIC_REPOSITORY (local path or s3:https://minio.example/bucket/relay), RESTIC_PASSWORD_FILE and object store credentials outside the checkout. Use a separate repository per deployment. Run restic init once and keep the password separately. Schedule `scripts/vault.sh snapshot` in a maintenance window, for example daily at 03:00 via the host scheduler. This invokes the Bash controller’s cold backup, including downtime. Use `archive` instead to encrypt an existing completed backup. Source files remain sensitive.
 
 Run `status` from monitoring to alert on missing or stale snapshots (>36h). Schedule `verify` to read every pack, restore to a fresh temporary folder, verify files and check all four volume names. No applications start. Budget space for a full copy. Follow the [isolated restore procedure](docker.md) to rehearse startup separately.
+
+## 11. Security and privacy
+
+Sign in again after upgrading. Previous cookies have no session ID. View recent successful sign-ins, revoke a session, review passkeys and export audit history from Operations. Full logout still ends all sessions. Configure privacy controls in Devices → Changes.
+
+Enroll a backup passkey first. Start TOTP with your password and enter the key into an authenticator (six digits every 30 seconds). Confirm a new code within five minutes. Future password logins require an unused code. Passkeys remain independent. To disable, provide your password and a fresh code, or sign in with a passkey within five minutes and leave the code blank. Losing both factors may lock you out.

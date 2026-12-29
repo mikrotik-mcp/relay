@@ -158,3 +158,61 @@ test("canvas applies a template, publishes a stripped layout and undoes it", asy
     studio.getByRole("button", { name: "Redo", exact: true }),
   ).toBeEnabled();
 });
+test("revoking another session blocks its next authenticated request", async ({
+  page,
+  browser,
+}) => {
+  const next = await browser.newContext();
+  const result = await next.request.post("/api/login", {
+    headers: { Origin: process.env.ORIGIN!, "X-Relay": "1" },
+    data: { login: "owner", password: process.env.OWNER_PASSWORD },
+  });
+  expect(result.ok()).toBeTruthy();
+  const current = (
+    await (await next.request.get("/api/sessions")).json()
+  ).sessions.find((s: { current: boolean }) => s.current);
+  expect(
+    (
+      await page.request.delete("/api/sessions/" + current.key, {
+        headers: { Origin: process.env.ORIGIN!, "X-Relay": "1" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  expect((await next.request.get("/api/state")).status()).toBe(401);
+  await next.close();
+});
+test("disposable second factor enrollment and replay check", async ({
+  browser,
+}) => {
+  test.skip(!process.env.RELAY_REPLAY, "disposable test login required");
+  const { TOTP } = await import("otpauth");
+  const ctx = await browser.newContext();
+  const login = "otp-test",
+    password = process.env.OWNER_PASSWORD!;
+  const post = (path: string, data: object) =>
+    ctx.request.post("/api/" + path, {
+      headers: { Origin: process.env.ORIGIN!, "X-Relay": "1" },
+      data: { password, ...data },
+    });
+  expect((await post("login", { login })).ok()).toBeTruthy();
+  const start = await post("factor", { action: "start", code: "" });
+  expect(start.status()).toBe(200);
+  const { secret } = await start.json();
+  const otp = new TOTP({ secret });
+  expect(
+    (
+      await post("factor", {
+        action: "enable",
+        code: otp.generate({ timestamp: Date.now() - 30000 }),
+      })
+    ).status(),
+  ).toBe(200);
+  await ctx.clearCookies();
+  expect(
+    (await (await post("login", { login })).json()).needsCode,
+  ).toBeTruthy();
+  const code = otp.generate();
+  expect((await post("login", { login, code })).ok()).toBeTruthy();
+  expect((await post("login", { login, code })).status()).toBe(401);
+  await ctx.close();
+});
