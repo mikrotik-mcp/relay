@@ -1,3 +1,4 @@
+import { schemaSummary } from "./inspect";
 import { serverSettings } from "./server-settings";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -65,13 +66,17 @@ export async function mcpChannel(p: Profile, signal: AbortSignal) {
   });
 }
 
-export async function toolCatalog(client: Client, signal: AbortSignal) {
+export async function toolCatalog(
+  client: Client,
+  signal: AbortSignal,
+  timeout = 10000,
+) {
   const catalog = new Map<string, Record<string, unknown>>(),
     cursors = new Set<string>();
   if (!client.getServerCapabilities()?.tools) return catalog;
   let cursor: string | undefined;
   do {
-    const page = await client.listTools({ cursor }, { signal, timeout: 10000 });
+    const page = await client.listTools({ cursor }, { signal, timeout });
     for (const t of page.tools) catalog.set(t.name, t.inputSchema);
     cursor = page.nextCursor;
     if (cursor && (cursors.has(cursor) || cursors.size > 64))
@@ -81,18 +86,56 @@ export async function toolCatalog(client: Client, signal: AbortSignal) {
   return catalog;
 }
 
-export async function inspectApp(p: Profile, metadataOnly = false) {
+export async function inspectApp(
+  p: Profile,
+  metadataOnly = false,
+  details = false,
+) {
   const start = Date.now(),
-    signal = AbortSignal.timeout(15000);
+    signal = AbortSignal.timeout(details ? 60000 : 15000);
   const client = new Client({ name: "relay", version: "1.0" });
   const channel = await mcpChannel(p, signal);
   try {
-    await client.connect(channel, { signal, timeout: 10000 });
+    await client.connect(channel, { signal, timeout: details ? 30000 : 10000 });
     const info = client.getServerVersion();
-    const tools = metadataOnly
-      ? []
-      : [...(await toolCatalog(client, signal)).keys()];
+    const catalog = metadataOnly
+      ? new Map<string, Record<string, unknown>>()
+      : await toolCatalog(client, signal, details ? 30000 : 10000);
+    const tools = Array.from(catalog.keys());
+    const caps = client.getServerCapabilities();
+    const infoPages = async (kind: "resources" | "prompts") => {
+      const names: string[] = [];
+      let cursor: string | undefined;
+      if (!caps?.[kind]) return names;
+      for (let i = 0; i < 16; i++) {
+        const page =
+          kind === "resources"
+            ? await client.listResources({ cursor }, { signal })
+            : await client.listPrompts({ cursor }, { signal });
+        for (const row of z
+          .array(z.object({ name: z.string() }))
+          .parse(page[kind]))
+          names.push(row.name.slice(0, 120));
+        cursor = page.nextCursor;
+        if (!cursor || names.length >= 256) break;
+      }
+      return names.slice(0, 256);
+    };
+    const detail = details
+      ? {
+          resources: await infoPages("resources"),
+          prompts: await infoPages("prompts"),
+          schemas: Array.from(catalog)
+            .slice(0, 256)
+            .map(([name, schema]) => ({
+              name: name.slice(0, 160),
+              fields: schemaSummary(schema),
+            })),
+        }
+      : undefined;
+
     return {
+      detail,
       name: info?.name,
       version: info?.version,
       icons: info?.icons,

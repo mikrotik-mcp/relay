@@ -241,3 +241,34 @@ ops.post("/inbox", async (c) => {
     until: (await get(scope, "quiet", windowKey))?.data.end ?? 0,
   });
 });
+import { inspectApp } from "../../packages/core/mcp-client";
+import { catalogDiff } from "../../packages/core/inspect";
+ops.post("/inspect", async (c) => {
+  const scope = c.get("scope");
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const { key, revision } = bound
+    .omit({ device: true })
+    .parse(await c.req.json());
+  const p = await allowed(scope, key, revision, []);
+  const { detail, name, version, ms } = await inspectApp(p, false, true);
+  if (!detail) throw Error();
+  const previous = (await get(scope, "catalog", key))?.data;
+  const current = Object.fromEntries(
+    detail.schemas.map((s) => [s.name, JSON.stringify(s.fields)]),
+  );
+  await allowed(scope, key, revision, []);
+  await save(scope, "catalog", key, {
+    rows: Object.entries(current),
+    revision,
+  });
+  return c.json({
+    name,
+    version,
+    ms,
+    ...detail,
+    diff:
+      previous?.revision === revision
+        ? catalogDiff(Object.fromEntries(previous.rows), current)
+        : undefined,
+  });
+});
