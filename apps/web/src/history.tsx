@@ -247,11 +247,13 @@ export default function Network({
   role,
   providers,
   initial,
+  routerJump,
 }: {
   mcp: string;
   providers: Provider[];
   role: string;
   initial: string;
+  routerJump: number;
 }) {
   const t = useLang(),
     base = "metrics/" + mcp;
@@ -267,6 +269,11 @@ export default function Network({
   const [minutes, setMinutes] = useState(0),
     [selected, setSelected] = useState<string[]>([]);
   const [view, setView] = useState("history");
+  // The palette can reselect the same router after a local change in History.
+  useEffect(() => {
+    pick(initial);
+    onPort("");
+  }, [initial, routerJump]);
   useEffect(() => {
     let active = true;
     api(base)

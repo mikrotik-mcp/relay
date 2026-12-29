@@ -1,11 +1,5 @@
 import { DropdownMenu } from "radix-ui";
-import {
-  CommandDialog,
-  CommandInput,
-  CommandList,
-  CommandItem,
-  CommandEmpty,
-} from "@/components/ai-elements/_ui/command";
+import { CommandPalette } from "./command-palette";
 import { Command as CommandIcon, PanelsRightBottom } from "lucide-react";
 import {
   choices,
@@ -315,6 +309,7 @@ function App() {
   const [inspect, inspectRun] = useState("");
   const [studio, showStudio] = useState("");
   const [palette, showPalette] = useState(false);
+  const [routerJump, jump] = useState(0);
   useHotkey("Mod+Shift+P", () => showPalette(true), { ignoreInputs: false });
   const [skill, setSkill] = useState("");
   function chooseSkill(id: string) {
@@ -1410,63 +1405,48 @@ function App() {
     <Lang.Provider value={t}>
       <Interface fa={fa} reduce={display.reduce}>
         {palette && (
-          <CommandDialog
-            open
-            onOpenChange={showPalette}
-            title={t("Commands", "فرمان‌ها")}
-          >
-            <CommandInput
-              placeholder={t(
-                "Find pages, routers or chats",
-                "جست‌وجوی صفحه، روتر یا گفت‌وگو",
-              )}
-            />
-            <CommandList>
-              <CommandEmpty>{t("No matches", "نتیجه‌ای نیست")}</CommandEmpty>
-              {links.map(([k, Icon, name]) => (
-                <CommandItem
-                  key={k}
-                  value={k + " " + name}
-                  onSelect={() => {
-                    showPalette(false);
-                    go(k);
-                  }}
-                >
-                  <Icon />
-                  {name}
-                </CommandItem>
-              ))}
-              {servers.flatMap((s) =>
-                s.devices.map((d) => (
-                  <CommandItem
-                    key={s.key + d}
-                    value={s.key + " " + d + " " + s.name}
-                    onSelect={() => {
-                      showPalette(false);
+          <CommandPalette
+            close={() => showPalette(false)}
+            groups={[
+              {
+                name: t("Routers", "روترها"),
+                items: servers.flatMap((s) =>
+                  s.devices.map((d) => ({
+                    id: s.key + " " + d,
+                    icon: <Router />,
+                    title: d,
+                    detail: s.name,
+                    open: () => {
                       M(s.key);
-                      V(d);
+                      selectDevice(d);
+                      jump((n) => n + 1);
                       go("network");
-                    }}
-                  >
-                    <Router />
-                    {s.name} · {d}
-                  </CommandItem>
-                )),
-              )}
-              {allChats.map((c) => (
-                <CommandItem
-                  key={c.key}
-                  value={c.key + " " + c.title}
-                  onSelect={() => {
-                    showPalette(false);
-                    go("chat", c.key);
-                  }}
-                >
-                  <bdi>{c.title}</bdi>
-                </CommandItem>
-              ))}
-            </CommandList>
-          </CommandDialog>
+                    },
+                  })),
+                ),
+              },
+              {
+                name: t("Pages", "صفحه‌ها"),
+                items: links.map(([k, Icon, name]) => ({
+                  id: k,
+                  keyword: k,
+                  icon: <Icon />,
+                  title: name,
+                  open: () => go(k),
+                })),
+              },
+              {
+                name: t("Chats", "گفت‌وگوها"),
+                items: allChats.map((c) => ({
+                  id: c.key,
+                  icon: <Peer id={c.key} />,
+                  title: titleFor(c),
+                  detail: new Date(c.updated).toLocaleDateString(fa ? "fa-IR" : "en-GB", {day:"numeric",month:"short"}),
+                  open: () => go("chat", c.key),
+                })),
+              },
+            ]}
+          />
         )}
         {allowNotes && memo && (
           <MemoryDialog
@@ -2659,6 +2639,7 @@ function App() {
                     providers={models.filter((p) => p.key !== "local-codex")}
                     role={state.role}
                     initial={device}
+                    routerJump={routerJump}
                   />
                 ) : mcp ? (
                   <Dashboard

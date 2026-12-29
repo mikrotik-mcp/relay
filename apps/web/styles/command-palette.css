@@ -1,0 +1,82 @@
+.relay-commands[data-slot=dialog-content] {
+  --list-height:min(410px,calc(100dvh - 204px));
+  top:calc((100dvh - var(--list-height) - 160px) / 2);translate:-50% 0;
+  width:min(620px,calc(100vw - 24px));max-width:none;
+  padding:0;gap:0;overflow:hidden;border-radius:20px;
+  color:var(--ink);background:var(--surface);border:1px solid var(--track);
+  box-shadow:0 24px 80px #0004,0 6px 18px #0002;
+  font:14px/1.5 var(--font-inter)
+}
+.relay-commands .dialog-area{max-height:calc(100dvh - 24px)}
+.relay-commands [cmdk-root]{background:inherit;color:inherit}
+.relay-commands button{cursor:pointer}
+.rc-search,.rc-scopes,.rc-keys{display:flex;align-items:center}
+.rc-search{gap:14px;padding:0 20px;height:66px;color:var(--sub)}
+.rc-search:focus-within>svg{color:var(--accent)}
+.relay-commands .rc-search input[cmdk-input]{
+  flex:1;min-width:0;height:100%;border:0;outline:none;box-shadow:none;background:none;
+  font:inherit;font-size:17px;color:var(--ink);caret-color:var(--accent);padding:0
+}
+.rc-search input::placeholder{color:var(--sub)}
+.rc-search button,.rc-keys kbd{display:grid;place-items:center}
+.rc-search button{min-width:26px;height:28px;border-radius:7px}
+.rc-search button:hover,.rc-scopes button:hover{background:var(--wash);color:var(--ink)}
+.relay-commands kbd{
+  padding:2px 6px;color:var(--sub);border:1px solid var(--track);
+  border-radius:6px;box-shadow:0 1px var(--track);font:500 12px/16px var(--font-inter)
+}
+.rc-scopes{padding:0 14px 12px;gap:4px;color:var(--sub);border-bottom:1px solid var(--edge)}
+.rc-scopes button{position:relative;border-radius:8px;font-size:13px;font-weight:500;padding:5px 12px}
+.rc-scopes button[aria-pressed=true]{color:var(--surface)}
+.rc-scopes button span{position:relative}
+.rc-scopes button span:empty{position:absolute;inset:0;border-radius:inherit;background:var(--ink)}
+.rc-scopes small{font-size:12px;margin-inline-start:auto;padding-inline-end:7px;font-variant-numeric:tabular-nums}
+.relay-commands .command-area{max-height:var(--list-height)}
+.relay-commands [cmdk-group]{padding:6px 10px;color:inherit}
+.relay-commands [cmdk-group-heading]{font:500 12px/20px var(--font-inter);color:var(--sub);padding:6px 12px}
+.relay-commands [cmdk-item]{
+  cursor:pointer;gap:12px;padding:7px 12px;min-height:46px;color:inherit;border-radius:11px;font:inherit
+}
+.relay-commands [cmdk-item] bdi,.relay-commands [cmdk-item] small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.relay-commands [cmdk-item] small{color:var(--sub);margin-inline-start:auto;max-width:38%;font-size:12px;flex-shrink:0}
+.rc-icon{display:grid;place-items:center;flex:none;color:var(--sub);width:32px;height:32px}
+.rc-icon svg{width:18px;height:18px}
+.rc-routers .rc-icon{background:var(--wash);color:var(--ink);border-radius:10px}
+.rc-routers [cmdk-item]+[cmdk-item] .rc-icon{position:relative}
+.rc-routers [cmdk-item]+[cmdk-item] .rc-icon::before{
+ content:"";position:absolute;bottom:100%;height:14px;border-inline-start:1px dashed var(--sub);opacity:.65
+}
+.rc-routers [cmdk-item] bdi{font-weight:550}
+.rc-return{visibility:hidden;margin-inline-start:auto;color:var(--accent)}
+.relay-commands small+.rc-return{margin-inline-start:0}
+.relay-commands [cmdk-item][data-selected=true]{background:var(--tint);color:var(--ink)}
+.relay-commands [data-selected=true] .rc-return{visibility:visible}
+.relay-commands [data-selected=true] .rc-icon{color:var(--accent)}
+.rc-routers [data-selected=true] .rc-icon{color:var(--surface);background:var(--accent)}
+.rc-routers [data-selected=true] .rc-icon svg{color:var(--surface)}
+.relay-commands [cmdk-empty]{text-align:center;color:var(--sub);padding:clamp(8px,8vh,85px) 16px}
+.relay-commands [cmdk-empty] svg{margin:0 auto 12px}
+.relay-commands [cmdk-empty] strong{display:block;color:var(--ink);font-weight:550;font-size:16px;margin-bottom:4px}
+.rc-keys{gap:5px;height:48px;justify-content:flex-end;color:var(--sub);background:var(--paper);border-top:1px solid var(--edge);font-size:12px;padding-inline:20px}
+.rc-keys kbd{padding:3px;background:var(--surface)}
+.rc-keys svg{width:13px;height:13px}
+.rc-keys kbd:last-child{margin-inline-start:14px}
+@media (prefers-reduced-motion:no-preference){
+ .relay-commands [data-selected=true] .rc-return{animation:rc-arrive .18s ease-out}
+ .relay-commands [cmdk-group]{animation:rc-reveal .18s ease-out}
+ .rc-scopes button,.rc-icon{transition:background .15s,color .15s}
+ @keyframes rc-arrive{from{opacity:0;transform:translateX(5px)}}
+ @keyframes rc-reveal{from{opacity:0;transform:translateY(4px)}}
+}
+@media(max-width:540px),(max-height:480px){
+ .rc-keys,.rc-scopes small{display:none}
+ .rc-scopes{padding:0 8px 10px;gap:0}
+ .rc-scopes button{flex:1;padding:5px 2px}
+ .rc-search{height:58px;gap:8px;padding:0 12px}
+ .relay-commands .rc-search input[cmdk-input]{font-size:16px}
+ .relay-commands[data-slot=dialog-content]{--list-height:min(420px,calc(100dvh - 134px));top:clamp(12px,calc((100dvh - 520px) / 2),14dvh)}
+ .relay-commands [cmdk-item]{gap:8px;padding:7px 8px}
+ .relay-commands [cmdk-item] small{max-width:31%}
+ .relay-commands .rc-return{display:none}
+ .relay-commands [cmdk-item] small{margin-inline-start:auto}
+}
