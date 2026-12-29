@@ -299,3 +299,50 @@ ops.post("/brief", async (c) => {
   if (!result.matchedCount) return c.body(null, 404);
   return c.json({ ok: true });
 });
+ops.post("/timeline", async (c) => {
+  const scope = c.get("scope");
+  const { key, revision, device, until } = bound
+    .extend({
+      until: z
+        .number()
+        .int()
+        .min(Date.now() - 720 * hour)
+        .max(Date.now()),
+    })
+    .parse(await c.req.json());
+  await allowed(scope, key, revision, [device]);
+  const kinds =
+    c.get("role") === "viewer"
+      ? ["metric-alert"]
+      : ["metric-alert", "configuration"];
+  const data = await entries
+    .find({
+      scope,
+      kind: { $in: kinds },
+      "data.mcp": key,
+      "data.revision": revision,
+      "data.device": device,
+      "data.at": { $lte: until, $gt: until - 24 * hour },
+    })
+    .sort({ "data.at": -1 })
+    .limit(80)
+    .toArray();
+  return c.json(
+    data.map(({ kind, data: d }) => ({
+      at: d.at,
+      kind,
+      event:
+        kind === "metric-alert"
+          ? d.state
+          : d.drift == null
+            ? "unknown"
+            : d.drift
+              ? "drift"
+              : "baseline",
+      fields:
+        kind === "configuration"
+          ? Object.keys(d.fields)
+          : d.conditions.map((c: { field: string }) => c.field),
+    })),
+  );
+});
