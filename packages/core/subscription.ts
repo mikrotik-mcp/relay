@@ -1,3 +1,4 @@
+import { hostReport, type HostReport } from "./local-providers";
 import {
   planCatalog,
   resolvePlan,
@@ -75,9 +76,37 @@ type Link = { send: (message: string) => void };
 const pending = new Map<string, (r?: Reply) => void>();
 let link: Link | undefined;
 let owner = "";
+let report: HostReport | undefined;
+let scanning: { promise: Promise<void>; finish: () => void } | undefined;
+
+export function linked(scope: string) {
+  return !!link && owner === scope && scope.endsWith("/owner");
+}
+export function localStatus(scope: string) {
+  if (!linked(scope) || !report) return undefined;
+  return { ...report, models: catalog.length };
+}
+export function detectLocal(scope: string) {
+  if (!link || !linked(scope) || (!report && catalog.length)) return;
+  if (scanning) return scanning.promise;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const timer = setTimeout(finish, 16000);
+  function finish() {
+    clearTimeout(timer);
+    scanning = undefined;
+    resolve();
+  }
+  scanning = { promise, finish };
+  try {
+    link.send(JSON.stringify({ detect: true }));
+  } catch {
+    finish();
+  }
+  return promise;
+}
 
 export function online(scope: string) {
-  return !!link && owner === scope && scope.endsWith("/owner");
+  return linked(scope) && catalog.length > 0;
 }
 export function attach(scope: string, client: Link) {
   if (!scope.endsWith("/owner") || link) throw Error("unavailable");
@@ -87,14 +116,22 @@ export function attach(scope: string, client: Link) {
     accept(raw: string) {
       if (link !== client) return;
       const data = JSON.parse(raw);
+      if (data?.detected) {
+        const next = hostReport.parse(data.detected);
+        catalog = next.codex === "ready" ? planCatalog.parse(data.catalog) : [];
+        report = next;
+        scanning?.finish();
+        return;
+      }
       if (data?.catalog) {
         catalog = planCatalog.parse(data.catalog);
+        scanning?.finish();
         return;
       }
       if (data?.request) {
         const r = accountReply.parse(data);
         if (reading?.id === r.request) {
-          if (r.account?.models) catalog = r.account.models;
+          if (r.account?.models && online(scope)) catalog = r.account.models;
           reading.finish(r.account);
         }
         return;
@@ -106,6 +143,8 @@ export function attach(scope: string, client: Link) {
       if (link !== client) return;
       link = undefined;
       owner = "";
+      report = undefined;
+      scanning?.finish();
       catalog = [];
       reading?.finish();
       for (const cancel of pending.values()) cancel();
@@ -141,6 +180,7 @@ export const planRequest = (options?: PlanOptions): typeof fetch =>
       const route = String(input);
       if (
         !link ||
+        !catalog.length ||
         route !== planUrl + "/chat/completions" ||
         typeof init?.body !== "string" ||
         init.body.length > 120000 ||

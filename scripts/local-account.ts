@@ -6,6 +6,7 @@ export async function signIn() {
   const response = await fetch(origin + "/api/login", {
     method: "POST",
     redirect: "error",
+    signal: AbortSignal.timeout(5000),
     headers: { origin, "X-Relay": "1", "Content-Type": "application/json" },
     body: JSON.stringify({
       login: "owner",

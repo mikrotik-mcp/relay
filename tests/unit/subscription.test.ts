@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { listedModels, resolvePlan } from "../../packages/core/plan-models";
 import {
   attach,
+  detectLocal,
+  localStatus,
   online,
   readPlan,
   localProfile,
@@ -9,6 +11,17 @@ import {
   planRequest,
   planUrl,
 } from "../../packages/core/subscription";
+
+const ready = {
+  catalog: [
+    {
+      id: "basic",
+      name: "Basic",
+      images: false,
+      plan: { efforts: [], speeds: ["standard"] },
+    },
+  ],
+};
 
 test("local subscription binds one owner, permits only offered reads and rejects interrupted turns", async () => {
   const scope = "lab/owner";
@@ -20,6 +33,7 @@ test("local subscription binds one owner, permits only offered reads and rejects
   };
   expect(() => attach("lab/viewer", client)).toThrow();
   const session = attach(scope, client);
+  session.accept(JSON.stringify(ready));
   const read = { device: "lab-edge", operation: "get_system_resources" };
   const run = (inspect = false) =>
     localRequest(planUrl + "/chat/completions", {
@@ -66,6 +80,7 @@ test("owner plan refresh is shared and drops unrelated account fields", async ()
     send: (raw) => requests.push(JSON.parse(raw).account),
   });
   try {
+    session.accept(JSON.stringify(ready));
     expect(() => readPlan("another/owner")).toThrow();
     const account = readPlan(scope);
     expect(readPlan(scope)).toBe(account);
@@ -144,6 +159,57 @@ test("the owner catalog controls the model, effort and service tier sent to Code
     expect(await (await completion).text()).toContain('"model":"pro"');
     session.accept(JSON.stringify({ catalog: catalog.slice(1) }));
     await expect(run("pro", plan)).rejects.toThrow();
+  } finally {
+    session.detach();
+  }
+});
+
+test("host discovery isolates the owner and expires models when Codex signs out", async () => {
+  const scope = "local/owner";
+  const sent: string[] = [];
+  const session = attach(scope, { send: (s) => sent.push(s) });
+  try {
+    expect(online(scope)).toBe(false);
+    expect(() => localProfile(scope)).toThrow();
+    const detected: import("../../packages/core/local-providers").HostReport = {
+      codex: "ready",
+      programs: ["claude", "gemini"],
+      plan: "plus",
+      name: "sample",
+    };
+    session.accept(
+      JSON.stringify({
+        ...ready,
+        detected: { ...detected, secret: "ignored" },
+      }),
+    );
+    expect(online(scope)).toBe(true);
+    expect(localStatus(scope)).toEqual({ ...detected, models: 1 });
+    expect(localStatus("local/viewer")).toBeUndefined();
+    expect(detectLocal("different/owner")).toBeUndefined();
+    const pending = detectLocal(scope);
+    expect(detectLocal(scope)).toBe(pending);
+    expect(sent).toEqual(['{"detect":true}']);
+    session.accept(
+      JSON.stringify({
+        detected: { programs: ["claude"], codex: "signed-out" },
+      }),
+    );
+    await pending;
+    expect(online(scope)).toBe(false);
+    expect(localStatus(scope)?.models).toBe(0);
+    expect(() => readPlan(scope)).toThrow();
+    expect(() =>
+      session.accept(
+        JSON.stringify({
+          detected: { codex: "missing", programs: ["/tmp/bad"] },
+        }),
+      ),
+    ).toThrow();
+    const next = detectLocal(scope);
+    session.detach();
+    await next;
+    expect(localStatus(scope)).toBeUndefined();
   } finally {
     session.detach();
   }

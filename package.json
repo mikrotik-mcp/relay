@@ -11,6 +11,7 @@
     "mongodb": "8.0.0"
   },
   "scripts": {
+    "local": "docker compose up -d --wait --wait-timeout 120 && bun run subscription",
     "subscription": "bun scripts/subscription.ts",
     "dev": "bun --watch apps/api/server.ts",
     "build": "bun scripts/tinyasr.ts && cd apps/web && bun --bun vite build",

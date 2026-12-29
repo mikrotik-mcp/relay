@@ -1,3 +1,4 @@
+import { modelServers } from "./local-providers";
 import { localProfile, planKey, planRequest } from "./subscription";
 import { z } from "zod";
 import { lookup } from "node:dns/promises";
@@ -20,10 +21,7 @@ export async function decrypt(token: string, context: string) {
   );
 }
 const localMcp = "http://127.0.0.1:8000/mcp";
-const localModels = new Set([
-  "http://127.0.0.1:11434/v1",
-  "http://127.0.0.1:1234/v1",
-]);
+const localModels = new Set(Object.values(modelServers));
 export function endpoint(raw: string, kind: string) {
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");

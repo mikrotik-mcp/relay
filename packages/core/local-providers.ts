@@ -1,0 +1,34 @@
+import { z } from "zod";
+
+// The host reports only known program names. It never accepts commands from Relay.
+export const localPrograms = {
+  claude: ["Claude Code", "claude"],
+  gemini: ["Gemini CLI", "gemini"],
+  opencode: ["OpenCode", "opencode"],
+  cursor: ["Cursor Agent", "cursor-agent"],
+  cline: ["Cline", "cline"],
+  pi: ["Pi", "pi"],
+  grok: ["Grok", "grok"],
+  hermes: ["Hermes", "hermes"],
+  kimi: ["Kimi", "kimi"],
+  copilot: ["GitHub Copilot", "copilot"],
+  mistral: ["Mistral Vibe", "vibe"],
+  goose: ["Goose", "goose"],
+  qwen: ["Qwen Code", "qwen"],
+  omp: ["Oh My Pi", "omp"],
+  kiro: ["Kiro CLI", "kiro-cli"],
+  ollama: ["Ollama", "ollama"],
+  lmstudio: ["LM Studio", "lms"],
+} as const;
+export type Program = keyof typeof localPrograms;
+export const modelServers = {
+  ollama: "http://127.0.0.1:11434/v1",
+  lmstudio: "http://127.0.0.1:1234/v1",
+};
+export const hostReport = z.object({
+  programs: z.array(z.enum(Object.keys(localPrograms) as Program[])).max(32),
+  codex: z.enum(["missing", "signed-out", "unavailable", "ready"]),
+  name: z.string().trim().min(1).max(320).optional(),
+  plan: z.string().max(64).optional(),
+});
+export type HostReport = z.infer<typeof hostReport>;

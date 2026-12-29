@@ -9,6 +9,9 @@ import { tinyBase, tinyPacks, bundled } from "../../packages/core/tinyasr";
 import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
 import {
   attach,
+  linked,
+  detectLocal,
+  localStatus,
   online,
   readPlan,
   localProfile,
@@ -262,7 +265,7 @@ app.get(
       c.req.header("x-relay-worker") !== "codex" ||
       !c.get("scope").endsWith("/owner") ||
       c.get("role") !== "admin" ||
-      online(c.get("scope"))
+      linked(c.get("scope"))
     )
       return c.body(null, 403);
     await next();
@@ -298,6 +301,13 @@ app.get(
     };
   }),
 );
+app.post("/api/subscription/detect", async (c) => {
+  const scope = c.get("scope");
+  if (secure || !scope.endsWith("/owner") || c.get("role") !== "admin")
+    return c.body(null, 403);
+  await detectLocal(scope);
+  return c.json({ online: online(scope), host: localStatus(scope) });
+});
 app.post("/api/subscription/account", async (c) => {
   const scope = c.get("scope");
   if (
@@ -361,6 +371,7 @@ app.get("/api/state", async (c) => {
     !secure && scope.endsWith("/owner") && c.get("role") === "admin"
       ? {
           online: online(scope),
+          host: localStatus(scope),
           enabled: !!(await get(scope, "subscription", planKey))?.data.enabled,
         }
       : undefined;
