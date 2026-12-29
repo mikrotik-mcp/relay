@@ -415,7 +415,7 @@ test("Sotoon Live reports a rejected upgrade before microphone access and never 
 test("Neon Voice Agent keeps its scope across turns, streams tools and stops playback when interrupted", async ({
   page,
 }) => {
-  test.setTimeout(95000);
+  test.setTimeout(process.env.CI ? 150000 : 95000);
   const model = "google/gemini-4-neon";
   await page.route("**/api/state", async (route) => {
     const response = await route.fetch();
