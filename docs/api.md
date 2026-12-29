@@ -70,7 +70,7 @@ Paths below are relative to **`/api`**. Replace colon-prefixed parameters with U
 | Files | `POST /files` · `GET /files/:id` · `DELETE /files/:id` |
 | Activity | `GET /usage` · `POST /notifications/:id` |
 | Audio | `GET /tinyasr/:pack` · `POST /speech` · `GET /live` and `GET /voice/:lang` (WebSocket) |
-| Local subscription | `GET /subscription/link` (WebSocket) · `POST /subscription/account` · `POST /subscription` |
+| Local subscription | `GET /subscription/link` (WebSocket) · `POST /subscription/detect` · `POST /subscription/account` · `POST /subscription` |
 | Discovery | `GET /acp-registry` · `POST /provider-models` |
 | Connections | `POST /profiles` · `POST /profiles/:id/test` · `DELETE /profiles/:id` |
 | Apps | `GET /apps/:id/icon` · `GET /apps/:id/access` · `POST /apps/test` · `POST /apps/:id/test` · `PATCH /apps/:id` |

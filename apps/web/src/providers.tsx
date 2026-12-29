@@ -1,3 +1,9 @@
+import {
+  localPrograms,
+  modelServers,
+  type Program,
+} from "../../../packages/core/local-providers";
+import { useDiscovery, type Discovery } from "./local-discovery";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { catalog, brand, type Entry } from "./provider-catalog";
 import {
@@ -50,55 +56,19 @@ function Local({
   urls,
   add,
   agents,
-  login,
+  discovery,
 }: {
   urls: string[];
   add: (d: Draft) => void;
   agents: Provider[];
-  login: string;
+  discovery: Discovery;
 }) {
-  const t = useLang(),
-    key = "relay:" + login + ":detect";
-  const [enabled, enable] = useState(localStorage.getItem(key) !== "false"),
-    [scanning, scan] = useState(false),
-    [found, setFound] = useState<string[] | null>(null);
+  const t = useLang();
+  const { enabled, toggle, address, save } = discovery;
   const [search, query] = useState(""),
     [registry, list] = useState<Agent[]>(),
     [loading, load] = useState(false),
     [error, fail] = useState(false);
-  const [address, setAddress] = useState(
-    () => localStorage.getItem(key + ":urls")?.split("\n") ?? [""],
-  );
-  const local = ["http://127.0.0.1:11434/v1", "http://127.0.0.1:1234/v1"];
-  async function detect() {
-    scan(true);
-    const results = await Promise.all(
-      [...new Set([...local, ...address])]
-        .filter((url) => url && urls.includes(url))
-        .map(async (url) => {
-          try {
-            await api("provider-models", {
-              url,
-              name: "Local",
-              adapter: "openai",
-              model: "",
-              tools: true,
-              timeoutMs: 4000,
-            });
-            return url;
-          } catch {
-            return "";
-          }
-        }),
-    );
-    setFound(results.filter(Boolean));
-    scan(false);
-  }
-  function save(arr: string[]) {
-    setAddress(arr);
-    localStorage.setItem(key + ":urls", arr.join("\n"));
-    setFound(null);
-  }
   const matches = registry?.filter((a) =>
     (a.name + " " + a.id + " " + a.description)
       .toLowerCase()
@@ -106,55 +76,6 @@ function Local({
   );
   return (
     <>
-      <section className="pref-group">
-        <header>
-          <h3>{t("Found on this computer", "یافته‌های محلی")}</h3>
-          <button disabled={!enabled || scanning} onClick={detect}>
-            <RefreshCw className={scanning ? "animate-spin" : ""} />
-            {t("Scan again", "اسکن دوباره")}
-          </button>
-        </header>
-        <div>
-          {found?.length ? (
-            found.map((u) => (
-              <div key={u} className="pref-row">
-                <HardDrive />
-                <bdi>{u}</bdi>
-                <button
-                  onClick={() =>
-                    add({
-                      name: u.includes("11434")
-                        ? "Ollama"
-                        : u.includes("1234")
-                          ? "LM Studio"
-                          : "",
-                      url: u,
-                      brand: "custom",
-                    })
-                  }
-                >
-                  <Plus />
-                  {t("Add", "افزودن")}
-                </button>
-              </div>
-            ))
-          ) : (
-            <p>
-              {!enabled
-                ? t("Local detection is off.", "شناسایی محلی خاموش است.")
-                : found
-                  ? t(
-                      "No model servers found at approved addresses.",
-                      "در نشانی‌های مجاز سرویسی پیدا نشد.",
-                    )
-                  : t(
-                      "Scan approved local addresses for model servers.",
-                      "نشانی‌های محلی مجاز را برای یافتن سرویس مدل اسکن کنید.",
-                    )}
-            </p>
-          )}
-        </div>
-      </section>
       <section className="pref-group">
         <h3>{t("ACP registry", "فهرست ACP")}</h3>
         <small>
@@ -253,19 +174,15 @@ function Local({
               )}
               <p>
                 {t(
-                  "Scan Ollama and LM Studio on the Relay host. Only URLs approved in PROVIDER_URLS are checked.",
-                  "فقط نشانی‌های مجاز در PROVIDER_URLS روی میزبان Relay بررسی می‌شوند.",
+                  "Suggest installed tools and check approved model servers when Providers opens.",
+                  "هنگام باز شدن این صفحه، ابزارهای نصب‌شده و سرویس‌های مجاز مدل بررسی می‌شوند.",
                 )}
               </p>
             </div>
             <Switch
               name={t("Look for local models and agents", "جست‌وجوی محلی")}
               on={enabled}
-              toggle={() => {
-                enable(!enabled);
-                setFound(null);
-                localStorage.setItem(key, String(!enabled));
-              }}
+              toggle={toggle}
             />
           </div>
           {enabled && (
@@ -324,12 +241,13 @@ export function Providers({
   detail: string;
   open: (id?: string) => void;
   reload: () => Promise<void>;
-  children: ReactNode;
+  children: (discovery: Discovery) => ReactNode;
   prefs: Selection;
   updatePrefs: (v: Selection) => void;
 }) {
   const t = useLang(),
     admin = state.role === "admin";
+  const discovery = useDiscovery(state, reload, detail);
   const providerSearch = useRef<HTMLInputElement>(null);
   const [query, search] = useState(""),
     [draft, add] = useState<Draft>(),
@@ -350,10 +268,7 @@ export function Providers({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  const connected = (id: string) =>
-    own(id).length > 0 ||
-    id === "custom" ||
-    (id === "chatgpt" && state.subscription?.online);
+  const connected = (id: string) => own(id).length > 0 || id === "custom";
   const list = matches.filter(([id]) => connected(id)),
     other = matches.filter(([id]) => !connected(id));
   const info = (id: string) =>
@@ -362,8 +277,8 @@ export function Providers({
       .join(" · ") ||
     (id === "custom"
       ? t("Add custom provider", "افزودن ارائه‌دهنده")
-      : connected(id)
-        ? t("Available on this computer", "در این سیستم موجود است")
+      : id === "chatgpt" && state.subscription?.online && discovery.enabled
+        ? t("ChatGPT Plan available", "اشتراک ChatGPT در دسترس است")
         : t("Not connected", "متصل نیست"));
   const choose = (key: string, model: string) =>
     updatePrefs({ ...prefs, key, model });
@@ -530,6 +445,161 @@ export function Providers({
       </section>
     );
   }
+  function suggestions() {
+    const { enabled, found, detect, scanning, failed } = discovery;
+    if (!admin || !enabled || query) return null;
+    const sub = state.subscription,
+      host = sub?.host;
+    const ready = sub?.online && !sub.enabled;
+    const servers =
+      found?.filter((s) => !profiles.some((p) => p.url === s.url)) ?? [];
+    const programs =
+      host?.programs.filter(
+        (id) =>
+          !own(id).length &&
+          !profiles.some((p) => p.name === localPrograms[id][0]) &&
+          !(
+            id in modelServers &&
+            [...servers, ...profiles].some(
+              (s) => s.url === modelServers[id as keyof typeof modelServers],
+            )
+          ),
+      ) ?? [];
+    function program(id: Program) {
+      const [name] = localPrograms[id];
+      const url =
+        id === "ollama" || id === "lmstudio" ? modelServers[id] : undefined;
+      const preset = catalog.find((r) => r[0] === id);
+      const Icon = preset?.[2] ?? HardDrive;
+      const needsApproval = url && !state.providerUrls?.includes(url);
+      return (
+        <div key={id} className="pref-row detected-provider" data-brand={id}>
+          <Icon />
+          <div>
+            <bdi>{name}</bdi>
+            <small>
+              {url
+                ? needsApproval
+                  ? t(
+                      "Allow this address in PROVIDER_URLS",
+                      "این نشانی را در PROVIDER_URLS مجاز کنید",
+                    )
+                  : t(
+                      "Installed · start the model server",
+                      "نصب شده · سرویس مدل را اجرا کنید",
+                    )
+                : preset?.[3]
+                  ? t(
+                      "CLI installed · separate API key required",
+                      "نصب شده · نیازمند کلید API جداگانه",
+                    )
+                  : t(
+                      "Installed · compatible bridge required",
+                      "نصب شده · نیازمند رابط سازگار",
+                    )}
+            </small>
+            {url && <small dir="ltr">{url}</small>}
+          </div>
+          {!needsApproval && (
+            <button
+              onClick={() =>
+                preset
+                  ? open(id)
+                  : add({ brand: url ? "custom" : "acp", name, url })
+              }
+            >
+              {t("Set up", "راه‌اندازی")}
+              <ChevronRight />
+            </button>
+          )}
+        </div>
+      );
+    }
+    const PlanIcon = catalog[0][2];
+    return (
+      <section className="pref-group local-suggestions">
+        <header>
+          <h3>{t("Found on this computer", "یافته‌های محلی")}</h3>
+          <button disabled={scanning} onClick={detect}>
+            <RefreshCw className={scanning ? "animate-spin" : ""} />
+            {scanning
+              ? t("Checking…", "در حال بررسی…")
+              : t("Scan again", "اسکن دوباره")}
+          </button>
+        </header>
+        <div aria-live="polite">
+          {ready && (
+            <button
+              className="provider-row detected-plan"
+              onClick={() => open("chatgpt")}
+            >
+              <PlanIcon />
+              <span>
+                ChatGPT Plan
+                <small>
+                  <bdi>{host?.name ?? "Codex"}</bdi>
+                  {host?.plan && " · " + host.plan}
+                  {host?.models && " · " + host.models + t(" models", " مدل")}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+          )}
+          {servers.map(({ url, models }) => {
+            const name =
+              url === modelServers.ollama
+                ? "Ollama"
+                : url === modelServers.lmstudio
+                  ? "LM Studio"
+                  : url;
+            return (
+              <button
+                key={url}
+                className="provider-row"
+                onClick={() =>
+                  add({
+                    name: name === url ? "" : name,
+                    url,
+                    brand: "custom",
+                    discovered: models,
+                  })
+                }
+              >
+                <HardDrive />
+                <span>
+                  <bdi>{name}</bdi>
+                  <small>
+                    {t("Running", "فعال")} · {models.length}
+                    {t(" models", " مدل")}
+                  </small>
+                </span>
+                <Plus />
+              </button>
+            );
+          })}
+          {programs.map(program)}
+          {!ready && !servers.length && !programs.length && (
+            <p>
+              {scanning
+                ? t("Checking local providers…", "در حال بررسی سرویس‌های محلی…")
+                : t(
+                    "No new local providers found.",
+                    "سرویس محلی جدیدی پیدا نشد.",
+                  )}
+            </p>
+          )}
+          {failed && (
+            <p role="alert">
+              {t(
+                "Local discovery failed. Try again.",
+                "تشخیص محلی ناموفق بود. دوباره تلاش کنید.",
+              )}
+            </p>
+          )}
+        </div>
+      </section>
+    );
+  }
   function detailView([id, name, Icon]: Entry) {
     const rows = own(id);
     const preset = catalog.find((r) => r[0] === id)!;
@@ -554,7 +624,7 @@ export function Providers({
             </small>
           </div>
         </div>
-        {id === "chatgpt" && children}
+        {(id === "chatgpt" || id === "claude") && children(discovery)}
         <section className="pref-group">
           <header>
             <h3>
@@ -705,6 +775,7 @@ export function Providers({
               <p>{t("No matching providers", "ارائه‌دهنده‌ای پیدا نشد")}</p>
             )}
           </section>
+          {suggestions()}
           {other.length > 0 && (
             <section className="pref-group">
               <h3>{t("Other providers", "سایر ارائه‌دهندگان")}</h3>
@@ -716,7 +787,7 @@ export function Providers({
               urls={state.providerUrls ?? []}
               add={add}
               agents={own("acp")}
-              login={state.login}
+              discovery={discovery}
             />
           )}
         </>

@@ -38,7 +38,7 @@
 | --- | --- |
 | General, appearance, keyboard and usage | [Personal preferences and costs](operator.md#navigate-the-workspace) |
 | Profile, instructions and files | [Account context](operator.md#account-context) · [Retention](operator.md#retention-and-restore) |
-| Providers | [Adapters and discovery](operator.md#providers-and-mcp-servers) · [Models and limits](operator.md#provider-models) · [ChatGPT Plan and Claude Code](operator.md#local-subscriptions-and-chat-titles) |
+| Providers | [Adapters](operator.md#providers-and-mcp-servers) · [Local detection](operator.md#local-detection) · [Models and limits](operator.md#provider-models) · [ChatGPT Plan and Claude Code](operator.md#local-subscriptions-and-chat-titles) |
 | Apps and MCP servers | [HTTP, STDIO, credentials, icons and access](operator.md#apps-and-mcp-connections) |
 | AI and knowledge | [Routing, fallback, caching, benchmarks and retrieval](roadmap.md#9-model-routing-and-knowledge) |
 | Workspace | [Roles and grants](operator.md#boundaries-and-credentials) · [Budgets and incidents](operator.md#optional-policies) · [Privacy and approval controls](roadmap.md#8-change-center) |

@@ -34,12 +34,25 @@ Administrators can change workspace instructions and account permissions in **Wo
 
 Open the sparkle in the rail or **Settings → Providers**. Existing bookmarks for `/settings/connections` redirect there. Search by service, URL or model. The default and model visibility choices affect the current account in this browser. The **Use** switch controls availability in the picker and voice panel. It does not revoke member grants or stop scheduled agents. Use **Workspace** to revoke access.
 
-1. Choose **Custom provider → Add** for Ollama, LM Studio or an OpenAI-compatible endpoint. The named services offer API presets or a compatible bridge. The list reflects Relay connections, independent of desktop apps.
+1. Choose **Custom provider → Add** for Ollama, LM Studio or an OpenAI-compatible endpoint. The named services offer API presets or a compatible bridge. The Connected list reflects saved Relay connections. Local suggestions appear separately.
 2. Enter the approved base URL, adapter and credentials. Use **Find models** to query the endpoint without saving. Add up to 100 explicit model IDs. Each can have a display name, image support, context ceiling and maximum output. The lower of the model and run output limits applies. For compatible and Responses adapters, select a reasoning effort supported by the endpoint. **No reasoning** omits the option.
 3. In **Advanced** choose the primary model, tools, timeout and prices. Secondary models do not inherit the primary model's prices. The configured cap blocks unpriced calls.
 4. Save, then **Test** to populate discovery, including the Neon and speech models required for voice. Repeat the test after editing an endpoint. Editing revokes existing member grants. An empty key or header value retains a saved credential only when the URL and adapter are unchanged. Use **Remove saved key** or remove the header row to clear it. Custom Authorization and permitted X- headers are encrypted with the API key. Routing headers are rejected.
 
-**Scan again** checks only configured, approved model addresses. To enable Ollama or LM Studio, allow the exact address `http://127.0.0.1:11434/v1` or `http://127.0.0.1:1234/v1` respectively in `PROVIDER_URLS`. Compose uses the host bridge for these URLs. Adding an address in the UI does not change the server allowlist.
+### Local detection
+
+Open **Settings → Providers**. Relay checks for suggestions when the page opens or regains focus. **Scan again** refreshes the list. Turn off **Look for local models and agents** to disable automatic checks in this browser for this login. The switch leaves saved connections and the host process intact.
+
+| Suggested item | What Relay verified | Next step |
+| --- | --- | --- |
+| ChatGPT Plan | Codex returned a ChatGPT account and selectable models | Review the username, plan and model count, then choose **Connect ChatGPT**. |
+| Ollama or LM Studio | An approved endpoint returned a model list | Select the server and choose models in the prefilled editor. An installed app alone can still need a running server or an approved URL. |
+| Claude Code, Gemini CLI and other local tools | A known executable is installed on the Relay host | **Set up** opens the matching provider or compatible bridge editor. CLI sign-in and API credentials are separate. |
+| Goose, Qwen Code, Oh My Pi or Kiro CLI | A known ACP program is present | Supply its approved OpenAI-compatible bridge. Relay never executes a discovered agent on selection. |
+
+The browser checks only approved default model endpoints and saved extra addresses. Already configured URLs are skipped. The host helper checks known commands on its PATH and the Ollama and LM Studio app bundles on macOS. It does not import provider keys or start model servers. It reports the programs on the Relay host, even if your browser is elsewhere.
+
+To enable Ollama or LM Studio, allow the exact address `http://127.0.0.1:11434/v1` or `http://127.0.0.1:1234/v1` respectively in `PROVIDER_URLS`. Compose uses the host bridge for these URLs. Adding an address in the UI does not change the server allowlist.
 
 **Search registry** fetches the [public ACP registry](https://agentclientprotocol.com/get-started/registry) on demand. Search terms stay in the browser. **Add agent** connects an existing OpenAI-compatible HTTP bridge. Relay does not load desktop credentials, install executables or launch arbitrary commands from the dashboard.
 
@@ -68,14 +81,11 @@ Each turn records the selected model. Catalog choices expire on profile revision
 
 ### Local subscriptions and chat titles
 
-The owner can use [ChatGPT through Codex](https://developers.openai.com/codex/auth/) with Relay on a loopback HTTP origin. Run the following in the project directory on the host with the current Codex CLI, Bun and the local portal's `.env`. Select **Sign in with ChatGPT** during login.
+For the owner on a loopback HTTP deployment, run `bun run local` from the checkout on the host after the [initial build](../README.md#quickstart). It starts Compose and keeps the local connector in the foreground. With Relay already running, use `bun run subscription` alone. Docker cannot see a host login by itself. Keep one helper running for each local portal. Ctrl+C stops the foreground helper and leaves the containers running.
 
-```sh
-codex login
-bun run subscription
-```
+The helper uses the project’s private `.env` and owner login. On macOS it tries the ChatGPT desktop app’s Codex binary and then the Codex CLI on PATH. Set `RELAY_CODEX_BIN` on the host to pin an executable. If Codex needs a login, run `codex login` and choose **Sign in with ChatGPT**. See [Codex authentication](https://developers.openai.com/codex/auth/).
 
-Leave the process running. In **Settings → Providers → ChatGPT** check the connection, enable **ChatGPT Plan**, then choose a model under **ChatGPT** in the model picker. The owner password authenticates the local connector to Relay. Codex handles its own sign-in. No subscription tokens are copied to the portal or Docker. Disconnect in Settings to remove the model and stop the process with Ctrl+C to close the link.
+Go to **Settings → Providers → ChatGPT**. Confirm the detected account before connecting. Discovery reads account metadata and models without sending a chat request. The existing API key connection stays independent. The helper keeps Codex credentials on the host. Only the local owner can access the host report. Previously enabled plans resume when the connector returns. **Disconnect ChatGPT** removes Plan access without signing out of Codex.
 
 Relay reads the signed-in account’s visible models and supported reasoning levels and speeds from Codex. The picker saves these choices per model in this browser. Standard speed is the default. Fast and Ultrafast can consume more of your plan. Run details show the model, reasoning level and speed used for each message. On macOS, the connector prefers the CLI bundled with ChatGPT, then falls back to the CLI on PATH. Set `RELAY_CODEX_BIN` to an executable path to choose a specific installation.
 

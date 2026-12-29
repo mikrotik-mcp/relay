@@ -268,7 +268,13 @@ export type Plan = {
 export type State = {
   directLive: boolean;
   skills: (Skill & { enabled: boolean | null })[];
-  subscription?: { online: boolean; enabled: boolean };
+  subscription?: {
+    online: boolean;
+    enabled: boolean;
+    host?: import("../../../packages/core/local-providers").HostReport & {
+      models: number;
+    };
+  };
   notifications: { key: string; chat: string; seen: boolean; status: string }[];
   policy: {
     instructions: string;

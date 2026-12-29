@@ -297,3 +297,71 @@ test("ChatGPT Plan lists account models and remembers only supported settings pe
     plan: { effort: "xhigh", speed: "ultrafast" },
   });
 });
+
+test("suggest discovered accounts, programs and approved endpoints without enabling them", async ({
+  page,
+}) => {
+  const host = {
+    codex: "ready",
+    name: "sample",
+    plan: "plus",
+    models: 4,
+    programs: ["gemini", "lmstudio", "goose"],
+  };
+  const url = "http://127.0.0.1:1234/v1";
+  let scans = 0,
+    connections = 0;
+  await page.route("**/api/state", async (route) => {
+    const state = await (await route.fetch()).json();
+    await route.fulfill({
+      json: {
+        ...state,
+        subscription: { online: true, enabled: false, host },
+        providerUrls: [url],
+      },
+    });
+  });
+  await page.route("**/api/subscription/detect", async (route) => {
+    scans++;
+    await route.fulfill({ json: { online: true, host } });
+  });
+  await page.route("**/api/subscription", async (route) => {
+    connections++;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/provider-models", async (route) => {
+    expect(route.request().postDataJSON().url).toBe(url);
+    await route.fulfill({ json: { models: ["sample-local-model"] } });
+  });
+  await page.reload();
+  const suggestions = page.locator(".local-suggestions");
+  await expect(suggestions).toContainText("sample · plus · 4 models");
+  await expect(suggestions).toContainText("Gemini CLI");
+  await expect(suggestions).toContainText("Goose");
+  await expect(suggestions.getByText("LM Studio", { exact: true })).toHaveCount(
+    1,
+  );
+  await suggestions.getByRole("button", { name: /LM Studio/ }).click();
+  await expect(page.locator(".provider-dialog")).toContainText(
+    "sample-local-model",
+  );
+  await page.keyboard.press("Escape");
+  await suggestions.getByRole("button", { name: /ChatGPT Plan/ }).click();
+  await expect(page.locator(".detected-account")).toContainText("sample");
+  await expect(
+    page.getByRole("button", { name: "Connect ChatGPT" }),
+  ).toBeVisible();
+  expect(connections).toBe(0);
+  await page.goBack();
+  await page
+    .getByRole("switch", { name: "Look for local models and agents" })
+    .click();
+  await expect(suggestions).toHaveCount(0);
+  const before = scans;
+  await page.reload();
+  await expect(
+    page.getByRole("switch", { name: "Look for local models and agents" }),
+  ).not.toBeChecked();
+  expect(scans).toBe(before);
+  expect(scans).toBeGreaterThan(0);
+});

@@ -67,6 +67,8 @@ PROVIDER_URLS=https://api.intelligence.sotoon.ir/v1
 
 **Data boundary** · The selected provider can receive prompts and device summaries. Review [provider access, MCP permissions and OAuth](docs/operator.md#real-services). Router changes require a separate [review and recovery workflow](docs/operator.md#review-and-recovery).
 
+**Already signed in to Codex?** Start the built stack with `bun run local` on your computer, or run `bun run subscription` alongside an existing stack. Open **Settings → Providers → Found on this computer** and confirm the account. [Local provider detection](docs/operator.md#local-detection)
+
 ## Explore Relay
 
 | I want to… | Start here |

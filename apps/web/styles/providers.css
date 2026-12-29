@@ -77,3 +77,13 @@
 @container(max-width:700px){.providers .pref-row{gap:6px;flex-wrap:wrap}.providers .default-model>div,.providers .endpoint>div{width:100%}.providers .default-model .model-trigger{max-width:100%}.providers .pref-row bdi{overflow-wrap:anywhere;min-width:0}}
 @media(max-width:880px){.provider-spec{grid-template-columns:1fr 1fr 1fr;align-items:end;border-bottom:1px solid var(--edge);padding-block:10px}}
 @media(max-width:580px){.provider-fields{grid-template-columns:minmax(0,1fr)}.provider-spec{grid-template-columns:1fr 1fr}.provider-dialog header{padding:10px;min-height:60px}.provider-dialog footer{padding:10px}.provider-scroll{padding:10px}.provider-dialog :is(input:not([type=checkbox]),.field-select){font-size:16px}}
+
+.providers .detected-provider>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.providers .detected-provider>svg{width:19px;height:19px;margin-inline-end:4px}
+.providers .detected-provider>button{flex:none}
+.providers .detected-plan>svg:first-child{color:light-dark(#6150c0,#c2b9ff)}
+.providers .detected-account{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-inline-start:3px solid light-dark(#6150c0,#c2b9ff);padding:10px 14px;background:var(--wash);border-radius:8px;overflow-wrap:anywhere}
+.providers .detected-account small{margin:0;text-transform:capitalize}
+.providers .plan-link button.toggle-plan{background:var(--ink);color:var(--paper);font-weight:550;padding:7px 14px;min-height:34px}
+.providers .plan-link button.toggle-plan:enabled:hover{background:var(--ink);color:var(--paper);opacity:.85}
+[dir=rtl] .providers .detected-provider>button svg{transform:rotate(180deg)}

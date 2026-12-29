@@ -23,6 +23,7 @@ export type Draft = {
   url?: string;
   adapter?: string;
   edit?: Provider;
+  discovered?: string[];
 };
 const blank = (): ModelSpec => ({ id: "", name: "", images: false });
 const number = (s: string) => (s ? Number(s) : undefined);
@@ -67,7 +68,7 @@ export function Editor({
     );
   const [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
-    [found, results] = useState<string[]>([]),
+    [found, results] = useState<string[]>(draft.discovered ?? []),
     [query, search] = useState("");
   const same = !!p && p.url === url && p.adapter === adapter;
   const custom = draft.brand === "custom";
