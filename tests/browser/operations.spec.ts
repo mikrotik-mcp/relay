@@ -21,3 +21,13 @@ test("setup remembers a step and discovers only granted routers", async ({
   await desk.getByText("Set up later").click();
   await expect(page).toHaveURL(/\/chat$/);
 });
+test("system summary excludes connection details", async ({ page }) => {
+  await page.goto("/operations/system");
+  await expect(page.locator(".op-kpis strong")).toHaveCount(4);
+  const data = await (await page.request.get("/api/ops/health")).json();
+  expect(data.mongo && data.web && data.redis).toBe(true);
+  expect(data.rss).toBeGreaterThan(0);
+  expect(JSON.stringify(data)).not.toMatch(
+    /localhost|password|token|secret|lab-edge/i,
+  );
+});
