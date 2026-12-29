@@ -97,3 +97,7 @@ Create an API integration in Settings → Integrations. Choose the permitted dev
 ## 23. Mobile and offline
 
 Open Operations → Mobile and add Relay to the home screen over HTTPS or localhost. Set up passkeys and Web Push or open Chat to start voice. Save offline opts in on this browser only. The offline screen displays the last numbered CPU and RAM readings for the selected page of devices for up to 24 hours after sampling. Anyone using the browser can see them. The offline page discards expired copies on access. Erase or sign out to remove the copy. Only a static offline page and its assets are cached. No offline commands or chat queue.
+
+## 24. Digital twin
+
+Select a router with sampled interfaces. Edit the local IPv4 example JSON to match your hypothetical routes and allow/drop rules. Select an active interface to simulate its loss. Forwarding uses longest prefix, lowest distance and then input order on running interfaces. Filters match source, destination and optional outgoing interface in order. The baseline and result show the selected path and matching rule or default. Rates are observed, not predicted loss. This is a simplified simulation without RouterOS NAT, connection tracking, policy tables or dynamic convergence. It never writes to the router.
