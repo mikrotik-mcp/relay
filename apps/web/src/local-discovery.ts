@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { modelServers } from "../../../packages/core/local-providers";
+import {
+  modelServers,
+  validProviderBase,
+} from "../../../packages/core/local-providers";
 import { api, type State } from "./ui";
 
 type Server = { url: string; models: string[] };
@@ -17,33 +20,33 @@ export function useDiscovery(
   const [scanning, scan] = useState(false);
   const [failed, fail] = useState(false);
   const generation = useRef(0);
-  const urls = state.providerUrls ?? [];
   const subscription = state.subscription;
   const latest = useRef({
     subscription,
     address,
-    urls,
     reload,
     profiles: state.profiles,
   });
   latest.current = {
     subscription,
     address,
-    urls,
     reload,
     profiles: state.profiles,
   };
 
   async function detect() {
     if (!enabled || state.role !== "admin") return;
-    const { subscription, address, urls, reload, profiles } = latest.current;
+    const { subscription, address, reload, profiles } = latest.current;
     const id = ++generation.current;
     scan(true);
     fail(false);
     const targets = [
-      ...new Set([...Object.values(modelServers), ...address]),
+      ...new Set([
+        ...Object.values(modelServers),
+        ...address.map((v) => v.trim()),
+      ]),
     ].filter(
-      (url) => urls.includes(url) && !profiles.some((p) => p.url === url),
+      (url) => validProviderBase(url) && !profiles.some((p) => p.url === url),
     );
     const host =
       subscription &&

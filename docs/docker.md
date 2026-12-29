@@ -47,7 +47,7 @@ RELAY_PORT=4492 RELAY_ORIGIN=https://relay.example.com ./relay install 0.4.1
 
 Terminate TLS at a trusted proxy on the same host and forward to `127.0.0.1:4492`. Keep Host, Origin and WebSocket upgrade headers intact and turn off buffering for streamed responses. Set the exact browser origin without a path or trailing slash. Neither MongoDB nor Redis publishes a host port. Use a firewall and private access controls.
 
-Edit the installation’s `.env` to set `MCP_URLS`, `PROVIDER_URLS` and other [service allowlists](operator.md#real-services). Run `./relay restart` and then [add your connections](../README.md#connect-your-routers). A host-based subscription connector still runs separately. The web and worker containers run as an unprivileged user with a read-only root, writable temporary space and no Linux capabilities. The migration job writes Prisma metadata inside its disposable container.
+Add HTTP MCP servers directly in **Overview** or **Apps**. [Connect AI providers](../README.md#connect-your-routers) in **Settings → Providers**. Both accept reachable HTTP(S) addresses without a restart. Run `./relay restart` if you change optional [service settings](operator.md#real-services) in `.env`. A host-based subscription connector still runs separately. The web and worker containers run as an unprivileged user with a read-only root, writable temporary space and no Linux capabilities. The migration job writes Prisma metadata inside its disposable container.
 
 ## Operations
 

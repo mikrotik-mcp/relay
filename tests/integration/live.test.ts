@@ -11,8 +11,6 @@ test("Live returns only scoped MikroTik function results, once per call, before 
     login = uid(),
     scope = workspace + "/" + login,
     writes = stats.writes;
-  const original = process.env.PROVIDER_URLS;
-  process.env.PROVIDER_URLS = "https://api.openai.com/v1";
   const commands: string[] = [],
     results: string[] = [];
   let url = "",
@@ -187,8 +185,6 @@ test("Live returns only scoped MikroTik function results, once per call, before 
       (await entries.findOne({ scope, kind: "usage" }))?.data.audioMs,
     ).toBe(4000);
   } finally {
-    if (original === undefined) delete process.env.PROVIDER_URLS;
-    else process.env.PROVIDER_URLS = original;
     await server.stop(true);
     await provider.stop(true);
     await accounts.deleteMany({ workspace });

@@ -111,6 +111,7 @@ import {
 } from "./ui";
 
 import { Dashboard, Welcome } from "./dashboard";
+import { McpStart } from "./mcp-start";
 import { EvidenceCharts } from "./metrics";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -2588,7 +2589,9 @@ function App() {
               <Apps {...{ state, reload, go, branch }} id={key} />
             ) : ["dashboard", "network"].includes(section) ? (
               <ScrollArea className="page dashboard-page">
-                {mcp && section === "network" ? (
+                {!devices.length ? (
+                  <McpStart {...{ state, reload, go }} />
+                ) : section === "network" ? (
                   <Network
                     key={mcp}
                     mcp={mcp}
@@ -2597,7 +2600,7 @@ function App() {
                     initial={device}
                     routerJump={routerJump}
                   />
-                ) : mcp ? (
+                ) : (
                   <Dashboard
                     key={mcp}
                     {...{ devices, device, mcp }}
@@ -2606,10 +2609,6 @@ function App() {
                     chat={() => go()}
                     inspect={() => go("devices")}
                   />
-                ) : (
-                  <B onClick={() => go("settings", "mcp")}>
-                    {t("Connect MCP", "اتصال MCP")}
-                  </B>
                 )}
               </ScrollArea>
             ) : (

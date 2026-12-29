@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, useLang } from "./ui";
+import { validProviderBase } from "../../../packages/core/local-providers";
 import type { Provider } from "./provider-choice";
 import type { ModelSpec } from "../../../packages/core/contracts";
 
@@ -109,11 +110,11 @@ export function Editor({
       return fail(
         t("Enter unique model IDs.", "شناسه‌های یکتا برای مدل‌ها وارد کنید."),
       );
-    if (!urls.includes(url))
+    if (!validProviderBase(url))
       return fail(
         t(
-          "This Base URL must first be approved in PROVIDER_URLS on the server.",
-          "ابتدا این نشانی را در PROVIDER_URLS سرور مجاز کنید.",
+          "Enter an HTTP or HTTPS base URL without credentials, a query or a fragment.",
+          "نشانی پایه را با HTTP یا HTTPS و بدون اطلاعات ورود، پارامتر جست‌وجو یا # وارد کنید.",
         ),
       );
     if (
@@ -306,7 +307,7 @@ export function Editor({
                       required
                       dir="ltr"
                       type="url"
-                      list="approved-urls"
+                      list="provider-url-suggestions"
                       placeholder="http://127.0.0.1:11434/v1"
                       value={url}
                       onChange={(e) => {
@@ -314,12 +315,10 @@ export function Editor({
                         results([]);
                       }}
                     />,
-                    url && !urls.includes(url)
-                      ? t(
-                          "Approve this address in PROVIDER_URLS.",
-                          "نشانی را در PROVIDER_URLS مجاز کنید.",
-                        )
-                      : undefined,
+                    t(
+                      "Enter a base URL reachable from Relay. Use HTTPS for remote servers.",
+                      "نشانی پایه باید از سرور Relay در دسترس باشد. برای اتصال از راه دور از HTTPS استفاده کنید.",
+                    ),
                   )}
                   {field(
                     t("Runs on", "پروتکل اجرا"),
@@ -338,7 +337,7 @@ export function Editor({
                       "رابطی که Relay برای ارسال درخواست استفاده می‌کند.",
                     ),
                   )}
-                  <datalist id="approved-urls">
+                  <datalist id="provider-url-suggestions">
                     {urls.map((a) => (
                       <option key={a} value={a} />
                     ))}
@@ -373,7 +372,7 @@ export function Editor({
                   {t("Models", "مدل‌ها")}
                   <button
                     type="button"
-                    disabled={!url || !urls.includes(url) || busy}
+                    disabled={!url || busy}
                     onClick={(e) => request(e.currentTarget.form!, true)}
                   >
                     <RefreshCw className={busy ? "animate-spin" : ""} />

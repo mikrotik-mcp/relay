@@ -1,4 +1,3 @@
-import { modelServers } from "./local-providers";
 import { localProfile, planKey, planRequest } from "./subscription";
 import { z } from "zod";
 import { lookup } from "node:dns/promises";
@@ -20,54 +19,35 @@ export async function decrypt(token: string, context: string) {
     (await jwtDecrypt(token, key, { audience: context })).payload.secret,
   );
 }
-const localMcp = "http://127.0.0.1:8000/mcp";
-const localModels = new Set(Object.values(modelServers));
-export function isSotoon(url: string) {
+const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
+// Check literal and resolved addresses alike. Private LANs, Compose networks
+// and carrier-grade NAT (including mesh VPNs) can host both providers and MCP servers.
+function serverAddress(address: string) {
+  const ip = ipaddr.process(address);
   return (
-    url === process.env.SOTOON_URL &&
-    url.startsWith("https://") &&
-    !!process.env.PROVIDER_URLS?.split(",").includes(url)
+    ["unicast", "private", "uniqueLocal", "carrierGradeNat"].includes(
+      ip.range(),
+    ) &&
+    !["100.100.100.200", "168.63.129.16", "fd00:ec2::254"].includes(
+      ip.toString(),
+    )
   );
+}
+export function isSotoon(url: string) {
+  return url === process.env.SOTOON_URL && url.startsWith("https://");
 }
 export function endpoint(raw: string, kind: string) {
   const url = new URL(raw);
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const approved =
-    (kind === "mcp" ? process.env.MCP_URLS : process.env.PROVIDER_URLS)?.split(
-      ",",
-    ) ?? [];
   if (
-    !approved.includes(raw) ||
+    !/^https?:\/\//i.test(raw) ||
+    !host ||
     url.username ||
     url.password ||
-    url.search ||
-    url.hash
-  )
-    throw Error("endpoint");
-  if (kind === "mcp" ? raw === localMcp : localModels.has(raw)) return url;
-  if (!isIP(host)) {
-    if (
-      url.hostname === "mikrotik-mcp" &&
-      kind === "mcp" &&
-      url.protocol === "http:" &&
-      url.port === "8000"
-    )
-      return url;
-    if (
-      url.protocol !== "https:" ||
-      !host.includes(".") ||
-      host.endsWith(".local")
-    )
-      throw Error("endpoint");
-    return url;
-  }
-  const range = ipaddr.process(host).range();
-  if (
-    !["private", "uniqueLocal", "unicast"].includes(range) ||
-    !(
-      url.protocol === "https:" ||
-      (url.protocol === "http:" && range !== "unicast")
-    )
+    raw.includes("#") ||
+    // Provider adapters append paths such as /models to the base URL.
+    (kind !== "mcp" && raw.includes("?")) ||
+    (isIP(host) && !localHosts.has(url.hostname) && !serverAddress(host))
   )
     throw Error("endpoint");
   return url;
@@ -77,23 +57,26 @@ export function transport(
   plan?: import("./plan-models").PlanOptions,
 ) {
   if (p.key === planKey) return planRequest(plan);
-  if (p.key !== "demo" && p.key !== "lab") endpoint(p.url, p.adapter);
-  return pinned(p.url, p.adapter === "mcp", p.headers);
+  // Both demo fixtures live inside Relay, even when the host bridge is on.
+  if (p.key === "demo" || p.key === "lab") return pinned(p.url);
+  endpoint(p.url, p.adapter);
+  return pinned(p.url, p.adapter === "mcp" ? "mcp" : "provider", p.headers);
 }
 export function pinned(
   url: string,
-  internal = false,
+  scope: "public" | "provider" | "mcp" = "public",
   extra?: Record<string, string>,
 ) {
   const base = new URL(url);
   const bridge =
-    (internal ? url === localMcp : localModels.has(url)) &&
+    scope !== "public" &&
+    localHosts.has(base.hostname) &&
     process.env.MCP_HOST_BRIDGE === "true";
   return Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(input instanceof Request ? input.url : input);
       if (
-        (internal && url === localMcp && u.href !== localMcp) ||
+        (scope === "mcp" && u.href !== base.href) ||
         u.origin !== base.origin ||
         !(
           u.pathname === base.pathname ||
@@ -118,18 +101,20 @@ export function pinned(
       const host = u.hostname;
       if (!bridge && isIP(host.replace(/^\[|\]$/g, "")))
         return fetch(input, options);
-      // Resolve the Docker Desktop route while retaining the approved loopback HTTP authority.
+      // Keep the configured Host when connecting to the Docker Desktop host.
       const addresses = bridge
         ? await lookup("host.docker.internal", { all: true, family: 4 })
-        : await lookup(host, { all: true, verbatim: false });
-      const local = bridge || (host === "mikrotik-mcp" && internal);
+        : scope !== "public" && host === "localhost"
+          ? [{ address: "127.0.0.1", family: 4 }]
+          : await lookup(host, { all: true, verbatim: false });
       if (
         !addresses.length ||
-        addresses.some(
-          (a) =>
-            ipaddr.process(a.address).range() !==
-            (local ? "private" : "unicast"),
-        )
+        addresses.some(({ address }) => {
+          if (bridge) return ipaddr.process(address).range() !== "private";
+          if (scope !== "public")
+            return host !== "localhost" && !serverAddress(address);
+          return ipaddr.process(address).range() !== "unicast";
+        })
       )
         throw Error("endpoint");
       const target = addresses[0];

@@ -5,9 +5,27 @@ import {
   appIcon,
   iconKey,
 } from "../../apps/api/app-icons";
-import { launchOptions } from "../../packages/core/mcp-client";
+import { inspectApp, launchOptions } from "../../packages/core/mcp-client";
 import { connection } from "../../packages/core/security";
 import { entries, save, uid } from "../../packages/db";
+
+test("custom HTTP MCP uses an arbitrary local port without a server allowlist", async () => {
+  const lab = await connection("test/http", "lab");
+  const bridge = process.env.MCP_HOST_BRIDGE;
+  try {
+    // The test MCP is in this process, even when running inside a container.
+    process.env.MCP_HOST_BRIDGE = "false";
+    const info = await inspectApp({
+      ...lab,
+      key: uid(),
+      url: lab.url.replace("127.0.0.1", "localhost"),
+    });
+    expect(info.tools.length).toBeGreaterThan(0);
+  } finally {
+    if (bridge == null) delete process.env.MCP_HOST_BRIDGE;
+    else process.env.MCP_HOST_BRIDGE = bridge;
+  }
+});
 
 test("icons are bounded and cached for a single account and profile revision", async () => {
   const p = await connection("test/icons", "lab"),

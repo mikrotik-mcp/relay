@@ -159,11 +159,11 @@ export function AppEditor({
       );
       return;
     }
-    if (!stdio && !state.mcpUrls?.includes(url)) {
+    if (!stdio && !/^https?:\/\//i.test(url)) {
       fail(
         t(
-          "Use an address approved in MCP_URLS on the Relay server.",
-          "آدرس باید در MCP_URLS سرور Relay مجاز باشد.",
+          "Enter an HTTP or HTTPS server URL.",
+          "آدرس سرور را با http:// یا https:// وارد کنید.",
         ),
       );
       return;
@@ -235,8 +235,8 @@ export function AppEditor({
               "ذخیره نشد. آدرس، نام روترها و اطلاعات ورود را بررسی کنید.",
             )
           : t(
-              "Connection failed. Check the server, credentials and approved settings.",
-              "ارتباط برقرار نشد. سرور، اطلاعات ورود و تنظیمات مجاز را بررسی کنید.",
+              "Connection failed. Check the server address, credentials and network access.",
+              "اتصال برقرار نشد. آدرس سرور، اطلاعات ورود و دسترسی شبکه را بررسی کنید.",
             ),
       );
     } finally {
@@ -390,8 +390,8 @@ export function AppEditor({
             </datalist>
             <p>
               {t(
-                "Use a server approved in MCP_URLS. Header names can be Authorization or X- headers.",
-                "آدرس مجاز در MCP_URLS را وارد کنید. هدرهای Authorization و X- پشتیبانی می‌شوند.",
+                "Enter a URL reachable from Relay. Use HTTPS for remote servers. Keep credentials in the token or header fields.",
+                "آدرسی وارد کنید که از سرور Relay در دسترس باشد. برای اتصال از راه دور از HTTPS استفاده کنید و اطلاعات ورود را در بخش توکن یا هدر بنویسید.",
               )}
             </p>
             <Fields

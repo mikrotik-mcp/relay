@@ -4,6 +4,40 @@ import { streamText } from "ai";
 import { model } from "../../packages/core/runner";
 import { profile } from "../../packages/core/contracts";
 
+test("discovery reaches custom provider paths and refuses redirects", async () => {
+  const bridge = process.env.MCP_HOST_BRIDGE;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      if (new URL(request.url).pathname !== "/team/v1/models")
+        return Response.redirect(new URL("/team/v1/models", request.url));
+      return Response.json({ data: [{ id: "local-model" }] });
+    },
+  });
+  try {
+    process.env.MCP_HOST_BRIDGE = "false";
+    const url = server.url.origin.replace("127.0.0.1", "localhost");
+    const p = {
+      ...profile.parse({
+        name: "Local",
+        adapter: "openai",
+        url: url + "/team/v1",
+        model: "local-model",
+        tools: false,
+      }),
+      key: "local",
+      revision: "test",
+    };
+    expect(await discover(p)).toEqual(["local-model"]);
+    await expect(discover({ ...p, url: url + "/redirect" })).rejects.toThrow();
+  } finally {
+    server.stop(true);
+    if (bridge === undefined) delete process.env.MCP_HOST_BRIDGE;
+    else process.env.MCP_HOST_BRIDGE = bridge;
+  }
+});
+
 const events = {
   google: [
     {

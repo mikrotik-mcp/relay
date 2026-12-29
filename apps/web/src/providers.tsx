@@ -1,6 +1,7 @@
 import {
   localPrograms,
   modelServers,
+  validProviderBase,
   type Program,
 } from "../../../packages/core/local-providers";
 import { useDiscovery, type Discovery } from "./local-discovery";
@@ -53,12 +54,10 @@ function Switch({
   );
 }
 function Local({
-  urls,
   add,
   agents,
   discovery,
 }: {
-  urls: string[];
   add: (d: Draft) => void;
   agents: Provider[];
   discovery: Discovery;
@@ -174,8 +173,8 @@ function Local({
               )}
               <p>
                 {t(
-                  "Suggest installed tools and check approved model servers when Providers opens.",
-                  "هنگام باز شدن این صفحه، ابزارهای نصب‌شده و سرویس‌های مجاز مدل بررسی می‌شوند.",
+                  "Suggest installed tools and check local model servers when Providers opens.",
+                  "هنگام باز شدن این صفحه، ابزارهای نصب‌شده و سرویس‌های محلی مدل بررسی می‌شوند.",
                 )}
               </p>
             </div>
@@ -209,8 +208,10 @@ function Local({
                   >
                     <Trash2 />
                   </button>
-                  {v && !urls.includes(v) && (
-                    <small>{t("Not approved", "غیرمجاز")}</small>
+                  {v.trim() && !validProviderBase(v.trim()) && (
+                    <small>
+                      {t("Invalid base URL", "نشانی پایه نامعتبر است")}
+                    </small>
                   )}
                 </div>
               ))}
@@ -471,7 +472,6 @@ export function Providers({
         id === "ollama" || id === "lmstudio" ? modelServers[id] : undefined;
       const preset = catalog.find((r) => r[0] === id);
       const Icon = preset?.[2] ?? HardDrive;
-      const needsApproval = url && !state.providerUrls?.includes(url);
       return (
         <div key={id} className="pref-row detected-provider" data-brand={id}>
           <Icon />
@@ -479,15 +479,10 @@ export function Providers({
             <bdi>{name}</bdi>
             <small>
               {url
-                ? needsApproval
-                  ? t(
-                      "Allow this address in PROVIDER_URLS",
-                      "این نشانی را در PROVIDER_URLS مجاز کنید",
-                    )
-                  : t(
-                      "Installed · start the model server",
-                      "نصب شده · سرویس مدل را اجرا کنید",
-                    )
+                ? t(
+                    "Installed · start the model server",
+                    "نصب شده · سرویس مدل را اجرا کنید",
+                  )
                 : preset?.[3]
                   ? t(
                       "CLI installed · separate API key required",
@@ -500,18 +495,16 @@ export function Providers({
             </small>
             {url && <small dir="ltr">{url}</small>}
           </div>
-          {!needsApproval && (
-            <button
-              onClick={() =>
-                preset
-                  ? open(id)
-                  : add({ brand: url ? "custom" : "acp", name, url })
-              }
-            >
-              {t("Set up", "راه‌اندازی")}
-              <ChevronRight />
-            </button>
-          )}
+          <button
+            onClick={() =>
+              preset
+                ? open(id)
+                : add({ brand: url ? "custom" : "acp", name, url })
+            }
+          >
+            {t("Set up", "راه‌اندازی")}
+            <ChevronRight />
+          </button>
         </div>
       );
     }
@@ -694,8 +687,8 @@ export function Providers({
                     {preset[3]
                       ? preset[3]
                       : t(
-                          "Use an approved OpenAI-compatible endpoint for this provider.",
-                          "نشانی سازگار با OpenAI و مجاز این سرویس را وارد کنید.",
+                          "Use an OpenAI-compatible endpoint for this provider.",
+                          "نشانی سازگار با OpenAI این سرویس را وارد کنید.",
                         )}
                   </p>
                 </div>
@@ -783,12 +776,7 @@ export function Providers({
             </section>
           )}
           {admin && !query && (
-            <Local
-              urls={state.providerUrls ?? []}
-              add={add}
-              agents={own("acp")}
-              discovery={discovery}
-            />
+            <Local add={add} agents={own("acp")} discovery={discovery} />
           )}
         </>
       )}

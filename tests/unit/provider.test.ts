@@ -46,14 +46,33 @@ test("explicit models retain their limits and do not inherit another model's pri
     }).success,
   ).toBe(false);
 });
-test("local detection honors the allowlist and custom headers cannot replace routing headers", async () => {
+test("provider bases work without environment approval and headers cannot replace routing headers", async () => {
   const before = process.env.PROVIDER_URLS;
   const url = "http://127.0.0.1:1234/v1";
   try {
     process.env.PROVIDER_URLS = "";
-    expect(() => endpoint(url, "openai")).toThrow();
-    process.env.PROVIDER_URLS = url;
     expect(endpoint(url, "openai").href).toBe(url);
+    process.env.PROVIDER_URLS = url;
+    for (const address of [
+      "http://localhost:9321/other/v1",
+      "http://[::1]:11435/api",
+      "http://models:8123/team/v1",
+      "https://gateway.local/api",
+      "http://192.168.10.5:8080/v1",
+      "https://example.com/v1",
+    ]) {
+      for (const adapter of ["openai", "google", "responses", "anthropic"])
+        expect(endpoint(address, adapter).href).toBe(address);
+    }
+    for (const address of [
+      "file:///tmp/test",
+      "http://169.254.169.254/",
+      "http://[fd00:ec2::254]/",
+      "https://user:password@example.com/v1",
+      "https://example.com/v1?key=x",
+      "http://example.com/v1#fragment",
+    ])
+      expect(() => endpoint(address, "openai")).toThrow("endpoint");
     for (const name of [
       "Host",
       "X-Forwarded-Host",
@@ -83,7 +102,7 @@ test("local detection honors the allowlist and custom headers cannot replace rou
     });
     try {
       const base = server.url.origin + "/v1";
-      const call = pinned(base, false, { "X-Project": "sample" });
+      const call = pinned(base, "public", { "X-Project": "sample" });
       expect(
         await (
           await call(base + "/models", {

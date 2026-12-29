@@ -24,15 +24,17 @@ test("gateway and nested targets never enter the policy", () => {
   ).toBe("object");
   expect(() => extract("JSON schema:\n{}\nJSON schema:\n{}")).toThrow();
 });
-test("metadata, local addresses, protocol downgrade and secret output", () => {
+test("MCP rejects infrastructure metadata, unsupported protocols and embedded credentials", () => {
   for (const url of [
     "http://169.254.169.254",
-    "http://[::1]",
+    "https://[fd00:ec2::254]/mcp",
+    "http://100.100.100.200/mcp",
+    "http://0.0.0.0/mcp",
+    "file:///tmp/server",
+    "ftp://example.com/mcp",
     "https://[::ffff:127.0.0.1]",
-    "http://1.1.1.1",
     "https://a@1.2.3.4",
   ]) {
-    process.env.MCP_URLS = url;
     expect(() => endpoint(url, "mcp")).toThrow();
   }
   expect(clean('password="test-secret" private-key=abcd')).not.toContain(
@@ -72,28 +74,27 @@ test("a missing wall time shifts across the gap and a repeated hour fires once",
   ]);
 });
 
-test("local MCP needs explicit approval and never accepts alternative paths or providers", () => {
-  const before = process.env.MCP_URLS,
-    providers = process.env.PROVIDER_URLS;
+test("MCP endpoints work independently of URL suggestions", () => {
+  const before = process.env.MCP_URLS;
   const url = "http://127.0.0.1:8000/mcp";
   try {
     process.env.MCP_URLS = "";
-    expect(() => endpoint(url, "mcp")).toThrow();
-    process.env.MCP_URLS = [
-      url,
-      url + "/other",
-      url.replace("8000", "8001"),
-    ].join(",");
-    process.env.PROVIDER_URLS = url;
     expect(endpoint(url, "mcp").href).toBe(url);
-    expect(() => endpoint(url + "/other", "mcp")).toThrow();
-    expect(() => endpoint(url.replace("8000", "8001"), "mcp")).toThrow();
-    expect(() => endpoint(url, "openai")).toThrow();
+    process.env.MCP_URLS = url;
+    for (const address of [
+      "http://127.0.0.1:8001/other",
+      "http://localhost:8112/custom/mcp",
+      "http://[::1]:7100/mcp",
+      "http://192.168.1.2:8500/mcp",
+      "http://mcp-service:8291/read",
+      "https://router.local/mcp",
+      "https://gateway.example.com/mcp?project=test",
+      "http://1.1.1.1/mcp",
+    ])
+      expect(endpoint(address, "mcp").href).toBe(address);
   } finally {
     if (before == null) delete process.env.MCP_URLS;
     else process.env.MCP_URLS = before;
-    if (providers == null) delete process.env.PROVIDER_URLS;
-    else process.env.PROVIDER_URLS = providers;
   }
 });
 test("configured aliases can contain spaces while proposed identity values remain strict", () => {

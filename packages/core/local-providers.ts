@@ -21,6 +21,16 @@ export const localPrograms = {
   lmstudio: ["LM Studio", "lms"],
 } as const;
 export type Program = keyof typeof localPrograms;
+export function validProviderBase(value: string) {
+  if (
+    !/^https?:\/\//i.test(value) ||
+    /[?#]/.test(value) ||
+    !URL.canParse(value)
+  )
+    return false;
+  const url = new URL(value);
+  return !!url.hostname && !url.username && !url.password;
+}
 export const modelServers = {
   ollama: "http://127.0.0.1:11434/v1",
   lmstudio: "http://127.0.0.1:1234/v1",

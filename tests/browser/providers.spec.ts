@@ -302,7 +302,7 @@ test("ChatGPT Plan lists account models and remembers only supported settings pe
   });
 });
 
-test("suggest discovered accounts, programs and approved endpoints without enabling them", async ({
+test("suggest discovered accounts, programs and custom endpoints without an environment list", async ({
   page,
 }) => {
   const host = {
@@ -321,7 +321,7 @@ test("suggest discovered accounts, programs and approved endpoints without enabl
       json: {
         ...state,
         subscription: { online: true, enabled: false, host },
-        providerUrls: [url],
+        providerUrls: [],
       },
     });
   });
@@ -333,8 +333,13 @@ test("suggest discovered accounts, programs and approved endpoints without enabl
     connections++;
     await route.fulfill({ json: { ok: true } });
   });
+  const extra = "http://extra-models:8123/custom/v1";
+  const checked = new Set<string>();
   await page.route("**/api/provider-models", async (route) => {
-    expect(route.request().postDataJSON().url).toBe(url);
+    const target = route.request().postDataJSON().url;
+    checked.add(target);
+    if (target !== url && target !== extra)
+      return route.fulfill({ status: 400 });
     await route.fulfill({ json: { models: ["sample-local-model"] } });
   });
   await page.reload();
@@ -350,6 +355,9 @@ test("suggest discovered accounts, programs and approved endpoints without enabl
     "sample-local-model",
   );
   await page.keyboard.press("Escape");
+  await page.getByLabel("Address 1", { exact: true }).fill(extra);
+  await suggestions.getByRole("button", { name: "Scan again" }).click();
+  await expect.poll(() => checked.has(extra)).toBe(true);
   await suggestions.getByRole("button", { name: /ChatGPT Plan/ }).click();
   await expect(page.locator(".detected-account")).toContainText("sample");
   await expect(

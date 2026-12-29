@@ -27,8 +27,9 @@ Run commands from the repository root. Use Bun 1.5.0 and Node.js 24 to match CI.
 | `OWNER_PASSWORD`, `MASTER_KEY` | Initial owner login and persistent encryption key. Back up the key separately. |
 | `MONGO_PASSWORD`, `MONGO_ROOT_PASSWORD` | Database application and bootstrap credentials. Retain them with the data volumes. |
 | `DATABASE_URL`, `REDIS_URL` | Host process connections. Compose supplies its own internal addresses. |
-| `PROVIDER_URLS`, `MCP_URLS` | Comma-separated exact allowed provider bases and Streamable HTTP endpoints. |
-| `SOTOON_URL` | Optional HTTPS base URL for Sotoon voice and streaming usage. Must also appear in `PROVIDER_URLS`. |
+| `PROVIDER_URLS` | Optional comma-separated base URL suggestions for the provider editor. |
+| `MCP_URLS` | Optional comma-separated URL suggestions in the MCP editor. Administrators can enter other HTTP(S) endpoints directly. |
+| `SOTOON_URL` | Optional HTTPS base URL for Sotoon voice and streaming usage. |
 | `MCP_STDIO_LAUNCHES` | JSON array of approved [launch specifications](operator.md#apps-and-mcp-connections). |
 | `MCP_OAUTH_ISSUERS`, `MCP_ISOLATED_DEVICES` | Pinned issuers and physical device mappings for [optional operations](operator.md#optional-policies). |
 | `INTEGRATION_URLS`, `PUSH_SUBJECT` | Approved outbound integration URLs and Web Push contact. |
@@ -101,6 +102,6 @@ Use `bun run test` for the unit suite alone. On fresh Linux runners, install Chr
 
 - A 403 at login usually means the opened origin differs from the configured origin. Use localhost instead of changing the URL to the loopback IP.
 - If Mongo fails to elect a primary, inspect `docker compose logs --tail=30 init mongo`. Keep the hostname `mongo`, replica name `rs0`, original key volume and both original database passwords. Restore the matching secrets before restarting.
-- If a provider fails, verify the exact allowed base URL, adapter and model. The MCP dashboard password cannot be used as an MCP bearer. Check **Devices → Check access**. A configured name alone does not establish a live connection.
+- If a provider fails, verify the base URL, network access from Relay, adapter and model. The MCP dashboard password cannot be used as an MCP bearer. Check **Devices → Check access**. A configured name alone does not establish a live connection.
 - An empty or unknown token count means the provider supplied no usable figure. The demo omits billing details deliberately.
 - If port 4391 is occupied, stop the other portal stack. Keep the test instance separate from the deployment. Never remove unrelated Docker volumes.
