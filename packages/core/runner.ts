@@ -153,7 +153,7 @@ export async function start(
     (await get(scope, "instructions", "current"))?.data.text ?? guidance;
   const workspace = scope.split("/")[0];
   const workspacePolicy = (await get(workspace, "policy", "active"))?.data;
-  const routing = eligible(t, agent) ? await settings(scope) : undefined;
+  const routing = !t.monitorRevision && eligible(t, agent) ? await settings(scope) : undefined;
   const pick = routing?.[classify(input)];
   if (pick) {
     await resolveChoice(
@@ -164,6 +164,10 @@ export async function start(
     t = { ...t, provider: pick.provider, model: pick.model };
   }
   const selectedProvider = await connection(scope, t.provider);
+  if (t.monitorRevision && (
+    agent || t.voice || t.change || t.files.length || t.skill || !t.mentions ||
+    selectedProvider.revision !== t.monitorRevision || !selectedProvider.tools
+  )) throw Error("Monitoring requires the selected read-only connection");
   if ((t.files.length || t.change) && (await policyFor(scope)).privacy)
     throw Error("privacy");
   if (

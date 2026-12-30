@@ -1,3 +1,4 @@
+import { Watch, type WatchModel } from "./live-watch";
 import { LiveVpn } from "./live-vpn";
 import { useEffect, useState } from "react";
 import { Radio, Pause, Play } from "lucide-react";
@@ -9,6 +10,8 @@ import { units, type Measure } from "../../../packages/core/history";
 export function LiveCenter({
   mcp,
   devices,
+  model,
+  menu,
   draft,
   initial,
   setup,
@@ -17,6 +20,8 @@ export function LiveCenter({
   mcp: string;
   revision: string;
   devices: string[];
+  menu: React.ReactNode;
+  model?: WatchModel;
   draft: (text: string) => void;
   initial: string;
   setup: () => void;
@@ -32,6 +37,7 @@ export function LiveCenter({
     ["interfaces", t("Interfaces", "رابط‌ها")],
     ["clients", t("Clients", "کلاینت‌ها")],
     ["vpn", t("VPN", "وی‌پی‌ان")],
+    ["monitor", t("AI watch", "پایش هوشمند")],
     ["logs", t("Logs", "لاگ‌ها")],
     ["events", t("Events", "رویدادها")],
     ["activity", t("Activity", "فعالیت ابزارها")],
@@ -39,11 +45,13 @@ export function LiveCenter({
   ];
   const targets = selection ? [selection] : devices.slice(0, 16);
   const channels: Channel[] =
-    tab === "overview"
+    tab === "monitor"
       ? ["overview", "interfaces"]
-      : tab === "events"
-        ? ["interfaces"]
-        : [tab as Channel];
+      : tab === "overview"
+        ? ["overview", "interfaces"]
+        : tab === "events"
+          ? ["interfaces"]
+          : [tab as Channel];
   const { frames, status, reconnect } = useFeed(
     mcp,
     targets,
@@ -85,6 +93,12 @@ export function LiveCenter({
           </button>
         ))}
       </nav>
+      {tab === "monitor" && status !== "disabled" && (
+        <Watch
+          key={JSON.stringify([mcp, revision, targets, model])}
+          {...{ menu, model, mcp, revision, targets, frames, paused }}
+        />
+      )}
       {status !== "disabled" && (
         <div className="pl-grid">
           {targets.map((device) => {
@@ -141,7 +155,7 @@ export function LiveCenter({
                     )}
                   </div>
                 )}
-                {["interfaces", "overview"].includes(tab) && (
+                {["interfaces", "overview", "monitor"].includes(tab) && (
                   <Meter
                     {...{ mcp, device }}
                     revision={revision}

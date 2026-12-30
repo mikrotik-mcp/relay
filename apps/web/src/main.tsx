@@ -2643,7 +2643,7 @@ function App() {
                 {!devices.length ? (
                   <McpStart {...{ state, reload, go }} />
                 ) : section === "live" ? (
-                  <LiveCenter draft={v=>{appendSpeech(v);C(false);go("chat")}} key={mcp} mcp={mcp} revision={servers.find(s=>s.key===mcp)!.revision} devices={devices} initial={device} setup={()=>go("apps",mcp)}/>
+                  <LiveCenter menu={modelMenu} model={selected && activeModel && selected.tools && state.role!=="viewer" ? {provider:selected.key,monitorRevision:selected.revision,model:activeModel,plan:tuning(selected,activeModel,prefs)?.options}:undefined} draft={v=>{appendSpeech(v);C(false);go("chat")}} key={mcp} mcp={mcp} revision={servers.find(s=>s.key===mcp)!.revision} devices={devices} initial={device} setup={()=>go("apps",mcp)}/>
                 ) : section === "network" ? (
                   <Network
                     key={mcp}

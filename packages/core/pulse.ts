@@ -244,3 +244,15 @@ export function logTail(
     .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     .slice(-120);
 }
+export type Rule = {
+  field: "cpu" | "memory" | "rx" | "tx";
+  limit: number;
+  below: boolean;
+};
+export function breach(prev: Frame | undefined, next: Frame, rule: Rule) {
+  if (!prev || prev.device !== next.device || prev.at >= next.at) return false;
+  return [prev, next].every((f) => {
+    const n = measurement(f, rule.field);
+    return n !== undefined && (rule.below ? n < rule.limit : n > rule.limit);
+  });
+}

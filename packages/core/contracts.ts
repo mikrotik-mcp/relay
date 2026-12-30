@@ -92,6 +92,7 @@ export const mention = z.strictObject({
 });
 export type Mention = z.infer<typeof mention>;
 export const turn = z.strictObject({
+  monitorRevision: id.optional(),
   key: id,
   input: z.string().trim().min(1).max(8000),
   parent: id.or(z.literal("")).default(""),

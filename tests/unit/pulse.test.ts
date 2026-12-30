@@ -172,3 +172,19 @@ test("log tail reconciles retries, respects privacy projection and stays bounded
   expect(JSON.stringify(next)).not.toContain("private");
   expect(logTail(first, { type: "snapshot", rows: [] }, () => "")).toEqual([]);
 });
+import { breach } from "../../packages/core/pulse";
+test("AI watch needs two distinct valid observations of the same router", () => {
+  const a = {
+    device: "d",
+    at: 1,
+    channel: "overview" as const,
+    values: { cpu: 94 },
+  };
+  const b = { ...a, at: 2 },
+    rule = { field: "cpu" as const, limit: 90, below: false };
+  expect(breach(a, b, rule)).toBe(true);
+  expect(breach(a, a, rule)).toBe(false);
+  expect(breach({ ...a, fault: true }, b, rule)).toBe(false);
+  expect(breach({ ...a, device: "other" }, b, rule)).toBe(false);
+  expect(breach(a, b, { ...rule, below: true })).toBe(false);
+});

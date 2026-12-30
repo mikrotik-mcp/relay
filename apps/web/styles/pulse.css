@@ -37,3 +37,4 @@
 .pl-logs li:is([data-level=critical],[data-level=error]){border-color:#ed6565}
 .pl-logs li:is([data-level=warn],[data-level=warning]){border-color:#f5ae56}
 .pl-logs .pl-actions,.pl-ov{margin-block:.65rem}
+.pl-watch input{width:9rem;padding:8px 12px;border:1px solid var(--edge);background:var(--bg);border-radius:10px}.pl-watch a{color:var(--rx);text-decoration:underline}
