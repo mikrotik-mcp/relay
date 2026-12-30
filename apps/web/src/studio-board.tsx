@@ -265,17 +265,39 @@ function StreamingTile({ tile }: { tile: Tile }) {
     ]);
   }, [frame, tile.field, tile.hours, tile.port]);
   const end = points.at(-1)?.at ?? Date.now();
+  const buckets = new Map<number, Point>();
+  if (tile.kind === "heatmap")
+    for (const p of points) {
+      const at = Math.floor(p.at / hour) * hour,
+        old = buckets.get(at);
+      buckets.set(
+        at,
+        old
+          ? {
+              at,
+              count: old.count + 1,
+              min: Math.min(old.min, p.mean),
+              max: Math.max(old.max, p.mean),
+              mean: (old.mean * old.count + p.mean) / (old.count + 1),
+            }
+          : { ...p, at },
+      );
+    }
   const series = {
     start: points[0]?.at ?? end,
     end,
-    points,
+    points: tile.kind === "heatmap" ? [...buckets.values()] : points,
     count: points.length,
     failed: 0,
     ports: [],
   };
   const t = useLang();
   return (
-    <div className="pl-live-tile">
+    <div className="pl-live-tile nt st-chart">
+      <small>
+        <bdi>{tile.device}</bdi> · {t(...names[tile.field!])}{" "}
+        {tile.port && <bdi>{tile.port}</bdi>}
+      </small>
       <FeedStatus {...feed} />
       {measurement(frame, tile.field!, tile.port) === undefined ? (
         <p role="status">
@@ -283,6 +305,8 @@ function StreamingTile({ tile }: { tile: Tile }) {
         </p>
       ) : tile.kind === "heatmap" ? (
         <Heatmap data={series} tile={tile} />
+      ) : tile.kind === "chart" ? (
+        <Trace series={series} field={tile.field!} />
       ) : (
         <MetricView series={series} tile={tile} />
       )}

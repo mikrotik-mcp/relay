@@ -1,9 +1,11 @@
+import { policyFor } from "../../packages/core/governance";
+import type { VpnSnapshot } from "../../packages/core/openvpn";
 import { setTimeout as delay } from "node:timers/promises";
-import { measure, type Sample } from "../../packages/core/history";
+import { hour, measure, type Sample } from "../../packages/core/history";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import { get, save, uid } from "../../packages/db";
+import { entries, get, save, uid } from "../../packages/db";
 import { id, alias, type Profile } from "../../packages/core/contracts";
 import {
   resolvePinnedHost,
@@ -17,6 +19,8 @@ import {
 import { active } from "../../packages/core/runner";
 import { connectForRead } from "../../packages/core/mcp";
 import {
+  archiveSample,
+  type Clip,
   logTail,
   type LogEvent,
   channels,
@@ -103,7 +107,25 @@ pulse.post("/:key/:action", async (c) => {
   };
   const action = c.req.param("action");
   if (action === "save") {
+    if (cfg.days) await ensureExpiry();
     await save(scope, "live-feed", p.key, cfg);
+    if (prev?.days && cfg.days < prev.days) {
+      const filter = { scope, kind: "pulse-hour", "data.mcp": p.key };
+      if (!cfg.days) await entries.deleteMany(filter);
+      else
+        await entries.updateMany(filter, [
+          {
+            $set: {
+              "data.liveExpires": {
+                $min: [
+                  "$data.liveExpires",
+                  { $add: ["$created", (24 * cfg.days + 1) * hour] },
+                ],
+              },
+            },
+          },
+        ]);
+    }
     return c.json({ keep: !!secret });
   }
   if (action !== "test") return c.body(null, 404);
@@ -181,7 +203,7 @@ async function pump(
         try {
           raw.input = JSON.parse(raw.input);
         } catch {
-          continue;
+          delete raw.input;
         }
       }
       const match = activity(raw, device);
@@ -344,7 +366,15 @@ pulse.get("/:key/feed", async (c) => {
             listen(
               key,
               (send, signal) =>
-                pump(resolved, p, channel, device, send, signal),
+                recordWhileViewing(
+                  scope,
+                  resolved,
+                  p,
+                  channel,
+                  device,
+                  send,
+                  signal,
+                ),
               (frame) => {
                 if (privateLogs && frame?.logs)
                   frame = {
@@ -439,8 +469,6 @@ pulse.get("/:key/client", async (c) => {
   );
 });
 
-import { policyFor } from "../../packages/core/governance";
-import type { VpnSnapshot } from "../../packages/core/openvpn";
 // Private on-demand reads stay outside the shared stream and replay.
 pulse.post("/:key/private/openvpn", async (c) => {
   const scope = c.get("scope"),
@@ -538,3 +566,120 @@ async function followLogs(
     socket.onerror = socket.onclose = () => finish(true);
   });
 }
+let expiry: Promise<string> | undefined;
+function ensureExpiry() {
+  return (expiry ??= entries
+    .createIndex(
+      { "data.liveExpires": 1 },
+      {
+        expireAfterSeconds: 0,
+        partialFilterExpression: { kind: "pulse-hour" },
+      },
+    )
+    .catch((e) => {
+      expiry = undefined;
+      throw e;
+    }));
+}
+// One writer per shared source, even with multiple browser subscribers.
+async function recordWhileViewing(
+  scope: string,
+  cfg: Config,
+  p: Profile,
+  channel: Channel,
+  device: string,
+  send: (f: Frame) => void,
+  signal: AbortSignal,
+) {
+  let last = -1,
+    busy = false;
+  const record = (f: Frame) => {
+    send(f);
+    if (!cfg.days || busy || signal.aborted) return;
+    const slot = Math.floor(f.at / 10000);
+    if (last === slot || Math.abs(Date.now() - f.at) > hour) return;
+    const clip = archiveSample(f);
+    if (!clip) return;
+    last = slot;
+    busy = true;
+    void (async () => {
+      await ensureExpiry();
+      if ((await load(scope, p.key)).cfg.version !== cfg.version) return;
+      const bucket = Math.floor(f.at / hour);
+      const key = JSON.stringify([p.key, p.revision, device, bucket]);
+      await entries.updateOne(
+        { scope, kind: "pulse-hour", key },
+        {
+          $setOnInsert: {
+            created: new Date(bucket * hour),
+            "data.device": device,
+            "data.mcp": p.key,
+            "data.revision": p.revision,
+            "data.liveExpires": new Date((bucket + 1 + cfg.days * 24) * hour),
+          },
+          $set: { ["data.samples." + channel + "_" + slot]: clip },
+        },
+        { upsert: true },
+      );
+    })()
+      .catch(() => {
+        if (!signal.aborted) send({ ...f, recordError: true });
+      })
+      .finally(() => {
+        busy = false;
+      });
+  };
+  try {
+    await pump(cfg, p, channel, device, record, signal);
+  } catch (e) {
+    if (!signal.aborted)
+      record({ at: Date.now(), device, channel, fault: true });
+    throw e;
+  }
+}
+pulse.get("/:key/history", async (c) => {
+  const scope = c.get("scope"),
+    { p, cfg } = await load(scope, c.req.param("key"));
+  const targets = z.array(alias).min(1).max(16).parse(c.req.queries("device"));
+  if (
+    c.req.query("revision") !== p.revision ||
+    targets.some((d) => !p.devices.includes(d))
+  )
+    return c.body(null, 403);
+  c.header("Cache-Control", "private, no-store");
+  if (!cfg.days) return c.json({ days: 0 });
+  const until = z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(Date.now() + 60000)
+    .parse(c.req.query("end") ?? Date.now());
+  const start = Math.max(until - hour, Date.now() - cfg.days * 24 * hour);
+  const allow = await allowed(
+    p,
+    AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(p.timeoutMs)]),
+  );
+  if (targets.some((d) => !allow.includes(d))) return c.body(null, 403);
+  const data: Record<string, Clip[]> = Object.create(null);
+  for (const device of targets) data[device] = [];
+  const keys = targets.flatMap((d) =>
+    [start, until].map((at) =>
+      JSON.stringify([p.key, p.revision, d, Math.floor(at / hour)]),
+    ),
+  );
+  const cursor = entries.find({
+    scope,
+    kind: "pulse-hour",
+    key: { $in: keys },
+    "data.liveExpires": { $gt: new Date() },
+  });
+  for await (const row of cursor) {
+    const slots = row.data.samples as Record<string, Clip>;
+    data[row.data.device]?.push(
+      ...Object.values(slots).filter((s) => s.at >= start && s.at <= until),
+    );
+  }
+  if ((await load(scope, p.key)).cfg.version !== cfg.version)
+    return c.body(null, 403);
+  return c.json({ days: cfg.days, start, until, data });
+});

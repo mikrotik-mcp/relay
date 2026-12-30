@@ -5,6 +5,8 @@ import { defaults, type StreamSettings } from "../../../packages/core/pulse";
 export function PulseSettings({ server }: { server: string }) {
   const t = useLang(),
     base = "pulse/" + server;
+  const [savedDays, remember] = useState(0),
+    [confirm, approve] = useState(false);
   const [form, set] = useState<StreamSettings>(),
     [status, say] = useState(""),
     [busy, wait] = useState(false);
@@ -12,7 +14,10 @@ export function PulseSettings({ server }: { server: string }) {
     let on = true;
     api(base)
       .then(({ url, keep, days, retry, enabled }) => {
-        if (on) set({ url, keep, days, retry, enabled });
+        if (on) {
+          set({ url, keep, days, retry, enabled });
+          remember(days);
+        }
       })
       .catch(() => {
         if (on)
@@ -24,10 +29,12 @@ export function PulseSettings({ server }: { server: string }) {
   }, [base]);
   if (!form) return <p>{status}</p>;
   const change = (x: Partial<StreamSettings>) => {
+    approve(false);
     set({ ...form, ...x });
     say("");
   };
   async function submit(action: string) {
+    if (!form) return;
     wait(true);
     say("");
     try {
@@ -41,6 +48,8 @@ export function PulseSettings({ server }: { server: string }) {
         );
       else {
         set((f) => ({ ...(f ?? defaults), token: "", keep: r.keep }));
+        remember(form.days);
+        approve(false);
         say(t("Saved", "ذخیره شد"));
       }
     } catch {
@@ -112,7 +121,28 @@ export function PulseSettings({ server }: { server: string }) {
           >
             {t("Test live stream", "آزمون پخش زنده")}
           </button>
-          <button type="button" disabled={busy} onClick={() => submit("save")}>
+          {form.days < savedDays && (
+            <FieldCheckbox
+              checked={confirm}
+              onChange={(e) => approve(e.target.checked)}
+              label={
+                form.days === 0
+                  ? t(
+                      "Clear recorded live history for this server",
+                      "تاریخچهٔ زندهٔ این سرور پاک شود",
+                    )
+                  : t(
+                      "Expire older recordings sooner",
+                      "مدت نگهداری داده‌های قبلی کمتر شود",
+                    )
+              }
+            />
+          )}
+          <button
+            type="button"
+            disabled={busy || (form.days < savedDays && !confirm)}
+            onClick={() => submit("save")}
+          >
             {t("Save streaming settings", "ذخیره تنظیمات پخش")}
           </button>
         </div>

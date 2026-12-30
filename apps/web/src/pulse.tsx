@@ -40,6 +40,9 @@ export function useFeed(
   const url = "pulse/" + mcp,
     query = q.toString();
   useEffect(() => {
+    set({});
+  }, [url, query]);
+  useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined,
       failures = 0;
@@ -58,11 +61,13 @@ export function useFeed(
         const cfg = await api(url);
         if (disposed || document.hidden || source) return;
         if (!cfg.enabled) {
+          set({});
           mark("disabled");
           return;
         }
         source = new EventSource("/api/" + url + "/feed?" + query);
         source.onerror = () => {
+          set({});
           mark("offline");
           // EventSource does not reconnect on a failed initial HTTP handshake.
           if (
@@ -76,7 +81,7 @@ export function useFeed(
           const fresh = JSON.parse(e.data) as Frame[];
           if (fresh.length) {
             failures = 0;
-            mark("live");
+            mark(fresh.every((f) => f.fault) ? "retrying" : "live");
             set((prev) => {
               const next = { ...prev };
               for (const f of fresh) next[f.device + "/" + f.channel] = f;
@@ -119,6 +124,8 @@ export function FeedStatus({
         <button onClick={reconnect}>
           {t("Disconnected · Retry", "قطع شد · تلاش دوباره")}
         </button>
+      ) : status === "retrying" ? (
+        t("Retrying…", "تلاش دوباره…")
       ) : status === "paused" ? (
         t("Paused", "متوقف")
       ) : status === "connecting" ? (

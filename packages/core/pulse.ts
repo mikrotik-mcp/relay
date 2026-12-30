@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { classify } from "./logs";
+import { units, type Measure } from "./history";
 export const channels = [
   "interfaces",
   "overview",
@@ -50,6 +52,7 @@ export type Frame = {
   clients?: { ip: string; host: string; status: string }[];
   logs?: LogEvent[];
   events?: { at: number; tool: string; failed: boolean; ms: number }[];
+  recordError?: boolean;
   fault?: boolean;
 };
 export function interfaces(input: unknown, device: string): Frame {
@@ -142,15 +145,25 @@ export function activity(raw: unknown, device: string) {
       tool: z.string().regex(/^[\w.-]{1,120}$/),
       durationMs: z.number().nonnegative(),
       isError: z.boolean(),
-      input: z.object({
-        device: z.string().optional(),
-        arguments: z.object({ device: z.string().optional() }).optional(),
-      }),
+      device: z.string().optional(),
+      commands: z.array(z.object({ device: z.string() })).optional(),
+      input: z
+        .object({
+          device: z.string().optional(),
+          arguments: z.object({ device: z.string().optional() }).optional(),
+        })
+        .optional(),
     })
     .safeParse(raw);
   if (!event.success) return;
   const { ts, tool, durationMs, isError, input } = event.data;
-  const targets = [input.device, input.arguments?.device].filter(Boolean);
+  // With body capture off, MCP still publishes the resolved device.
+  const targets = [
+    event.data.device,
+    input?.device,
+    input?.arguments?.device,
+    ...(event.data.commands ?? []).map((c) => c.device),
+  ].filter(Boolean);
   if (targets.length && targets.every((d) => d === device))
     return { at: ts, tool, failed: isError, ms: durationMs };
 }
@@ -199,7 +212,6 @@ export function usageDelta(now: Usage, prev?: Usage) {
     active: now.total.activeConnections - prev.total.activeConnections,
   };
 }
-import { classify } from "./logs";
 const logPacket = z.object({
   type: z.enum(["append", "snapshot"]),
   rows: z
@@ -255,4 +267,28 @@ export function breach(prev: Frame | undefined, next: Frame, rule: Rule) {
     const n = measurement(f, rule.field);
     return n !== undefined && (rule.below ? n < rule.limit : n > rule.limit);
   });
+}
+export type Clip = {
+  at: number;
+  values: Partial<Record<Measure, number>>;
+  fault?: boolean;
+};
+export function archiveSample(frame: Frame): Clip | undefined {
+  if (!["interfaces", "overview", "vpn"].includes(frame.channel)) return;
+  const values: Clip["values"] = {};
+  for (const field of Object.keys(units) as Measure[]) {
+    const n = measurement(frame, field);
+    if (n !== undefined && Number.isFinite(n)) values[field] = n;
+  }
+  return { at: frame.at, values, ...(frame.fault ? { fault: true } : {}) };
+}
+export function replayPoints(samples: Clip[], field: Measure) {
+  return samples
+    .flatMap(({ at, values }) => {
+      const mean = values[field];
+      return mean === undefined
+        ? []
+        : [{ at, min: mean, max: mean, mean, count: 1 }];
+    })
+    .sort((a, b) => a.at - b.at);
 }

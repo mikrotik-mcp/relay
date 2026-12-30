@@ -138,6 +138,7 @@ Use a separate deployment with fresh secrets and storage. Start with a read-only
 | Set up, diagnose or operate Relay | [Operations guide](docs/operations.md) · [Public API](docs/operations.md#22-public-snapshots) · [Organizations and SSO](docs/operations.md#25-organizations) |
 | Ask about multiple routers or run a skill | [Mentions, files, memory and evidence](docs/chat.md) |
 | Investigate traffic, VPNs or configuration drift | [Overview and 17 diagnostics](docs/network.md) |
+| Watch router traffic and investigate a spike | [Live network, chat widgets, AI watch and replay](docs/live.md) |
 | Reconstruct an incident | [History, map, health, alerts and replay](docs/roadmap.md#1-network-history) |
 | Describe a dashboard in plain language | [Studio, Canvas and NOC](docs/roadmap.md#4-studio) |
 | Dictate a prompt or talk with a model | [Voice Agent and offline language packs](docs/operator.md#voice-agent) |

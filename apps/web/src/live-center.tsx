@@ -1,3 +1,4 @@
+import { Replay } from "./live-replay";
 import { Watch, type WatchModel } from "./live-watch";
 import { LiveVpn } from "./live-vpn";
 import { useEffect, useState } from "react";
@@ -40,6 +41,7 @@ export function LiveCenter({
     ["monitor", t("AI watch", "پایش هوشمند")],
     ["logs", t("Logs", "لاگ‌ها")],
     ["events", t("Events", "رویدادها")],
+    ["replay", t("Replay", "بازپخش")],
     ["activity", t("Activity", "فعالیت ابزارها")],
     ["connections", t("Connections", "اتصال‌ها")],
   ];
@@ -56,7 +58,7 @@ export function LiveCenter({
     mcp,
     targets,
     channels,
-    !paused,
+    !paused && tab !== "replay",
     revision,
   );
   return (
@@ -67,7 +69,7 @@ export function LiveCenter({
           {t("Live network", "شبکهٔ زنده")}
         </h1>
         <div className="pl-actions">
-          <FeedStatus {...{ status, reconnect }} />
+          {tab !== "replay" && <FeedStatus {...{ status, reconnect }} />}
           <FieldSelect
             label={t("Routers", "روترها")}
             value={selection}
@@ -79,10 +81,12 @@ export function LiveCenter({
               ...devices.map((d) => [d, d] as [string, string]),
             ]}
           />
-          <button onClick={() => pause(!paused)}>
-            {paused ? <Play /> : <Pause />}
-            {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
-          </button>
+          {tab !== "replay" && (
+            <button onClick={() => pause(!paused)}>
+              {paused ? <Play /> : <Pause />}
+              {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+            </button>
+          )}
           <button onClick={setup}>{t("Settings", "تنظیمات")}</button>
         </div>
       </div>
@@ -93,94 +97,108 @@ export function LiveCenter({
           </button>
         ))}
       </nav>
+      {Object.values(frames).some((f) => f.recordError) && (
+        <p role="alert">
+          {t("Could not save live history", "ذخیرهٔ تاریخچه ناموفق بود")}
+        </p>
+      )}
       {tab === "monitor" && status !== "disabled" && (
         <Watch
           key={JSON.stringify([mcp, revision, targets, model])}
           {...{ menu, model, mcp, revision, targets, frames, paused }}
         />
       )}
-      {status !== "disabled" && (
-        <div className="pl-grid">
-          {targets.map((device) => {
-            const frame = frames[device + "/" + channels[0]],
-              traffic = frames[device + "/interfaces"];
-            return (
-              <section className="pl" key={device}>
-                {tab !== "interfaces" && (
-                  <div className="pl-meter">
-                    <div className="pl-line">
-                      <bdi>{device}</bdi>
-                      <small>
-                        {frame?.fault
-                          ? t(
-                              "Unavailable · retrying",
-                              "در دسترس نیست، تلاش دوباره",
-                            )
-                          : frame
-                            ? new Date(frame.at).toLocaleTimeString()
-                            : t("Waiting for data", "منتظر داده")}
-                      </small>
-                    </div>
-                    {tab === "logs" && frame?.logs && (
-                      <LiveLogs {...{ device, draft }} logs={frame.logs} />
-                    )}
-                    {frame?.values && <Values values={frame.values} />}
-                    {tab === "vpn" && (
-                      <LiveVpn {...{ device, mcp, revision, paused }} />
-                    )}
-                    {tab === "events" && <LinkChanges frame={traffic} />}
-                    {tab === "clients" && frame?.clients && (
-                      <Clients
-                        {...{ device, mcp, paused }}
-                        clients={frame.clients}
-                      />
-                    )}
-                    {frame?.events && (
-                      <div className="pl-list">
-                        {!frame.events.length &&
-                          t(
-                            "Waiting for scoped tool activity",
-                            "در انتظار فعالیت ابزار روی این روتر",
-                          )}
-                        {frame.events.map((e, i) => (
-                          <div className="pl-line" key={i}>
-                            <small>{new Date(e.at).toLocaleTimeString()}</small>
-                            <bdi>{e.tool}</bdi>
-                            <span>
-                              {e.failed ? "×" : "✓"} {e.ms} ms
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {["interfaces", "overview", "monitor"].includes(tab) && (
-                  <Meter
-                    {...{ mcp, device }}
-                    revision={revision}
-                    frame={traffic}
-                  />
-                )}
-                {tab === "interfaces" && traffic?.ports && (
-                  <div className="pl-list">
-                    {traffic.ports.map((p) => (
-                      <div key={p.name} className="pl-line" dir="ltr">
-                        <span>
-                          {p.running ? "●" : "○"} {p.name}
-                        </span>
+      {tab === "replay" ? (
+        <Replay
+          key={JSON.stringify([mcp, revision, targets])}
+          {...{ mcp, revision, targets, draft, setup }}
+        />
+      ) : (
+        status !== "disabled" && (
+          <div className="pl-grid">
+            {targets.map((device) => {
+              const frame = frames[device + "/" + channels[0]],
+                traffic = frames[device + "/interfaces"];
+              return (
+                <section className="pl" key={device}>
+                  {tab !== "interfaces" && (
+                    <div className="pl-meter">
+                      <div className="pl-line">
+                        <bdi>{device}</bdi>
                         <small>
-                          ↓ {rate(p.rxRate ?? undefined)} ↑{" "}
-                          {rate(p.txRate ?? undefined)}
+                          {frame?.fault
+                            ? t(
+                                "Unavailable · retrying",
+                                "در دسترس نیست، تلاش دوباره",
+                              )
+                            : frame
+                              ? new Date(frame.at).toLocaleTimeString()
+                              : t("Waiting for data", "منتظر داده")}
                         </small>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
+                      {tab === "logs" && frame?.logs && (
+                        <LiveLogs {...{ device, draft }} logs={frame.logs} />
+                      )}
+                      {frame?.values && <Values values={frame.values} />}
+                      {tab === "vpn" && (
+                        <LiveVpn {...{ device, mcp, revision, paused }} />
+                      )}
+                      {tab === "events" && <LinkChanges frame={traffic} />}
+                      {tab === "clients" && frame?.clients && (
+                        <Clients
+                          {...{ device, mcp, paused }}
+                          clients={frame.clients}
+                        />
+                      )}
+                      {frame?.events && (
+                        <div className="pl-list">
+                          {!frame.events.length &&
+                            t(
+                              "Waiting for scoped tool activity",
+                              "در انتظار فعالیت ابزار روی این روتر",
+                            )}
+                          {frame.events.map((e, i) => (
+                            <div className="pl-line" key={i}>
+                              <small>
+                                {new Date(e.at).toLocaleTimeString()}
+                              </small>
+                              <bdi>{e.tool}</bdi>
+                              <span>
+                                {e.failed ? "×" : "✓"} {e.ms} ms
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {["interfaces", "overview", "monitor"].includes(tab) && (
+                    <Meter
+                      {...{ mcp, device }}
+                      revision={revision}
+                      frame={traffic}
+                    />
+                  )}
+                  {tab === "interfaces" && traffic?.ports && (
+                    <div className="pl-list">
+                      {traffic.ports.map((p) => (
+                        <div key={p.name} className="pl-line" dir="ltr">
+                          <span>
+                            {p.running ? "●" : "○"} {p.name}
+                          </span>
+                          <small>
+                            ↓ {rate(p.rxRate ?? undefined)} ↑{" "}
+                            {rate(p.txRate ?? undefined)}
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )
       )}
     </main>
   );
@@ -266,6 +284,10 @@ function Clients({
     let done = false,
       timer: ReturnType<typeof setTimeout>;
     async function read() {
+      if (document.hidden) {
+        timer = setTimeout(read, 5000);
+        return;
+      }
       try {
         const r = await api(
           "pulse/" + mcp + "/client?" + new URLSearchParams({ device, ip }),

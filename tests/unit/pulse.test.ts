@@ -91,6 +91,13 @@ test("never forward unscoped activity, inputs or outputs", () => {
     input: { device: "allowed", token: "test" },
     output: "private",
   };
+  expect(
+    activity({ ...f, device: "allowed", input: undefined }, "allowed")?.tool,
+  ).toBe("read");
+  expect(activity({ ...f, device: "other" }, "allowed")).toBeUndefined();
+  expect(
+    activity({ ...f, commands: [{ device: "other" }] }, "allowed"),
+  ).toBeUndefined();
   expect(activity(f, "other")).toBeUndefined();
   expect(activity({ ...f, input: {} }, "allowed")).toBeUndefined();
   expect(activity(f, "allowed")).toEqual({
@@ -187,4 +194,23 @@ test("AI watch needs two distinct valid observations of the same router", () => 
   expect(breach({ ...a, fault: true }, b, rule)).toBe(false);
   expect(breach({ ...a, device: "other" }, b, rule)).toBe(false);
   expect(breach(a, b, { ...rule, below: true })).toBe(false);
+});
+import { archiveSample, replayPoints } from "../../packages/core/pulse";
+test("replay includes only numeric observations in time order; gaps are not zeros", () => {
+  const f = {
+    device: "lab",
+    at: 42,
+    channel: "overview" as const,
+    values: { cpu: 0 },
+    clients: [{ ip: "private", host: "secret", status: "" }],
+  };
+  expect(archiveSample({ ...f, channel: "clients" })).toBeUndefined();
+  expect(archiveSample({ ...f, channel: "logs" })).toBeUndefined();
+  const samples = [
+    archiveSample(f)!,
+    archiveSample({ ...f, at: 1, values: { cpu: 12 } })!,
+    archiveSample({ ...f, at: 2, fault: true })!,
+  ];
+  expect(JSON.stringify(samples)).not.toContain("private");
+  expect(replayPoints(samples, "cpu").map((p) => p.mean)).toEqual([12, 0]);
 });
