@@ -47,7 +47,7 @@ case $action in
     echo "  Private settings  $envfile"
     exit 0 ;;
   purge) ;;
-  *) die "Unknown action. Run ./relay help." ;;
+  *) die "Unknown action. Reopen the menu and choose a number from 0 to 9." ;;
 esac
 docker compose version >/dev/null || die "Install Docker with Compose 2.24.4 or newer."
 docker info >/dev/null || die "Start the Docker daemon first."
@@ -65,7 +65,7 @@ compose() {
 }
 up() {
   step "Starting services and waiting for health checks"
-  compose "$1" up -d --no-build --wait --wait-timeout 180 || die "Startup failed. Inspect ./relay logs and the last backup before retrying."
+  compose "$1" up -d --no-build --wait --wait-timeout 180 || die "Startup failed. Check [9] Logs and the last backup before retrying."
   compose "$1" exec -T web bun -e 'const r=await fetch("http://127.0.0.1:4391/health");const h=await r.json();if(!r.ok||!h.ready||h.demo!==false)process.exit(1)'
   step "Ready   •   demo off"
   printf '     Dashboard   %s\n' "$(sed -n 's/^ORIGIN=//p' "$envfile")"
@@ -98,7 +98,7 @@ if [[ -s $root/current ]]; then
   current=$(cat "$root/current")
   [[ $current =~ ^sha256:[a-f0-9]{64}$ && -s $envfile ]] || die "Restore the installation settings from backup."
 elif [[ $action != install ]]; then
-  die "No installation at $root. Run ./relay install."
+  die "No installation at $root. Reopen the menu and choose [1] Install."
 fi
 # Refuse to adopt a different installation on this Docker context.
 volumes=$(docker volume ls -q --filter "name=^${project}_")
@@ -174,7 +174,7 @@ case $action in
   logs) compose "$current" logs --tail 80 --follow -- "${@:2}" ;;
   remove)
     compose "$current" down
-    step "Removed containers. Run ./relay start to resume with your data." ;;
+    step "Containers removed. Data kept. Reopen the menu and choose [4] Start to resume." ;;
   purge)
     echo "  Delete all active volumes and settings for $project? Backups stay on disk."
     read -r -p "  Type 'purge $project' to confirm  " answer

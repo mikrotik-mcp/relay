@@ -127,7 +127,7 @@ try {
     $current = if (Test-Path -LiteralPath $pointer) { [IO.File]::ReadAllText($pointer).Trim() }
     if (Test-Path -LiteralPath $pointer) {
         if ($current -cnotmatch '^sha256:[a-f0-9]{64}$' -or !(Test-Path -LiteralPath $settings)) { throw 'Restore settings from backup.' }
-    } elseif ($Action -ne 'install') { throw 'Run .\relay.ps1 install first.' }
+    } elseif ($Action -ne 'install') { throw 'No installation found. Reopen the menu and choose [1] Install.' }
     if ($Action -eq 'install' -and $current) { throw 'Already installed. Use start or upgrade.' }
     $config = @{}
     if (Test-Path -LiteralPath $settings) {
@@ -192,7 +192,10 @@ try {
             $services = if ($Value) { @($Value) }
             Invoke-RelayCompose $current logs --tail 80 --follow @services
         }
-        'remove' { Invoke-RelayCompose $current down }
+        'remove' {
+            Invoke-RelayCompose $current down
+            Write-Host '  Containers removed. Data kept. Reopen the menu and choose [4] Start to resume.'
+        }
         'purge' {
             if ((Read-Host "Type 'purge $project' to delete active data and settings") -cne "purge $project") { throw 'Cancelled.' }
             Invoke-RelayCompose $current down --volumes
