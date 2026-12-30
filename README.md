@@ -26,7 +26,44 @@ Relay is a self-hosted web app. It connects your chosen model to an external Mik
 
 [**Get Relay on Docker Hub**](https://hub.docker.com/r/alimaster/mikrotik-relay) · Linux AMD64 + ARM64 · [Installation and recovery guide](docs/docker.md)
 
-Use the controller for your operating system. Download it once into a new directory and run it again to manage Relay. You only need Docker with Compose 2.24.4+ and a running Linux container engine.
+Start Docker with Linux containers and Compose 2.24.4+. Run the command for your platform in an interactive terminal. It opens the Relay menu without saving a script file. **Choose 1 to install or 2 to upgrade.** Both use the current `alimaster/mikrotik-relay:latest` from Docker Hub.
+
+### Linux & macOS
+
+```bash
+relay=$(curl -fsSL https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay) && bash -c "$relay"
+```
+
+Requires Bash, curl, OpenSSL, tar and either Docker Buildx or `jq`. [Review the Bash script](relay).
+
+### Windows
+
+```powershell
+$relay = [scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1 -ErrorAction Stop)); & $relay
+```
+
+Use Windows PowerShell 5.1 or PowerShell 7 with Docker Desktop in Linux containers mode. [Review the PowerShell script](relay.ps1).
+
+### Sign in and manage Relay
+
+```text
+  ◉───╮   R E L A Y   / relay-production
+  ╰───◉   Docker control
+
+  DEPLOY              OPERATE              DATA
+  1  Install          3  Status            7  Backup
+  2  Upgrade          4  Start             8  Remove (keep data)
+  0  Exit             5  Stop              9  Logs
+                      6  Restart
+```
+
+Run the same command whenever you need the menu. **Upgrade** backs up the installation before switching images. **Start** uses the installed image. **Remove** keeps your data.
+
+**After installation, both scripts show the dashboard URL, username and initial password in your terminal.** Open the displayed URL (default [localhost:4391](http://localhost:4391)), sign in as `owner` and save the password in a password manager.
+
+Redirected output shows where to find `OWNER_PASSWORD` instead. The default files are `~/.local/share/relay/production/.env` on Linux and macOS and `%LOCALAPPDATA%\Relay\production\.env` on Windows. Starts and upgrades keep your existing credentials private.
+
+If port 4391 is occupied, set `RELAY_PORT` before installing. See [first launch](docs/docker.md#first-launch), [remote HTTPS access](docs/docker.md#remote-access) and [deployment limits](docs/implementation.md).
 
 ### Install with an AI agent
 
@@ -44,53 +81,6 @@ status command. Keep secrets out of chat and leave my routers untouched.
 ```
 
 With a checkout open, agents that read [AGENTS.md](AGENTS.md) can start from “Install Relay and verify it locally.”
-
-### Linux & macOS · [Download Bash script](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay)
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay -o relay &&
-chmod +x relay && ./relay install 0.5.1
-```
-
-Run `./relay` to open the menu. Bash, OpenSSL and tar are required.
-
-### Windows · [Download PowerShell script](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1)
-
-Start Docker Desktop in **Linux containers** mode. In Windows PowerShell 5.1 or PowerShell 7, run
-
-```powershell
-Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1 -OutFile relay.ps1 -ErrorAction Stop
-.\relay.ps1 install 0.5.1
-```
-
-Run `.\relay.ps1` to open the menu. No Bash or WSL shell is required. If Windows blocks the download, [check the PowerShell instructions](docs/docker.md#windows).
-
-### Sign in and manage Relay
-
-**After installation, both scripts show the dashboard URL, username and initial password in your terminal.** Open the displayed URL (default [localhost:4391](http://localhost:4391)), sign in as `owner` and save the password in a password manager.
-
-Redirected output shows where to find `OWNER_PASSWORD` instead. The default files are `~/.local/share/relay/production/.env` on Linux and macOS and `%LOCALAPPDATA%\Relay\production\.env` on Windows. Starts and upgrades keep your existing credentials private.
-
-```text
-  ◉───╮   R E L A Y   / relay-production
-  ╰───◉   Docker control
-
-  DEPLOY              OPERATE              DATA
-  1  Install          3  Status            7  Backup
-  2  Upgrade          4  Start             8  Remove (keep data)
-  0  Exit             5  Stop              9  Logs
-                      6  Restart
-```
-
-| Linux & macOS | Windows | Action |
-| --- | --- | --- |
-| `./relay status` | `.\relay.ps1 status` | Show the image, URL and service health |
-| `./relay upgrade 0.5.1` | `.\relay.ps1 upgrade 0.5.1` | Back up and upgrade to this release. Omit the version to follow `latest`. |
-| `./relay backup` | `.\relay.ps1 backup` | Save settings and all four volumes |
-| `./relay remove` | `.\relay.ps1 remove` | Remove the stack and keep your data |
-| `./relay start` | `.\relay.ps1 start` | Start or restore the existing stack |
-
-If port 4391 is occupied, set `RELAY_PORT` before installing. See [first launch](docs/docker.md#first-launch), [remote HTTPS access](docs/docker.md#remote-access) and [deployment limits](docs/implementation.md).
 
 ## Quickstart
 
@@ -131,7 +121,7 @@ The demo uses scripted answers and synthetic observations. Run `docker compose s
 
 Use a separate deployment with fresh secrets and storage. Start with a read-only MCP credential. The following example assumes a MikroTik MCP server on the Docker Desktop host and an OpenAI-compatible provider.
 
-1. Set `DEMO=false` in that deployment’s `.env` before startup. Apply them with `./relay restart` for the controller, or `docker compose up -d --force-recreate web worker` for source deployments.
+1. The production controller starts with demo mode off. For a source deployment, set `DEMO=false` in its `.env` and run `docker compose up -d --force-recreate web worker`.
 2. In **Overview → Connect by URL** or **Apps → Add custom → Streamable HTTP**, enter your server URL (for example `http://127.0.0.1:8000/mcp`), scoped credential and allowed device aliases. Test and save. Adding an HTTP MCP server requires no environment change or restart. In **Devices**, use **Check access** and read one router.
 3. In **Settings → Providers**, add the matching adapter and key. For an OpenAI-compatible service, choose **Custom provider**, enter its base URL (for example `https://provider.example.com/v1`), then select **Find models**. Choose a model and submit. No environment changes or restart are required to add providers. See [provider-specific settings](docs/operator.md#real-services). Test the connection and select a tool-capable model in chat.
 

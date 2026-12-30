@@ -118,11 +118,19 @@ case $action in
     tag=${2:-latest}
     [[ $tag =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || die "Invalid release tag."
     step "Resolving   $repo:$tag"
-    if [[ ${RELAY_OFFLINE:-0} != 1 ]]; then docker pull "$repo:$tag"; fi
-    digests=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:$tag")
-    next=$(printf '%s\n' "$digests" | sed -n "s|^$repo@||p" | head -1)
+    if [[ ${RELAY_OFFLINE:-0} == 1 ]]; then
+      digests=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:$tag")
+      next=$(printf '%s\n' "$digests" | sed -n "s|^$repo@||p" | head -1)
+    else
+      # Resolve the index before pulling. A daemon mirror can serve a stale latest tag.
+      if ! next=$(docker buildx imagetools inspect "$repo:$tag" --format '{{.Manifest.Digest}}' 2>/dev/null); then
+        command -v jq >/dev/null || die "Cannot resolve $repo:$tag. Check Docker Buildx or install jq."
+        next=$(curl -fsSL --max-time 30 "https://hub.docker.com/v2/repositories/$repo/tags/$tag" | jq -er .digest)
+      fi
+    fi
     [[ $next =~ ^sha256:[a-f0-9]{64}$ ]] || die "Image digest unavailable."
     if [[ $next == "$current" ]]; then step "Already on $next"; exit 0; fi
+    if [[ ${RELAY_OFFLINE:-0} != 1 ]]; then docker pull "$repo@$next"; fi
     mkdir -p "$root/$next"
     for file in compose.yml compose.prod.yml; do
       docker run --rm --network none --entrypoint cat "$repo@$next" "/opt/relay/$file" > "$root/$next/$file"

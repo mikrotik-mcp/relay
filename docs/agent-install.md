@@ -25,36 +25,35 @@ The default project is `relay-production`. Keep the same user, Docker context an
 
 If the user specified another instance, replace `production` in both the project name and directory. A source checkout running via Compose is a separate installation. Never take over its port or volumes.
 
-## 2. Get the controller
+## 2. Load the controller
 
-Use the existing script in the repository or installation directory when available. Otherwise, create an empty, persistent directory and download **one** controller there. Inspect the downloaded script before running it. Run subsequent commands from that directory.
+Use a trusted checkout's controller directly if available. Otherwise, load the current controller in memory. Inspect the source before running it and stop if retrieval fails. Keep the same shell for the commands below or repeat the load step in a new shell.
 
-**Linux / macOS** requires Bash, curl, OpenSSL and tar.
+**Linux / macOS** requires Bash, curl, OpenSSL, tar and either Docker Buildx or `jq`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay -o relay &&
-chmod +x relay
+relay=$(curl -fsSL https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay)
 ```
 
 **Windows** supports Windows PowerShell 5.1 and PowerShell 7.
 
 ```powershell
-Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1 -OutFile relay.ps1 -ErrorAction Stop
+$relay = [scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1 -ErrorAction Stop))
 ```
 
-If execution is blocked, follow the [Windows instructions](https://github.com/mikrotik-mcp/relay/blob/master/docs/docker.md#windows).
+For a trusted checkout, substitute `./relay` for `bash -c "$relay" --` or `.\relay.ps1` for `& $relay` below.
 
 ## 3. Choose one action
 
 | Situation | Linux / macOS | Windows |
 | --- | --- | --- |
-| Both files exist | `./relay status` | `.\relay.ps1 status` |
-| Existing installation is stopped and the user wants it running | `./relay start` | `.\relay.ps1 start` |
-| Fresh install with no existing project, files or volumes | `./relay install > /dev/null` | `.\relay.ps1 install 6>$null` |
+| Both files exist | `bash -c "$relay" -- status` | `& $relay status` |
+| Existing installation is stopped and the user wants it running | `bash -c "$relay" -- start` | `& $relay start` |
+| Fresh install with no existing project, files or volumes | `bash -c "$relay" -- install > /dev/null` | `& $relay install 6>$null` |
 
 - If already healthy, go straight to verification. If the files disagree, volumes are missing, or the controller reports an ownership mismatch, stop and report the exact issue. Preserve the settings, volumes and backups.
 - On a fresh install, check port **4391** first. If busy, choose a free local port, for example `export RELAY_PORT=4492` in Bash or `$env:RELAY_PORT = '4492'` in PowerShell. Set it in the same shell **before** installing. Leave public access disabled.
-- An unversioned install pulls `latest` and pins the resolved image digest. If the user requested a version, put the tag immediately after `install`, before redirection. Allow time for the image pull, database setup and health checks.
+- Install pulls `latest` and pins the resolved image digest. Allow time for the image pull, database setup and health checks.
 - Keep install output private. The commands above suppress the initial credential display in agent logs. Never print the settings file or paste secrets into chat. Do not upgrade, reset credentials, remove data or connect to a router as part of setup.
 
 ## 4. Verify and hand off
@@ -62,17 +61,17 @@ If execution is blocked, follow the [Windows instructions](https://github.com/mi
 Run the matching block. Use the actual local port from `status` if it differs from 4391.
 
 ```bash
-./relay status
+bash -c "$relay" -- status
 curl -fsS --max-time 10 http://localhost:4391/health
 ```
 
 ```powershell
-.\relay.ps1 status
+& $relay status
 Invoke-RestMethod -Uri http://localhost:4391/health -TimeoutSec 10
 ```
 
 Confirm that **web, worker, mongo and redis** are healthy and the response contains **`ready: true` and `demo: false`**. The one-time `init` and `migrate` jobs may exit with code 0. If verification fails, report the failed step and a redacted error. Avoid retrying a fresh install over partially created data.
 
-Return the dashboard URL, service health, controller location and status command. For a fresh install, tell the user to sign in as **`owner`** and privately retrieve **`OWNER_PASSWORD`** from the instance's `.env` file. Give the exact path. On an existing installation the password may have changed.
+Return the dashboard URL, service health, controller source and a self-contained status command. For a fresh install, tell the user to sign in as **`owner`** and privately retrieve **`OWNER_PASSWORD`** from the instance's `.env` file. Give the exact path. On an existing installation the password may have changed.
 
 The user can now add a model under **Settings → Providers** and a server under **Apps → Add custom**. See the [Docker guide](https://github.com/mikrotik-mcp/relay/blob/master/docs/docker.md) for recovery or remote HTTPS access.

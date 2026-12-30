@@ -2,14 +2,17 @@
 
 [Quick install](../README.md#docker-production) · [Docker Hub](https://hub.docker.com/r/alimaster/mikrotik-relay) · [Operator guide](operator.md)
 
-Use Docker Compose 2.24.4 or newer with Linux containers. Download the [Bash or PowerShell controller](../README.md#docker-production). Linux and macOS require Bash, OpenSSL and tar. Windows uses PowerShell and Docker Desktop. The controller runs without Bun, Git or a Docker socket mounted in the app. It supports Linux ARM64 and AMD64. Use the same OS user, Docker context and instance name for every operation.
+Use Docker Compose 2.24.4 or newer with Linux containers. Use the [menu commands](../README.md#docker-production) to run the controller in memory. Linux and macOS require Bash, curl, OpenSSL, tar and either Docker Buildx or `jq`. Windows uses PowerShell and Docker Desktop. The controller runs without Bun, Git or a Docker socket mounted in the app. It supports Linux ARM64 and AMD64. Use the same OS user, Docker context and instance name for every operation.
 
 ## First launch
 
-On Linux or macOS run `./relay` in a terminal to see the menu or `./relay install 0.5.1` to install a specific release. With no tag, install and upgrade resolve `latest`. The controller pins the pulled digest and extracts that release’s Compose files. MongoDB, Redis, the replica-set initializer and migrations run before Relay becomes ready. An exit code of zero is expected for `init` and `migrate`.
+Open the [Relay menu](../README.md#docker-production) in an interactive terminal. Choose **1 · Install** for a new instance or **2 · Upgrade** for an existing one. Both options resolve `alimaster/mikrotik-relay:latest` before pulling the image by digest. Run the same command again to check **3 · Status** or choose another action.
+
+A registry mirror may cache an older `latest` tag. Bash looks up the current digest with Docker Buildx and falls back to the Docker Hub API via `curl` and `jq`. PowerShell queries Docker Hub directly. If the lookup fails, the controller stops before interrupting the current installation. If the digest is unchanged, Upgrade exits without restarting services.
+
+The controller pins the resolved digest and extracts that release’s Compose files. MongoDB, Redis, the replica-set initializer and migrations run before Relay becomes ready. An exit code of zero is expected for `init` and `migrate`.
 
 ```bash
-./relay status
 curl -fsS http://localhost:4391/health
 # {"ready":true,"demo":false}
 ```
@@ -29,40 +32,36 @@ The controller uses project `relay-production` by default. It leaves source inst
 
 ## Windows
 
-Use Windows PowerShell 5.1 or PowerShell 7 with Docker Desktop set to Linux containers. Download [relay.ps1](https://raw.githubusercontent.com/mikrotik-mcp/relay/master/relay.ps1) into a writable directory. If Windows marks the file as downloaded, inspect it before using `Unblock-File -LiteralPath .\relay.ps1` and follow any organization policy. Use the same Windows account for each operation.
+Run the [Windows menu command](../README.md#windows) in Windows PowerShell 5.1 or PowerShell 7 with Docker Desktop set to Linux containers. Keep the same Windows account for each operation.
 
-```powershell
-# Optional alternate port for a new instance
-$env:RELAY_PORT = '4492'
-.\relay.ps1 install 0.5.1
-.\relay.ps1 status
-Invoke-RestMethod http://localhost:4492/health
-```
-
-For every command below, replace `./relay` with `.\relay.ps1`. Run it without arguments for the menu. Set options in the current terminal using `$env:RELAY_INSTANCE = 'office'` or `$env:RELAY_ORIGIN = 'https://relay.example.com'`. Settings and backups are under `%LOCALAPPDATA%\Relay\<instance>`. Use a local Docker Desktop context so the backup container can write to that directory. The controller stores digest directories as `sha256-<hex>` on Windows. The `current` file always contains the original digest. The Bash recovery example below assumes Linux paths.
+Set options in the current terminal using `$env:RELAY_INSTANCE = 'office'` or `$env:RELAY_ORIGIN = 'https://relay.example.com'`. Settings and backups are under `%LOCALAPPDATA%\Relay\<instance>`. Use a local Docker Desktop context so the backup container can write to that directory. The controller stores digest directories as `sha256-<hex>` on Windows. The `current` file always contains the original digest. The Bash recovery example below assumes Linux paths.
 
 ## Remote access
 
+Set the port and public origin before opening the menu for the first install.
+
 ```bash
-RELAY_PORT=4492 RELAY_ORIGIN=https://relay.example.com ./relay install 0.5.1
+export RELAY_PORT=4492 RELAY_ORIGIN=https://relay.example.com
 ```
 
 Terminate TLS at a trusted proxy on the same host and forward to `127.0.0.1:4492`. Keep Host, Origin and WebSocket upgrade headers intact and turn off buffering for streamed responses. Set the exact browser origin without a path or trailing slash. Neither MongoDB nor Redis publishes a host port. Use a firewall and private access controls.
 
-Add HTTP MCP servers directly in **Overview** or **Apps**. [Connect AI providers](../README.md#connect-your-routers) in **Settings → Providers**. Both accept reachable HTTP(S) addresses without a restart. Run `./relay restart` if you change optional [service settings](operator.md#real-services) in `.env`. A host-based subscription connector still runs separately. The web and worker containers run as an unprivileged user with a read-only root, writable temporary space and no Linux capabilities. The migration job writes Prisma metadata inside its disposable container.
+Add HTTP MCP servers directly in **Overview** or **Apps**. [Connect AI providers](../README.md#connect-your-routers) in **Settings → Providers**. Both accept reachable HTTP(S) addresses without a restart. Run `bash -c "$relay" -- restart` if you change optional [service settings](operator.md#real-services) in `.env`. A host-based subscription connector still runs separately. The web and worker containers run as an unprivileged user with a read-only root, writable temporary space and no Linux capabilities. The migration job writes Prisma metadata inside its disposable container.
 
 ## Operations
 
+The [menu commands](../README.md#docker-production) keep the controller in `$relay` in the current terminal. For automation or recovery, use the commands below in the same shell. In PowerShell, replace `bash -c "$relay" --` with `& $relay`.
+
 | Command | Behavior |
 | --- | --- |
-| `./relay status` | List all service states, image digest, settings path and URL |
-| `./relay logs web` | Follow the last 80 lines. Omit the service to see the stack. Ctrl+C exits. |
-| `./relay stop` / `./relay start` | Stop services or reconcile the pinned stack and wait for health checks |
-| `./relay restart` | Stop and start, applying edited configuration |
-| `./relay backup` | Stop services, archive all four volumes, validate the archive and resume |
-| `./relay upgrade [tag]` | Resolve a release, validate Compose, back up a changed installation, migrate and start. An unchanged digest skips the restart. |
-| `./relay remove` | Remove containers and network. Keep settings, snapshots and volumes. Resume with `./relay start`. |
-| `./relay purge` | Require the typed project confirmation, delete active volumes and settings. Existing backup copies remain sensitive. |
+| `bash -c "$relay" -- status` | List all service states, image digest, settings path and URL |
+| `bash -c "$relay" -- logs web` | Follow the last 80 lines. Omit the service to see the stack. Ctrl+C exits. |
+| `bash -c "$relay" -- stop` / `bash -c "$relay" -- start` | Stop services or reconcile the pinned stack and wait for health checks |
+| `bash -c "$relay" -- restart` | Stop and start, applying edited configuration |
+| `bash -c "$relay" -- backup` | Stop services, archive all four volumes, validate the archive and resume |
+| `bash -c "$relay" -- upgrade` | Resolve `latest`, validate Compose, back up a changed installation, migrate and start. An unchanged digest skips the restart. |
+| `bash -c "$relay" -- remove` | Remove containers and network. Keep settings, snapshots and volumes. Resume with `bash -c "$relay" -- start`. |
+| `bash -c "$relay" -- purge` | Require the typed project confirmation, delete active volumes and settings. Existing backup copies remain sensitive. |
 
 Schedule downtime for backups and upgrades. Ensure sufficient free space and pause scheduled jobs first. Keep an encrypted off-host copy of each completed backup. `RELAY_OFFLINE=1` skips explicit pulls during staging tests. It requires the images to be present with matching digests. To update the controller itself, repeat the download in the README into a new file, inspect it and replace the old script.
 
@@ -95,8 +94,8 @@ To rehearse a restore, use an **unused** instance and port on an isolated host. 
     -v relay-recovery_mongo:/snapshot/mongo -v relay-recovery_key:/snapshot/key \
     -v relay-recovery_redis:/snapshot/redis -v relay-recovery_blobs:/snapshot/blobs \
     "$image" -C /snapshot -xzf - < "$backup/volumes.tar.gz"
-  ./relay start
-  ./relay status
+  bash -c "$relay" -- start
+  bash -c "$relay" -- status
 )
 ```
 

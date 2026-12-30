@@ -149,13 +149,18 @@ try {
         $tag = if ($Value) { $Value } else { 'latest' }
         if ($tag -notmatch '^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$') { throw 'Invalid release tag.' }
         $image = "$($repository):$tag"
-        if ($env:RELAY_OFFLINE -ne '1') { Invoke-RelayDocker pull $image }
-        $digests = (Invoke-RelayDocker image inspect $image | ConvertFrom-Json)[0].RepoDigests
-        $next = $digests | Where-Object { $_.StartsWith("$repository@") } | Select-Object -First 1
-        if (!$next) { throw 'Image digest unavailable.' }
-        $next = $next.Split('@')[1]
+        if ($env:RELAY_OFFLINE -eq '1') {
+            $digests = (Invoke-RelayDocker image inspect $image | ConvertFrom-Json)[0].RepoDigests
+            $next = $digests | Where-Object { $_.StartsWith("$repository@") } | Select-Object -First 1
+            if (!$next) { throw 'Image digest unavailable.' }
+            $next = $next.Split('@')[1]
+        } else {
+            # Resolve the multi-platform index directly so a stale mirror cannot select an older release.
+            $next = (Invoke-RestMethod -Uri "https://hub.docker.com/v2/repositories/$repository/tags/$tag" -TimeoutSec 30 -ErrorAction Stop).digest
+        }
         if ($next -cnotmatch '^sha256:[a-f0-9]{64}$') { throw 'Invalid image digest.' }
         if ($next -eq $current) { Write-Host "  Already on $next"; return }
+        if ($env:RELAY_OFFLINE -ne '1') { Invoke-RelayDocker pull "$repository@$next" }
         $directory = Get-RelayDirectory $next
         [IO.Directory]::CreateDirectory($directory) | Out-Null
         foreach ($file in 'compose.yml','compose.prod.yml') {
