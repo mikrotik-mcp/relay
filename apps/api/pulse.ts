@@ -6,6 +6,8 @@ import { z } from "zod";
 import { get, save, uid } from "../../packages/db";
 import { id, alias, type Profile } from "../../packages/core/contracts";
 import {
+  resolvePinnedHost,
+  clean,
   connection,
   pinned,
   endpoint,
@@ -15,6 +17,8 @@ import {
 import { active } from "../../packages/core/runner";
 import { connectForRead } from "../../packages/core/mcp";
 import {
+  logTail,
+  type LogEvent,
   channels,
   decodeEvents,
   defaults,
@@ -163,6 +167,7 @@ async function pump(
   send: (f: Frame) => void,
   signal: AbortSignal,
 ) {
+  if (channel === "logs") return followLogs(cfg, p, device, send, signal);
   if (channel === "activity") {
     const res = await request(cfg, "/api/sse", signal);
     if (!res.ok || !res.body) throw Error("events");
@@ -313,6 +318,9 @@ pulse.get("/:key/feed", async (c) => {
   );
   if (devices.some((d) => !access.includes(d))) return c.body(null, 403);
   const resolved = await clear(cfg, scope, p);
+  const privateLogs =
+    selected.includes("logs") &&
+    (c.get("role") !== "admin" || (await policyFor(scope)).privacy);
   return streamSSE(c, async (s) => {
     const stops: (() => void)[] = [],
       pending = new Map<string, Frame>();
@@ -338,6 +346,17 @@ pulse.get("/:key/feed", async (c) => {
               (send, signal) =>
                 pump(resolved, p, channel, device, send, signal),
               (frame) => {
+                if (privateLogs && frame?.logs)
+                  frame = {
+                    ...frame,
+                    logs: frame.logs.map(({ key, level, topic, at }) => ({
+                      key,
+                      level,
+                      topic,
+                      at,
+                      summary: "",
+                    })),
+                  };
                 pending.set(
                   key,
                   frame ?? { device, channel, at: Date.now(), fault: true },
@@ -363,6 +382,9 @@ pulse.get("/:key/feed", async (c) => {
             login = await get(scope, "login-session", c.get("sid"));
           if (
             user.role !== c.get("role") ||
+            (selected.includes("logs") &&
+              !privateLogs &&
+              (await policyFor(scope)).privacy) ||
             (await load(scope, p.key)).cfg.version !== cfg.version ||
             !login ||
             login.data.revoked
@@ -462,3 +484,57 @@ pulse.post("/:key/private/openvpn", async (c) => {
     await session.close();
   }
 });
+
+async function followLogs(
+  cfg: Config,
+  p: Profile,
+  device: string,
+  send: (frame: Frame) => void,
+  signal: AbortSignal,
+) {
+  const url = new URL(address(cfg, "/api/logs/live"));
+  url.searchParams.set("device", device);
+  const host = url.host,
+    serverName = url.hostname;
+  url.hostname = await resolvePinnedHost(url, "mcp");
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  signal.throwIfAborted();
+  await new Promise<void>((resolve, reject) => {
+    const Client = WebSocket as unknown as {
+      new (url: string, options: Bun.WebSocketOptions): WebSocket;
+    };
+    const socket = new Client(url.href, {
+      headers: {
+        Host: host,
+        ...(cfg.token ? { Authorization: "Bearer " + cfg.token } : {}),
+      },
+      tls: { serverName, rejectUnauthorized: true },
+    });
+    let logs: LogEvent[] = [];
+    const timer = setTimeout(() => finish(true), p.timeoutMs);
+    const abort = () => finish(false);
+    function finish(failed: boolean) {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
+      if (failed) reject(Error("logs"));
+      else resolve();
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    socket.onmessage = (e) => {
+      try {
+        if (typeof e.data !== "string" || e.data.length > 8_000_000)
+          throw Error();
+        logs = logTail(logs, JSON.parse(e.data), clean);
+        clearTimeout(timer);
+        send({ at: Date.now(), device, channel: "logs", logs });
+      } catch {
+        finish(true);
+      }
+    };
+    socket.onerror = socket.onclose = () => finish(true);
+  });
+}

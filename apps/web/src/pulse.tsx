@@ -41,9 +41,12 @@ export function useFeed(
     query = q.toString();
   useEffect(() => {
     if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined,
+      failures = 0;
     let source: EventSource | undefined,
       disposed = false;
     function close() {
+      clearTimeout(timer);
       source?.close();
       source = undefined;
     }
@@ -59,10 +62,20 @@ export function useFeed(
           return;
         }
         source = new EventSource("/api/" + url + "/feed?" + query);
-        source.onerror = () => mark("offline");
+        source.onerror = () => {
+          mark("offline");
+          // EventSource does not reconnect on a failed initial HTTP handshake.
+          if (
+            !disposed &&
+            source?.readyState === EventSource.CLOSED &&
+            ++failures <= 2
+          )
+            timer = setTimeout(open, cfg.retry * 1000);
+        };
         source.onmessage = (e) => {
           const fresh = JSON.parse(e.data) as Frame[];
           if (fresh.length) {
+            failures = 0;
             mark("live");
             set((prev) => {
               const next = { ...prev };

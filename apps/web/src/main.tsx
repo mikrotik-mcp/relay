@@ -2643,7 +2643,7 @@ function App() {
                 {!devices.length ? (
                   <McpStart {...{ state, reload, go }} />
                 ) : section === "live" ? (
-                  <LiveCenter key={mcp} mcp={mcp} revision={servers.find(s=>s.key===mcp)!.revision} devices={devices} initial={device} setup={()=>go("apps",mcp)}/>
+                  <LiveCenter draft={v=>{appendSpeech(v);C(false);go("chat")}} key={mcp} mcp={mcp} revision={servers.find(s=>s.key===mcp)!.revision} devices={devices} initial={device} setup={()=>go("apps",mcp)}/>
                 ) : section === "network" ? (
                   <Network
                     key={mcp}

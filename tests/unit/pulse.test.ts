@@ -157,3 +157,18 @@ test("OpenVPN deltas require the same accounting window and increasing counters"
   expect(usageDelta(a, b)).toBeUndefined();
   expect(usageDelta(b, { ...a, to: "2025-01-02" })).toBeUndefined();
 });
+import { logTail } from "../../packages/core/pulse";
+test("log tail reconciles retries, respects privacy projection and stays bounded", () => {
+  const rows = Array.from({ length: 145 }, (_, timestamp) => ({
+    id: String(timestamp),
+    timestamp,
+    topics: ["warning"],
+    message: "link down private",
+  }));
+  const first = logTail([], { type: "snapshot", rows }, () => ""),
+    next = logTail(first, { type: "append", rows: rows.slice(-3) }, () => "");
+  expect(next.length).toBe(120);
+  expect(next.at(-1)?.topic).toBe("link down");
+  expect(JSON.stringify(next)).not.toContain("private");
+  expect(logTail(first, { type: "snapshot", rows: [] }, () => "")).toEqual([]);
+});

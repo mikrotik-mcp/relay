@@ -59,16 +59,41 @@ export function transport(
   endpoint(p.url, p.adapter);
   return pinned(p.url, p.adapter === "mcp" ? "mcp" : "provider", p.headers);
 }
+export async function resolvePinnedHost(
+  u: URL,
+  scope: "public" | "provider" | "mcp",
+) {
+  const bridge =
+    scope !== "public" &&
+    localHosts.has(u.hostname) &&
+    process.env.MCP_HOST_BRIDGE === "true";
+  const host = u.hostname;
+  if (!bridge && isIP(host.replace(/^\[|\]$/g, ""))) return u.hostname;
+  // Keep the configured Host when connecting to the Docker Desktop host.
+  const addresses = bridge
+    ? await lookup("host.docker.internal", { all: true, family: 4 })
+    : scope !== "public" && host === "localhost"
+      ? [{ address: "127.0.0.1", family: 4 }]
+      : await lookup(host, { all: true, verbatim: false });
+  if (
+    !addresses.length ||
+    addresses.some(({ address }) => {
+      if (bridge) return ipaddr.process(address).range() !== "private";
+      if (scope !== "public")
+        return host !== "localhost" && !serverAddress(address);
+      return ipaddr.process(address).range() !== "unicast";
+    })
+  )
+    throw Error("endpoint");
+  const target = addresses[0];
+  return target.family === 6 ? "[" + target.address + "]" : target.address;
+}
 export function pinned(
   url: string,
   scope: "public" | "provider" | "mcp" = "public",
   extra?: Record<string, string>,
 ) {
   const base = new URL(url);
-  const bridge =
-    scope !== "public" &&
-    localHosts.has(base.hostname) &&
-    process.env.MCP_HOST_BRIDGE === "true";
   return Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(input instanceof Request ? input.url : input);
@@ -96,31 +121,13 @@ export function pinned(
         signal: init?.signal ?? AbortSignal.timeout(15000),
       };
       const host = u.hostname;
-      if (!bridge && isIP(host.replace(/^\[|\]$/g, "")))
-        return fetch(input, options);
-      // Keep the configured Host when connecting to the Docker Desktop host.
-      const addresses = bridge
-        ? await lookup("host.docker.internal", { all: true, family: 4 })
-        : scope !== "public" && host === "localhost"
-          ? [{ address: "127.0.0.1", family: 4 }]
-          : await lookup(host, { all: true, verbatim: false });
-      if (
-        !addresses.length ||
-        addresses.some(({ address }) => {
-          if (bridge) return ipaddr.process(address).range() !== "private";
-          if (scope !== "public")
-            return host !== "localhost" && !serverAddress(address);
-          return ipaddr.process(address).range() !== "unicast";
-        })
-      )
-        throw Error("endpoint");
-      const target = addresses[0];
+      const resolved = await resolvePinnedHost(u, scope);
+      if (resolved === host) return fetch(input, options);
       const headers = new Headers(
         init?.headers ?? (input instanceof Request ? input.headers : undefined),
       );
       headers.set("host", u.host);
-      u.hostname =
-        target.family === 6 ? "[" + target.address + "]" : target.address;
+      u.hostname = resolved;
       if (input instanceof Request && !init?.method) throw Error("request");
       return fetch(u, {
         ...options,

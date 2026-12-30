@@ -9,6 +9,7 @@ import { units, type Measure } from "../../../packages/core/history";
 export function LiveCenter({
   mcp,
   devices,
+  draft,
   initial,
   setup,
   revision,
@@ -16,6 +17,7 @@ export function LiveCenter({
   mcp: string;
   revision: string;
   devices: string[];
+  draft: (text: string) => void;
   initial: string;
   setup: () => void;
 }) {
@@ -30,6 +32,7 @@ export function LiveCenter({
     ["interfaces", t("Interfaces", "رابط‌ها")],
     ["clients", t("Clients", "کلاینت‌ها")],
     ["vpn", t("VPN", "وی‌پی‌ان")],
+    ["logs", t("Logs", "لاگ‌ها")],
     ["events", t("Events", "رویدادها")],
     ["activity", t("Activity", "فعالیت ابزارها")],
     ["connections", t("Connections", "اتصال‌ها")],
@@ -46,6 +49,7 @@ export function LiveCenter({
     targets,
     channels,
     !paused,
+    revision,
   );
   return (
     <main className="pl pl-center">
@@ -103,6 +107,9 @@ export function LiveCenter({
                             : t("Waiting for data", "منتظر داده")}
                       </small>
                     </div>
+                    {tab === "logs" && frame?.logs && (
+                      <LiveLogs {...{ device, draft }} logs={frame.logs} />
+                    )}
                     {frame?.values && <Values values={frame.values} />}
                     {tab === "vpn" && (
                       <LiveVpn {...{ device, mcp, revision, paused }} />
@@ -299,5 +306,103 @@ function Clients({
         ))}
       </div>
     </>
+  );
+}
+import type { LogEvent } from "../../../packages/core/pulse";
+function LiveLogs({
+  logs,
+  device,
+  draft,
+}: {
+  logs: LogEvent[];
+  device: string;
+  draft: (text: string) => void;
+}) {
+  const t = useLang(),
+    [q, search] = useState(""),
+    [level, filter] = useState(""),
+    [frozen, freeze] = useState<LogEvent[]>();
+  const list = frozen ?? logs;
+  const rows = list
+    .filter(
+      (e) =>
+        (!level || level === e.level) &&
+        (e.topic + " " + e.summary)
+          .toLowerCase()
+          .includes(q.trim().toLowerCase()),
+    )
+    .reverse();
+  const counts = new Map<string, number>();
+  for (const e of rows) {
+    const key = e.level + " · " + e.topic;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const brief = [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => k + " × " + n)
+    .join("\n");
+  return (
+    <div className="pl-logs" data-count={list.length}>
+      <div className="pl-actions">
+        <input
+          type="search"
+          aria-label={t("Search logs", "جست‌وجوی لاگ")}
+          placeholder={t("Search logs", "جست‌وجوی لاگ")}
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+        <FieldSelect
+          label={t("Severity", "شدت")}
+          value={level}
+          onChange={filter}
+          options={[
+            ["", t("All levels", "همه سطوح")],
+            ...[
+              ...new Set([
+                ...list.map((e) => e.level),
+                ...(level ? [level] : []),
+              ]),
+            ].map((l) => [l, l] as [string, string]),
+          ]}
+        />
+      </div>
+      <div className="pl-actions">
+        <button onClick={() => freeze(frozen ? undefined : logs)}>
+          {frozen ? t("Follow", "دنبال کردن") : t("Freeze", "توقف نمایش")} ·{" "}
+          {rows.length}
+        </button>
+        <button
+          disabled={!rows.length}
+          onClick={() =>
+            draft(
+              t(
+                "Explain these log counts. Read only.",
+                "این تعداد رخداد را فقط به‌صورت خواندنی تحلیل کن.",
+              ) +
+                "\n" +
+                device +
+                "\n" +
+                brief,
+            )
+          }
+        >
+          {t("Draft analysis", "پیش‌نویس تحلیل")}
+        </button>
+      </div>
+      <ol className="pl-list">
+        {rows.map((e) => (
+          <li key={e.key} data-level={e.level}>
+            <small>
+              {e.at ? new Date(e.at).toLocaleTimeString() : "—"} · {e.level} ·{" "}
+              {e.topic}
+            </small>
+            <div dir="auto">{e.summary}</div>
+          </li>
+        ))}
+      </ol>
+      {!rows.length && (
+        <small>{t("No matching events", "رخداد منطبق وجود ندارد")}</small>
+      )}
+    </div>
   );
 }

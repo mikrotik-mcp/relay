@@ -5,6 +5,7 @@ export const channels = [
   "clients",
   "vpn",
   "activity",
+  "logs",
   "connections",
 ] as const;
 export type Channel = (typeof channels)[number];
@@ -47,6 +48,7 @@ export type Frame = {
     Record<import("./history").Measure | "ipv4" | "ipv6", number>
   >;
   clients?: { ip: string; host: string; status: string }[];
+  logs?: LogEvent[];
   events?: { at: number; tool: string; failed: boolean; ms: number }[];
   fault?: boolean;
 };
@@ -196,4 +198,49 @@ export function usageDelta(now: Usage, prev?: Usage) {
     up,
     active: now.total.activeConnections - prev.total.activeConnections,
   };
+}
+import { classify } from "./logs";
+const logPacket = z.object({
+  type: z.enum(["append", "snapshot"]),
+  rows: z
+    .array(
+      z.object({
+        id: z.string().max(80),
+        timestamp: z.number().nullable(),
+        topics: z.array(z.string().max(64)).max(32),
+        message: z.string().max(65536),
+      }),
+    )
+    .max(10000),
+});
+export type LogEvent = {
+  key: string;
+  at: number | null;
+  topic: string;
+  level: string;
+  summary: string;
+};
+export function logTail(
+  previous: LogEvent[],
+  payload: unknown,
+  sanitize: (message: string) => string,
+) {
+  const { rows, type } = logPacket.parse(payload);
+  const tail = new Map(
+    (type === "snapshot" ? [] : previous).map((e) => [e.key, e]),
+  );
+  for (const row of rows.slice(-120)) {
+    const key = JSON.stringify([row.id, row.timestamp]);
+    const { level, topic } = classify(row.topics.join(" ") + " " + row.message);
+    tail.set(key, {
+      key,
+      at: row.timestamp,
+      topic,
+      level,
+      summary: sanitize(row.message).slice(0, 320),
+    });
+  }
+  return [...tail.values()]
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    .slice(-120);
 }
