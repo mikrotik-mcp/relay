@@ -1,6 +1,7 @@
 // Keep raw tables, peer addresses, client identities and configuration diffs out of chat.
 export type Flow = { name: string; rx: number; tx: number };
 export type Metric =
+  | ReturnType<typeof import("./openvpn").openVpnUsage>
   | { kind: "memory"; total: number; used: number }
   | { kind: "traffic" | "counters"; rows: Flow[]; omitted: number }
   | {
@@ -316,6 +317,15 @@ export function parseMetric(name: string, raw: string): Metric | undefined {
 
 export function describeMetric(m: Metric) {
   switch (m.kind) {
+    case "openvpn": {
+      const row = (s: typeof m.total) =>
+        `download ${s.downloadBytes} B, upload ${s.uploadBytes} B, total ${s.totalBytes} B, ` +
+        `${s.connections} sessions, ${s.activeConnections} active, ${s.uniqueUsers} unique users, combined duration ${s.totalDurationSeconds} s`;
+      return [
+        `OpenVPN · ${m.source} · ${m.from ?? "start"} to ${m.to} · ${row(m.total)}`,
+        ...m.daily.map((d) => `started ${d.day}: ${row(d)}`),
+      ].join("\n");
+    }
     case "memory":
       return (
         "RAM used " +

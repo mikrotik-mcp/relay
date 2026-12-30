@@ -1,3 +1,4 @@
+import { localEmbeddings } from "../../packages/core/local-providers";
 import { Hono } from "hono";
 import { z } from "zod";
 import { entries, list, get, save, uid } from "../../packages/db";
@@ -10,7 +11,6 @@ import {
   choice,
   resolveChoice,
   retrieve,
-  local,
 } from "../../packages/core/intelligence";
 import { history } from "../../packages/core/collector";
 import { hour } from "../../packages/core/history";
@@ -50,7 +50,7 @@ intelligence.put("/", async (c) => {
     const target = prefs[key];
     if (!target) continue;
     const profile = await resolveChoice(scope, target);
-    if (key === "embedding" && !local(profile)) throw Error("local");
+    if (key === "embedding" && !localEmbeddings(profile)) throw Error("local");
   }
   await save(scope, "intelligence", "settings", prefs);
   await entries.deleteMany({ scope, kind: "answer-cache" });

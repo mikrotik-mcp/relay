@@ -71,9 +71,9 @@ Open **Settings → Providers**. Relay checks for suggestions when the page open
 | Claude Code, Gemini CLI and other local tools | A known executable is installed on the Relay host | **Set up** opens the matching provider or compatible bridge editor. CLI sign-in and API credentials are separate. |
 | Goose, Qwen Code, Oh My Pi or Kiro CLI | A known ACP program is present | Supply its OpenAI-compatible bridge. Relay never executes a discovered agent on selection. |
 
-Relay checks the default Ollama and LM Studio addresses and any extra addresses you enter under **Local detection**. Already configured URLs are skipped. The host helper checks known commands on its PATH and the Ollama and LM Studio app bundles on macOS. It does not import provider keys or start model servers. It reports the programs on the Relay host, even if your browser is elsewhere.
+With the [host helper](#local-subscriptions-and-chat-titles) running, Relay asks `lms server status --json` for the live LM Studio port. **Local detection** checks the suggested OpenAI base and the addresses you enter, skipping saved connections. The helper also checks known commands and the Ollama and LM Studio app bundles on macOS. It does not import provider keys or start model servers.
 
-Ollama defaults to `http://127.0.0.1:11434/v1` and LM Studio to `http://127.0.0.1:1234/v1`. Compose uses the same host bridge as MCP for loopback addresses, including custom ports. For another host, add its address and choose **Scan again**.
+For Ollama, proxies, LAN servers or a host without the helper, enter the actual API base under **Local detection** and choose **Scan again**, or add a custom provider directly. Select **Model server** in the editor. Relay saves the runtime independently from the URL, model ID and display name. Changing the base URL keeps the runtime. Existing generic profiles stay generic until edited. Compose bridges loopback addresses on custom ports. Private document embeddings remain restricted to loopback servers.
 
 **Search registry** fetches the [public ACP registry](https://agentclientprotocol.com/get-started/registry) on demand. Search terms stay in the browser. **Add agent** connects an existing OpenAI-compatible HTTP bridge. Relay does not load desktop credentials, install executables or launch arbitrary commands from the dashboard.
 

@@ -1,3 +1,4 @@
+import { localEmbeddings } from "./local-providers";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { entries, entry, get, list, uid, save } from "../db";
@@ -41,12 +42,6 @@ export async function resolveChoice(scope: string, c: Choice, tools = false) {
       throw Error("model");
   }
   return p;
-}
-export function local(p: Profile) {
-  return (
-    p.adapter === "openai" &&
-    ["http://127.0.0.1:11434/v1", "http://127.0.0.1:1234/v1"].includes(p.url)
-  );
 }
 export function classify(input: string) {
   return input.length > 480 ||
@@ -137,8 +132,8 @@ function cosine(a: number[], b: number[]) {
 }
 async function embed(scope: string, c: Choice, texts: string[]) {
   const p = await resolveChoice(scope, c);
-  if (!local(p)) throw Error("local embeddings required");
-  const r = await transport(p)(p.url + "/embeddings", {
+  if (!localEmbeddings(p)) throw Error("local embeddings required");
+  const r = await transport(p)(p.url.replace(/\/$/, "") + "/embeddings", {
     method: "POST",
     headers: {
       "content-type": "application/json",

@@ -1,3 +1,4 @@
+import { modelRuntime } from "./local-providers";
 import { planOptions, type PlanModel } from "./plan-models";
 import { reads } from "./catalog";
 export { reads, policy } from "./catalog";
@@ -31,6 +32,7 @@ export const launchSpec = z.strictObject({
 export const profile = z.strictObject({
   name: label,
   launch: launchSpec.optional(),
+  runtime: modelRuntime.optional(),
   brand: z
     .string()
     .regex(/^[a-z-]{1,32}$/)

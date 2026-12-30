@@ -18,7 +18,15 @@ In a chat, type `@` or use the **@** button. Search a router name or an operatio
 
 Mentions replace the header selection for that message. Each tool applies only to the routers in its own MCP group. Choosing a tool first uses the active router on that connection if available. A group without a named operation lets the model choose appropriate reads. The composer shows the minimum check count. Relay allows at most eight checks per turn, including combinations of explicit routers and operations. Mentions are read-only and incompatible with attachments and change mode. The menu shows only reviewed reads, not arbitrary tools advertised by an MCP server.
 
+For an **OpenVPN usage** report, mention a router, type `@openvpn` and choose `analyze_ovpn_usage`. The card uses the MCP's default reporting window. Select a column to see sessions that **started** on that date, or choose **All days** to reset. The ring shows the download share. Each column includes the full transfer for its sessions, even when they span multiple days. Session time adds up across users and can exceed the reporting period. A live-only source cannot establish past usage.
+
+**Usage by user** ranks accounts by total transfer across the report. Choose a name to open its daily chart, then select a day to see download, upload, connection time and sessions. The arrows switch accounts. **All users** returns to the ranking. The chart uses the full accounting totals even when only a sample of recent sessions is available. **Browse sessions from MCP** reads matching sessions in pages of 50. The session list has its own update time because active counters can change after the report.
+
+For text chats outside privacy mode, Relay encrypts the account breakdown and recent sessions with the run. The model, event stream and shared metric receive only totals. IP addresses and caller IDs are discarded. Opening a saved report reads the stored breakdown without contacting the router. For older reports, **Load user details from MCP** explicitly reads the report dates again. This may show newer accounting figures. Access requires the original chat scope and the same authorized MCP connection revision.
+
 In **Settings → Chat visualizations**, choose which MikroTik read tools show charts or summary cards in chat. All are enabled by default. These display settings apply to new and saved messages in this browser. Hiding a card keeps the tool available and its result visible in run details. Revisiting a card uses the recorded observation and makes no new router request.
+
+When a table repeats values already shown in the visible charts, open **Table view** for the original rows. Relay checks each router, column and value before collapsing a table. Additional analysis, totals, mismatches and unrecognized formats stay visible. Copy and report exports retain the original answer.
 
 ## Skills
 
@@ -44,6 +52,19 @@ Try a resource check on one router before adding a second. If a combination need
 Use **+** to attach a file and review the sanitized preview before sending it to the provider. File turns disable router tools. Use a separate message for a device read. See [formats and limits](operator.md#real-services).
 
 Use **Ctrl/⌘ K** to search and the conversation menu to rename, move or archive chats. Editing a prior prompt lets you continue along a new branch. Check the active branch before using the latest message as context. Deleting a folder keeps its chats. [Retention and restore](operator.md#retention-and-restore)
+
+## RouterOS reference with LM Studio
+
+1. Load a tool-capable model in LM Studio and start its local server. In **Settings → Providers → Custom provider**, choose **LM Studio**. Enter the OpenAI API base shown by your server or proxy. Select **OpenAI Responses** and enable **Tool support**. For an existing custom connection, set **Model server** to **LM Studio** in the editor. Relay adds `/responses` and sends prior calls inline with `store: false`.
+2. Select your local model (for example `meta/muse-glimmer-1.5`) in chat. Choose one MikroTik MCP with `memory_knowledge` available directly or through `invoke_tool`. Check any routing overrides in **AI & knowledge**.
+3. Try “Which RouterOS command shows CPU load? Cite the manual and do not query the router.” For a live comparison, select routers and ask “Check their current CPU loads too.”
+
+For a question with conditions, try “Compare active routes on the selected routers. Show the read-only CLI syntax for just the active entries. Cite the manual and identify anything inferred.” Expand **Run details → RouterOS reference** to inspect the lookup. Ask for the missing evidence if the answer makes a claim about a past event from current state alone.
+
+- The model chooses when to call `memory_knowledge`. It can supply a topic or command and separate filter terms. Relay ranks up to 30 candidates per search and passes at most four passages back. For qualified CLI requests it can look up the exact path and read its option links. Space-separated paths are joined only when supported by a matching path in the results. A related example is not proof of support on a particular version.
+- Each turn permits three distinct model lookups, with identical requests reused. A lookup can make up to four read-only graph calls, including a narrower example search for long filters. Returned node IDs are valid for follow-up within that turn. Relay reserves a final answer step when the tool budget runs out. For interactive, read-only chats and their automatic titles, Relay uses the model server selected in Providers (LM Studio or Ollama). The timeout in milliseconds limits gaps in streamed output. Waiting for HTTP headers and waiting for the first output each get one timeout window for loading plus one per concurrent request on the same server when the stream starts. This count is local to the Relay process. MCP reads have separate limits. Cancel stops the run, and agents and change requests keep their overall deadlines.
+- This is retrieval at answer time. It does not update model weights, save device notes or execute CLI commands. Live readings require a separate `inspect` call. Missing references are reported in the trace. Verify syntax against your RouterOS version before use.
+- Reference lookup stays off for multi-server mentions, explicitly selected operations, skills, scheduled agents, changes and attachments.
 
 ## Device memory in chat
 

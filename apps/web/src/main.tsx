@@ -86,6 +86,7 @@ import {
   Download,
 } from "lucide-react";
 import { Answer } from "./answer";
+import { InterruptedReply } from "./interrupted-reply";
 import { Elapsed, Reading } from "./elapsed";
 import { PromptComposer } from "@/components/cult/prompt-composer";
 import { PromptLibrary } from "@/components/cult/prompt-library";
@@ -1983,9 +1984,38 @@ function App() {
                     )}
                     {visible.map((r) => {
                       const canRetry = !running && r.status !== "review";
-                      const hasAnswer = !!r.output.trim();
+                      const retry = () =>
+                        void send(
+                          r.input,
+                          r.parent,
+                          false,
+                          undefined,
+                          undefined,
+                          r.config.mentions ??
+                            (r.config.skill && r.config.mcp
+                              ? [
+                                  {
+                                    mcp: r.config.mcp,
+                                    devices: r.config.devices,
+                                    revision:
+                                      servers.find(
+                                        (p) =>
+                                          p.key === r.config.mcp,
+                                      )?.revision ?? "",
+                                    tools: [],
+                                  },
+                                ]
+                              : []),
+                          r.config.skill?.id ?? "",
+                        );
+                      const hasAnswer = !r.interrupted && !!r.output.trim();
+                      const charts = display.hiddenCharts.length
+                        ? r.evidence.filter(
+                            (e) => !display.hiddenCharts.includes(e.tool),
+                          )
+                        : r.evidence;
                       const canUseMemory =
-                        allowNotes && r.status === "done" && servers.length > 0;
+                        allowNotes && !r.interrupted && r.status === "done" && servers.length > 0;
                       return (
                         <article key={r.key} id={r.key}>
                           <time className="turn-time">{date(r.created)}</time>
@@ -2125,10 +2155,10 @@ function App() {
                                 progress={progress}
                                 expanded={display.steps}
                               />
-                              <EvidenceCharts
-                                items={r.evidence}
-                                hiddenTools={display.hiddenCharts}
-                              />
+                              <EvidenceCharts items={charts} run={r.key} />
+                              {r.interrupted && (
+                                <InterruptedReply row={r} retry={canRetry ? retry : undefined} />
+                              )}
                               {hasAnswer && (
                                 <StreamingResponse
                                   status={
@@ -2141,7 +2171,11 @@ function App() {
                                   showActions={false}
                                 >
                                   <div className="answer" dir="auto">
-                                    <Answer>{r.output}</Answer>
+                                    <Answer
+                                      charts={r.status === "done" ? charts : undefined}
+                                    >
+                                      {r.output}
+                                    </Answer>
                                   </div>
                                 </StreamingResponse>
                               )}
@@ -2186,7 +2220,7 @@ function App() {
                               {canUseMemory && (
                                 <MemoryActions row={r} open={setMemo} />
                               )}
-                              {r.status !== "running" &&
+                              {!r.interrupted && r.status !== "running" &&
                                 (hasAnswer || canRetry) && (
                                   <MessageActions
                                     text={r.output}
@@ -2209,31 +2243,7 @@ function App() {
                                         ? ["regenerate" as const]
                                         : []),
                                     ]}
-                                    onRegenerate={() =>
-                                      void send(
-                                        r.input,
-                                        r.parent,
-                                        false,
-                                        undefined,
-                                        undefined,
-                                        r.config.mentions ??
-                                          (r.config.skill && r.config.mcp
-                                            ? [
-                                                {
-                                                  mcp: r.config.mcp,
-                                                  devices: r.config.devices,
-                                                  revision:
-                                                    servers.find(
-                                                      (p) =>
-                                                        p.key === r.config.mcp,
-                                                    )?.revision ?? "",
-                                                  tools: [],
-                                                },
-                                              ]
-                                            : []),
-                                        r.config.skill?.id ?? "",
-                                      )
-                                    }
+                                    onRegenerate={retry}
                                   />
                                 )}
                               {state.approvals

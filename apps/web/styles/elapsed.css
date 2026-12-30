@@ -138,8 +138,51 @@
   text-align: center;
 }
 /* Inline size containment keeps wide Markdown tables scrolled inside the reply. */
-.shell .answer:has(.reply-table) {
+.shell .answer:has(> .reply-table, .chart-table[open]) {
   width: 100%;
+}
+.chart-table {
+  margin-block: 10px;
+}
+.chart-table:only-child {
+  margin-block: 0;
+}
+.chart-table summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  list-style: none;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+}
+.chart-table summary::-webkit-details-marker {
+  display: none;
+}
+.chart-table summary:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.chart-table small {
+  margin-inline-start: auto;
+  padding-inline: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chart-table[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart-table summary,
+  .chart-table summary svg:last-child {
+    transition: background-color 160ms ease, transform 180ms ease;
+  }
 }
 .reply-table {
   container-type: inline-size;

@@ -311,8 +311,9 @@ test("suggest discovered accounts, programs and custom endpoints without an envi
     plan: "plus",
     models: 4,
     programs: ["gemini", "lmstudio", "goose"],
+    lmStudioPort: 42539,
   };
-  const url = "http://127.0.0.1:1234/v1";
+  const url = "http://127.0.0.1:42539/v1";
   let scans = 0,
     connections = 0;
   await page.route("**/api/state", async (route) => {
@@ -354,6 +355,17 @@ test("suggest discovered accounts, programs and custom endpoints without an envi
   await expect(page.locator(".provider-dialog")).toContainText(
     "sample-local-model",
   );
+  const editor = page.locator(".provider-dialog");
+  await expect(
+    editor.getByRole("combobox", { name: "Model server" }),
+  ).toContainText("LM Studio");
+  await expect(editor.getByRole("combobox", { name: /Runs on/ })).toHaveText(
+    "OpenAI Responses",
+  );
+  await editor.locator("input[name=url]").fill(extra);
+  await expect(
+    editor.getByRole("combobox", { name: "Model server" }),
+  ).toContainText("LM Studio");
   await page.keyboard.press("Escape");
   await page.getByLabel("Address 1", { exact: true }).fill(extra);
   await suggestions.getByRole("button", { name: "Scan again" }).click();

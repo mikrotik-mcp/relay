@@ -36,6 +36,7 @@ These are the identifiers for mentions, skills and diagnostics. Availability dep
 | What about IPv6? | `list_ipv6_routes` | Keep address families separate. |
 | Who has a lease? | `list_dhcp_leases` | A lease can outlast a connection. |
 | Are WireGuard peers exchanging handshakes? | `list_wireguard_peers` | Check the age and unknown count. |
+| How much data did OpenVPN sessions transfer? | `analyze_ovpn_usage` | Select a start date in the chart to inspect its sessions. The MCP supplies the window. Live-only accounting cannot establish historical usage. |
 | Are PPP sessions open? | `get_ppp_active` | Counts reflect this sample. |
 | Are IPsec peers active? | `get_ipsec_active_peers` | Inactive tunnels need separate investigation. |
 | Has configuration changed? | `config_check_drift` | Check that a baseline exists first. |

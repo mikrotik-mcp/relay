@@ -20,8 +20,10 @@ import {
   Router,
   Cpu,
 } from "lucide-react";
+import { OpenVpnUsage } from "./openvpn-usage";
 import { useLang } from "./ui";
 import { CpuReading } from "./visuals";
+import { systemResources } from "./chart-table";
 import { Elapsed } from "./elapsed";
 import { reads } from "../../../packages/core/catalog";
 import type { Metric, Reading } from "../../../packages/core/telemetry";
@@ -300,6 +302,7 @@ export function useReadTitles() {
     get_interface_stats: t("Transferred bytes", "حجم انتقال تاکنون"),
     list_routes: t("IPv4 routes", "مسیرهای IPv4"),
     list_ipv6_routes: t("IPv6 routes", "مسیرهای IPv6"),
+    analyze_ovpn_usage: t("OpenVPN usage", "مصرف OpenVPN"),
     get_ppp_active: t("Active PPP", "نشست فعال PPP"),
     get_ipsec_active_peers: t("Active IPsec", "اتصال فعال IPsec"),
     list_dhcp_leases: t("DHCP leases", "اجاره‌های DHCP"),
@@ -379,8 +382,10 @@ function Summary({ reading: { tool, value } }: { reading: Reading }) {
 export function Chart({
   reading: r,
   detail = false,
+  run,
 }: {
-  reading: Reading & { source?: string };
+  run?: string;
+  reading: Reading & { source?: string; vpnReady?: boolean };
   detail?: boolean;
 }) {
   const t = useLang(),
@@ -391,7 +396,7 @@ export function Chart({
   const resources =
     detail &&
     r.tool === "get_system_resources" &&
-    r.value.match(/^CPU (\d{1,3}%) · uptime ([\w:.-]+)/);
+    r.value.match(systemResources);
   const title =
     !detail && m.kind === "memory"
       ? t("Memory", "حافظهٔ RAM")
@@ -404,7 +409,9 @@ export function Chart({
         ? MemoryStick
         : m.kind === "traffic" || m.kind === "counters"
           ? Waves
-          : m.kind === "wireguard" || m.kind === "sessions"
+          : m.kind === "wireguard" ||
+              m.kind === "sessions" ||
+              m.kind === "openvpn"
             ? ShieldCheck
             : m.kind === "routes"
               ? Network
@@ -444,6 +451,18 @@ export function Chart({
             <Elapsed raw={resources[2]} context />
           </div>
         </div>
+      )}
+      {m.kind === "openvpn" && (
+        <OpenVpnUsage
+          report={m}
+          format={format}
+          path={
+            run && r.vpnReady !== false
+              ? "runs/" + run + "/openvpn/" + r.ref
+              : undefined
+          }
+          ready={r.vpnReady}
+        />
       )}
       {m.kind === "summary" && !resources && <Summary reading={r} />}
       {m.kind === "memory" && (
@@ -673,16 +692,12 @@ export function Chart({
   );
 }
 export function EvidenceCharts({
-  items,
-  hiddenTools = [],
+  items, run,
 }: {
-  items: (Reading & { source?: string })[];
-  hiddenTools?: string[];
+  run?:string;
+  items: (Reading & { source?: string; vpnReady?:boolean })[];
 }) {
-  const data = items.filter(
-    (r) =>
-      reads.some((tool) => tool === r.tool) && !hiddenTools.includes(r.tool),
-  );
+  const data = items.filter((r) => reads.some((tool) => tool === r.tool));
   if (!data.length) return null;
   const pairedHealth =
     data.length >= 4 &&
@@ -694,7 +709,7 @@ export function EvidenceCharts({
           r.device === data[i - 1].device &&
           r.source === data[i - 1].source,
     );
-  const cards = data.map((r) => <Chart key={r.ref} reading={r} detail />);
+  const cards = data.map((r) => <Chart key={r.ref} reading={r} run={run} detail />);
   return (
     <div className="evidence-charts" data-paired-health={pairedHealth}>
       {pairedHealth

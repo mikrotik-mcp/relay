@@ -1,10 +1,10 @@
 import {
   localPrograms,
-  modelServers,
+  modelRuntime,
   validProviderBase,
   type Program,
 } from "../../../packages/core/local-providers";
-import { useDiscovery, type Discovery } from "./local-discovery";
+import { studioBase, useDiscovery, type Discovery } from "./local-discovery";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { catalog, brand, type Entry } from "./provider-catalog";
 import {
@@ -194,7 +194,7 @@ function Local({
                     type="url"
                     aria-label={"Address " + (i + 1)}
                     value={v}
-                    placeholder="http://192.168.1.20:11434/v1"
+                    placeholder="https://models.example.com/api"
                     onChange={(e) =>
                       save(
                         address.map((a, j) => (j === i ? e.target.value : a)),
@@ -458,18 +458,16 @@ export function Providers({
       host?.programs.filter(
         (id) =>
           !own(id).length &&
-          !profiles.some((p) => p.name === localPrograms[id][0]) &&
-          !(
-            id in modelServers &&
-            [...servers, ...profiles].some(
-              (s) => s.url === modelServers[id as keyof typeof modelServers],
-            )
-          ),
+          !profiles.some(
+            (p) => p.runtime === id || p.name === localPrograms[id][0],
+          ) &&
+          !servers.some((s) => s.runtime === id),
       ) ?? [];
     function program(id: Program) {
       const [name] = localPrograms[id];
+      const runtime = modelRuntime.safeParse(id).data;
       const url =
-        id === "ollama" || id === "lmstudio" ? modelServers[id] : undefined;
+        runtime === "lmstudio" ? studioBase(host?.lmStudioPort) : undefined;
       const preset = catalog.find((r) => r[0] === id);
       const Icon = preset?.[2] ?? HardDrive;
       return (
@@ -478,7 +476,7 @@ export function Providers({
           <div>
             <bdi>{name}</bdi>
             <small>
-              {url
+              {runtime
                 ? t(
                     "Installed · start the model server",
                     "نصب شده · سرویس مدل را اجرا کنید",
@@ -499,7 +497,7 @@ export function Providers({
             onClick={() =>
               preset
                 ? open(id)
-                : add({ brand: url ? "custom" : "acp", name, url })
+                : add({ brand: runtime ? "custom" : "acp", name, url, runtime })
             }
           >
             {t("Set up", "راه‌اندازی")}
@@ -538,13 +536,8 @@ export function Providers({
               <ChevronRight />
             </button>
           )}
-          {servers.map(({ url, models }) => {
-            const name =
-              url === modelServers.ollama
-                ? "Ollama"
-                : url === modelServers.lmstudio
-                  ? "LM Studio"
-                  : url;
+          {servers.map(({ url, models, runtime }) => {
+            const name = runtime ? localPrograms[runtime][0] : url;
             return (
               <button
                 key={url}
@@ -554,6 +547,7 @@ export function Providers({
                     name: name === url ? "" : name,
                     url,
                     brand: "custom",
+                    runtime,
                     discovered: models,
                   })
                 }
@@ -599,7 +593,11 @@ export function Providers({
     const start = () =>
       add(
         id === "custom"
-          ? { brand: "choose", name: "" }
+          ? {
+              brand: "choose",
+              name: "",
+              url: studioBase(state.subscription?.host?.lmStudioPort),
+            }
           : { brand: id, name, url: preset[3], adapter: preset[4] },
       );
     return (

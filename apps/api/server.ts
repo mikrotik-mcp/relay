@@ -1,9 +1,11 @@
+import type { Mention } from "../../packages/core/contracts";
 import { organizations, oidc } from "./organizations";
 import { issueFactor, stepFor } from "./factors";
 import { ops } from "./ops";
 import { serverSettings } from "../../packages/core/server-settings";
 import { inspectApp, launchOptions } from "../../packages/core/mcp-client";
 import { appIcon, cacheIcon, iconKey, previewProfile } from "./app-icons";
+import { presentReply } from "../../packages/core/reply";
 import { deviceMemory } from "../../packages/core/chat-memory";
 import { tinyBase, tinyPacks, bundled } from "../../packages/core/tinyasr";
 import { skills, customSkill, resolveSkill } from "../../packages/core/skills";
@@ -37,6 +39,8 @@ import { upload, blob, remove, sweepFiles } from "../../packages/core/files";
 import { reports } from "./reports";
 import { bridge, integrations } from "./integrations";
 import { metrics } from "./history";
+import { policyFor } from "../../packages/core/governance";
+import type { VpnSnapshot } from "../../packages/core/openvpn";
 import { governance } from "./governance";
 import { intelligence } from "./intelligence";
 import { studio } from "./studio";
@@ -808,6 +812,7 @@ async function readProfile(scope: string, raw: unknown) {
     )
       throw Error("launch");
   } else endpoint(p.url, p.adapter);
+  if (p.runtime && p.adapter !== "openai" && p.adapter !== "responses") throw Error("runtime");
   if (p.adapter === "mcp" && (p.models || p.providerId)) throw Error("profile");
   if (keepKey || keepHeaders?.length) {
     const old = await storedProfile(scope, key);
@@ -1330,6 +1335,8 @@ app.get("/api/chats/:id", async (c) => {
         projection: {
           scope: 0,
           "config.workspacePrompt": 0,
+          "config.vpn": 0,
+          "config.heartbeat": 0,
           "config.instructions": 0,
           "config.override": 0,
         },
@@ -1362,6 +1369,7 @@ app.get("/api/chats/:id", async (c) => {
   return c.json(
     rows.reverse().map(({ _id, ...r }) => ({
       ...r,
+      ...presentReply(r.output),
       cursor: _id.toHexString(),
       evidence: evidence
         .filter((e) => e.run === r.key && e.data.type === "evidence")
@@ -1381,6 +1389,96 @@ app.post("/api/chats/:id/runs", async (c) =>
     ),
   }),
 );
+// The model, run replay and exports only receive aggregate evidence.
+app.post("/api/runs/:id/openvpn/:ref", async (c) => {
+  const scope = c.get("scope"),
+    run = id.parse(c.req.param("id")),
+    ref = z.uuid().parse(c.req.param("ref"));
+  const body = z
+    .union([
+      z.strictObject({ action: z.enum(["snapshot", "load"]) }),
+      z.strictObject({
+        action: z.literal("sessions"),
+        index: z.number().int().nonnegative(),
+        day: z.iso.date().optional(),
+        offset: z.number().int().min(0).max(10000000),
+      }),
+    ])
+    .parse(await c.req.json());
+  const turn = await turns.findOne({ scope, key: run });
+  const event = await events.findOne({
+    scope,
+    run,
+    "data.type": "evidence",
+    "data.tool": "analyze_ovpn_usage",
+    "data.ref": ref,
+  });
+  if (!turn || !event || !(await get(scope, "chat", turn.chat)))
+    return c.body(null, 404);
+  const { device, metric } = event.data;
+  if (
+    turn.config.agent ||
+    turn.config.voice ||
+    (await policyFor(scope)).privacy
+  )
+    return c.body(null, 403);
+  const key = event.data.mcp ?? turn.config.mcp;
+  const revision =
+    turn.config.mentions?.find((g: Mention) => g.mcp === key)?.revision ??
+    turn.config.mcpRevision;
+  const profile = await connection(scope, key);
+  if (profile.revision !== revision || !profile.devices.includes(device))
+    return c.body(null, 403);
+  const aad = JSON.stringify([scope, run, ref]);
+  const sealed = turn.config.vpn?.[ref];
+  const stored: VpnSnapshot | undefined = sealed
+    ? JSON.parse(await decrypt(sealed, aad))
+    : undefined;
+  if (body.action !== "sessions" && stored) return c.json(stored);
+  if (body.action === "snapshot") return c.body(null, 404);
+  const account =
+    body.action === "sessions" ? stored?.users[body.index] : undefined;
+  const day = body.action === "sessions" ? body.day : undefined;
+  if (
+    body.action === "sessions" &&
+    (!account || (day && !account.daily.some((d) => d.day === day)))
+  )
+    return c.body(null, 400);
+  const m = await connectForRead(
+    profile,
+    AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(85000)]),
+  );
+  try {
+    const end =
+      stored && stored.asOf.slice(0, 10) === metric.to
+        ? stored.asOf
+        : metric.to;
+    const data = await m.vpnDetails(
+      device,
+      day ?? metric.from,
+      day && day !== metric.to ? day : end,
+      body.action === "sessions" && account
+        ? { user: account.user, offset: body.offset, day }
+        : undefined,
+    );
+    if (
+      (await connection(scope, key)).revision !== revision ||
+      (await policyFor(scope)).privacy
+    )
+      return c.body(null, 403);
+    if (body.action === "load") {
+      const vpn = await encrypt(JSON.stringify(data), aad);
+      const saved = await turns.updateOne(
+        { _id: turn._id, scope, ["config.vpn." + ref]: { $exists: false } },
+        { $set: { ["config.vpn." + ref]: vpn } },
+      );
+      if (!saved.modifiedCount) return c.body(null, 409);
+    }
+    return c.json(data);
+  } finally {
+    await m.close();
+  }
+});
 app.post("/api/runs/:id/cancel", async (c) => {
   await cancel(c.get("scope"), id.parse(c.req.param("id")));
   return c.json({ ok: true });

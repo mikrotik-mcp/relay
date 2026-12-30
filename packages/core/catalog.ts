@@ -11,6 +11,7 @@ export const reads = [
   "list_routes",
   "list_ipv6_routes",
   "get_ppp_active",
+  "analyze_ovpn_usage",
   "get_ipsec_active_peers",
   "list_dhcp_leases",
   "list_wireguard_peers",

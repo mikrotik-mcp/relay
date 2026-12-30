@@ -31,11 +31,21 @@ export function validProviderBase(value: string) {
   const url = new URL(value);
   return !!url.hostname && !url.username && !url.password;
 }
-export const modelServers = {
-  ollama: "http://127.0.0.1:11434/v1",
-  lmstudio: "http://127.0.0.1:1234/v1",
-};
+export const modelRuntime = z.enum(["ollama", "lmstudio"]);
+export type ModelRuntime = z.infer<typeof modelRuntime>;
+
+// This restriction protects document contents, independently of the model runtime.
+export const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
+export function localEmbeddings(p: { adapter: string; url: string }) {
+  return (
+    (p.adapter === "openai" || p.adapter === "responses") &&
+    validProviderBase(p.url) &&
+    localHosts.has(new URL(p.url).hostname)
+  );
+}
+
 export const hostReport = z.object({
+  lmStudioPort: z.number().int().min(1).max(65535).optional(),
   programs: z.array(z.enum(Object.keys(localPrograms) as Program[])).max(32),
   codex: z.enum(["missing", "signed-out", "unavailable", "ready"]),
   name: z.string().trim().min(1).max(320).optional(),

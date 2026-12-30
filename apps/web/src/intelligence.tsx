@@ -1,3 +1,4 @@
+import { localEmbeddings } from "../../../packages/core/local-providers";
 import { useEffect, useState } from "react";
 import { Switch, Tabs } from "radix-ui";
 import {
@@ -80,10 +81,7 @@ export default function Intelligence({ state }: { state: State }) {
         revision: p.revision,
         provider: p.key,
         name: p.name + " / " + model,
-        local: [
-          "http://127.0.0.1:11434/v1",
-          "http://127.0.0.1:1234/v1",
-        ].includes(p.url),
+        local: localEmbeddings(p),
       })),
     );
   const select = (v: string): Choice | undefined => {

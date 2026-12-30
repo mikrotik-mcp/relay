@@ -4,7 +4,7 @@ import {
   type Program,
 } from "../packages/core/local-providers";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { origin, signIn } from "./local-account";
 import { planAccount } from "../packages/core/subscription";
@@ -257,7 +257,36 @@ async function stop() {
 }
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
+async function studioPort(signal: AbortSignal) {
+  // launchd may omit the CLI directory that LM Studio adds to interactive shells.
+  const cli = localPrograms.lmstudio[1];
+  const lms =
+    Bun.which(cli) ??
+    Bun.which(cli, { PATH: join(homedir(), ".cache", "lm-studio", "bin") });
+  if (!lms || signal.aborted) return;
+  try {
+    const child = Bun.spawn([lms, "server", "status", "--json"], {
+      env,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]),
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    const data = await new Response(child.stdout).json();
+    if (
+      (await child.exited) === 0 &&
+      data.running === true &&
+      Number.isInteger(data.port) &&
+      data.port > 0 &&
+      data.port <= 65535
+    )
+      return data.port as number;
+  } catch {
+    // Older CLIs may not expose server status. Manual connections still work.
+  }
+}
+
 async function inspectHost(signal: AbortSignal) {
+  const studio = studioPort(signal);
   const programs = (Object.keys(localPrograms) as Program[]).filter((key) =>
     Bun.which(localPrograms[key][1]),
   );
@@ -300,6 +329,7 @@ async function inspectHost(signal: AbortSignal) {
       catalog = data.models;
       return {
         programs,
+        lmStudioPort: await studio,
         codex: "ready",
         plan: data.planType ?? undefined,
         name: data.email.split("@")[0] || undefined,
@@ -311,7 +341,7 @@ async function inspectHost(signal: AbortSignal) {
   if (signal.aborted) codex = "unavailable";
   exe = undefined;
   catalog = [];
-  return { programs, codex };
+  return { programs, codex, lmStudioPort: await studio };
 }
 
 let cookie = "";

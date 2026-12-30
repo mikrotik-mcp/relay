@@ -1,10 +1,12 @@
 import { lazy, memo, Suspense } from "react";
 import {
+  ChevronDown,
   KeyRound,
   LockKeyhole,
   RadioTower,
   Router,
   ShieldCheck,
+  Table2,
 } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -18,6 +20,9 @@ import type { Root, PhrasingContent } from "mdast";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { Elapsed } from "./elapsed";
+import { useLang } from "./ui";
+import { mirrorsCharts } from "./chart-table";
+import type { Reading } from "../../../packages/core/telemetry";
 import { durationTokens, parseDuration, durationContext } from "./duration";
 
 const Formula = lazy(() => import("./formula"));
@@ -82,12 +87,33 @@ function heading(items: PhrasingContent[]): string {
 }
 
 // Work on Markdown text nodes so source code, URLs and LaTeX keep their exact bytes.
-function readings() {
+function plain(item: PhrasingContent): boolean {
+  return (
+    item.type === "text" ||
+    item.type === "inlineCode" ||
+    ((item.type === "strong" || item.type === "emphasis") &&
+      item.children.every(plain))
+  );
+}
+
+function readings({ charts }: { charts?: Reading[] } = {}) {
   return (root: Root) => {
     for (const table of root.children) {
       if (table.type !== "table") continue;
       const [first, ...rows] = table.children;
       const headers = first.children.map((cell) => heading(cell.children));
+      if (
+        charts?.length &&
+        table.children.every((row) =>
+          row.children.every((cell) => cell.children.every(plain)),
+        ) &&
+        mirrorsCharts(
+          headers,
+          rows.map((row) => row.children.map((cell) => heading(cell.children))),
+          charts,
+        )
+      )
+        table.data = { hProperties: { "data-chart-rows": rows.length } };
       for (const row of rows)
         row.children.forEach((cell, i) => {
           const title = headers[i];
@@ -167,11 +193,30 @@ const components: Components = {
       </ScrollArea>
     );
   },
-  table: ({ children }) => (
-    <ScrollArea className="reply-table" axis="horizontal">
-      <table>{children}</table>
-    </ScrollArea>
-  ),
+  table: function ReplyTable({ node, children }) {
+    const t = useLang();
+    const count = Number(node?.properties["data-chart-rows"]);
+    const table = (
+      <ScrollArea className="reply-table" axis="horizontal">
+        <table>{children}</table>
+      </ScrollArea>
+    );
+    if (!count) return table;
+    return (
+      <details className="chart-table" dir={t("ltr", "rtl")}>
+        <summary>
+          <Table2 size={16} aria-hidden />
+          {t("Table view", "نمای جدولی")}
+          <small>
+            {count.toLocaleString(t("en", "fa"))}{" "}
+            {t(count === 1 ? "row" : "rows", "ردیف")}
+          </small>
+          <ChevronDown size={16} aria-hidden />
+        </summary>
+        {table}
+      </details>
+    );
+  },
   img: () => null,
   a: ({ children }) => <span>{children}</span>,
 };
@@ -179,9 +224,11 @@ const components: Components = {
 export const Answer = memo(function Answer({
   children,
   breaks = false,
+  charts,
 }: {
   children: string;
   breaks?: boolean;
+  charts?: Reading[];
 }) {
   return (
     <ReactMarkdown
@@ -189,7 +236,7 @@ export const Answer = memo(function Answer({
       remarkPlugins={
         breaks
           ? [remarkGfm, remarkMath, readings, remarkBreaks]
-          : [remarkGfm, remarkMath, readings]
+          : [remarkGfm, remarkMath, [readings, { charts }]]
       }
       components={{
         ...components,

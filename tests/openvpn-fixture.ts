@@ -1,0 +1,90 @@
+const traffic = {
+  downloadBytes: 2097152,
+  uploadBytes: 1048576,
+  totalBytes: 3145728,
+  activeConnections: 1,
+  totalDurationSeconds: 3660,
+};
+export const vpnReport = {
+  device: "lab-edge",
+  routerClock: { now: "2026-03-08 17:00:00" },
+  dataSources: { primaryAccountingSource: "user-manager" },
+  window: { from: "2026-03-07 00:00:00", to: null },
+  summary: { ...traffic, totalConnections: 3, uniqueUsersConnected: 2 },
+  users: [
+    {
+      ...traffic,
+      user: "private-user",
+      connections: 2,
+      activeSessions: 1,
+      callerIds: ["private-address"],
+      dailyBreakdown: [
+        { ...traffic, day: "2026-03-08", connections: 1 },
+        {
+          day: "2026-03-07",
+          connections: 1,
+          activeConnections: 0,
+          downloadBytes: 0,
+          uploadBytes: 0,
+          totalBytes: 0,
+          totalDurationSeconds: 0,
+        },
+      ],
+    },
+    {
+      user: "second",
+      connections: 1,
+      activeSessions: 0,
+      downloadBytes: 0,
+      uploadBytes: 0,
+      totalBytes: 0,
+      totalDurationSeconds: 0,
+      dailyBreakdown: [
+        {
+          day: "2026-03-08",
+          connections: 1,
+          activeConnections: 0,
+          downloadBytes: 0,
+          uploadBytes: 0,
+          totalBytes: 0,
+          totalDurationSeconds: 0,
+        },
+      ],
+    },
+  ],
+  sessions: {
+    totalMatching: 3,
+    offset: 0,
+    hasMore: true,
+    items: [
+      {
+        ...traffic,
+        user: "private-user",
+        started: "2026-03-08 15:59:00",
+        ended: null,
+        active: true,
+        durationSeconds: 3660,
+        address: "private-address",
+      },
+    ],
+  },
+  dailyTotals: [
+    {
+      ...traffic,
+      day: "2026-03-08",
+      connections: 2,
+      uniqueUsers: 2,
+      users: ["private-user"],
+    },
+    {
+      day: "2026-03-07",
+      connections: 1,
+      activeConnections: 0,
+      uniqueUsers: 1,
+      downloadBytes: 0,
+      uploadBytes: 0,
+      totalBytes: 0,
+      totalDurationSeconds: 0,
+    },
+  ],
+};

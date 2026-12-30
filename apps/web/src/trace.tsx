@@ -4,6 +4,7 @@ import { ThinkingState } from "@/components/beautiful-ui/thinking-state";
 import { NumberTicker } from "@/components/affect/number-ticker";
 import {
   Cpu,
+  BookOpen,
   Database,
   Network,
   ShieldCheck,
@@ -34,6 +35,9 @@ export function Trace({
   const running = row.status === "running";
   const steps = row.timeline;
   const calls = steps.filter((s) => s.type === "call");
+  const references = steps.filter(
+    (s) => s.type === "phase" && s.phase === "knowledge",
+  );
   const latest = steps.at(-1);
   const prompt = row.output.trim()
     ? t("Writing response", "نوشتن پاسخ")
@@ -75,6 +79,37 @@ export function Trace({
       {steps.map((event, i) => {
         switch (event.type) {
           case "phase":
+            if (event.phase === "knowledge") {
+              const label =
+                event.title ??
+                (event.count === 0
+                  ? t("No matching reference", "مرجعی پیدا نشد")
+                  : t("Reference unavailable", "مرجع در دسترس نیست"));
+              return (
+                <ChainOfThoughtStep
+                  key={i}
+                  icon={BookOpen}
+                  status="complete"
+                  label={
+                    <span>
+                      memory_knowledge · <bdi>{event.model}</bdi> ·{" "}
+                      {event.url ? (
+                        <a
+                          href={event.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline"
+                        >
+                          <bdi>{label}</bdi>
+                        </a>
+                      ) : (
+                        <bdi>{label}</bdi>
+                      )}
+                    </span>
+                  }
+                />
+              );
+            }
             if (event.phase === "routing")
               return (
                 <ChainOfThoughtStep
@@ -283,6 +318,13 @@ export function Trace({
       <ChainOfThoughtHeader>
         <span>
           {summary}
+          {!!references.length && (
+            <small>
+              {" "}
+              · {t("RouterOS reference", "مرجع RouterOS")} ×{" "}
+              {number(references.length)}
+            </small>
+          )}
           {calls.length > 0 && (
             <small>
               {" "}

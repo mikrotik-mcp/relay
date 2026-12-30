@@ -4,6 +4,7 @@ import {
   ListToolsRequestSchema,
   CallToolRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { vpnReport } from "./openvpn-fixture";
 import { reads } from "../packages/core/contracts";
 if (process.env.DEMO !== "true") throw Error("Fixtures disabled");
 export const stats = {
@@ -69,6 +70,23 @@ const catalog = [
   "set_system_identity",
 ];
 function schema(name: string) {
+  if (name === "analyze_ovpn_usage")
+    return {
+      type: "object" as const,
+      properties: {
+        device: { type: "string" },
+        from: { type: "string" },
+        to: { type: "string" },
+        users: { type: "array", items: { type: "string" } },
+        user_match: { type: "string" },
+        include_sessions: { type: "boolean" },
+        session_limit: { type: "integer" },
+        session_offset: { type: "integer" },
+        sort_sessions_by: { type: "string" },
+      },
+      required: ["device"],
+      additionalProperties: false,
+    };
   const fields: Record<string, string[]> = {
     get_access_scope: ["denials"],
     list_mikrotik_devices: [],
@@ -367,6 +385,35 @@ async function mcp(req: Request, full: boolean) {
       return result(
         ".id=*1\ndisabled=false\nlast-handshake=00:00:41\n.id=*2\ndisabled=true",
       );
+    if (name === "analyze_ovpn_usage")
+      return {
+        ...result("private-user"),
+        structuredContent: {
+          ...vpnReport,
+          device: args.device,
+          ...(args.users
+            ? {
+                sessions: {
+                  totalMatching: 1,
+                  offset: 0,
+                  hasMore: false,
+                  items: [
+                    {
+                      user: args.users[0],
+                      started: "2026-03-07 17:20:00",
+                      ended: "2026-03-07 17:20:00",
+                      active: false,
+                      durationSeconds: 0,
+                      downloadBytes: 0,
+                      uploadBytes: 0,
+                      totalBytes: 0,
+                    },
+                  ],
+                },
+              }
+            : {}),
+        },
+      };
     if (name === "get_ppp_active")
       return result("No active PPP sessions found.");
     if (name === "get_ipsec_active_peers")

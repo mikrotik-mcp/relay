@@ -12,7 +12,7 @@
 | --- | --- |
 | Walk through setup, telemetry, recovery and multi-team administration | [Operations guide](operations.md) |
 | Navigate, search, resize panels or change send shortcuts | [Workspace navigation](operator.md#navigate-the-workspace) |
-| Check CPU, memory, uptime, traffic, routes, DHCP or VPNs | [Overview](network.md#overview) · [All 17 reads](network.md#read-operations) |
+| Check CPU, memory, uptime, traffic, routes, DHCP or VPNs | [Overview](network.md#overview) · [All 18 reads](network.md#read-operations) |
 | Choose routers and tools across connections | [Mentions and chart preferences](chat.md#mentions) |
 | Install or author a procedure | [Skills in chat](chat.md#skills) · [Personal skills](operator.md#personal-skills) |
 | Find files, edit prompts and manage conversations | [Files and history](chat.md#files-and-history) · [Composer controls](agents-kit.md#operator-guide) |

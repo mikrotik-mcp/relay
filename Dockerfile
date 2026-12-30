@@ -27,7 +27,7 @@ COPY --from=web-build /app/apps/web/dist apps/web/dist
 COPY apps/api apps/api
 COPY apps/worker apps/worker
 COPY packages packages
-COPY tests/fixture.ts tests/
+COPY tests/fixture.ts tests/openvpn-fixture.ts tests/
 COPY prisma.config.ts .
 COPY --chown=bun:bun migrations migrations
 RUN mkdir -p /app/.data && chown bun:bun /app/.data

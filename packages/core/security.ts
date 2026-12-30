@@ -1,3 +1,4 @@
+import { localHosts } from "./local-providers";
 import { serverSettings } from "./server-settings";
 import { localProfile, planKey, planRequest } from "./subscription";
 import { lookup } from "node:dns/promises";
@@ -19,7 +20,6 @@ export async function decrypt(token: string, context: string) {
     (await jwtDecrypt(token, key, { audience: context })).payload.secret,
   );
 }
-const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // Check literal and resolved addresses alike. Private LANs, Compose networks
 // and carrier-grade NAT (including mesh VPNs) can host both providers and MCP servers.
 function serverAddress(address: string) {

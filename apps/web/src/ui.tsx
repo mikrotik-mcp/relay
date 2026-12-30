@@ -178,7 +178,7 @@ export type Chat = {
   instructions?: string;
 };
 export type RunEvent =
-  | { type: "phase"; phase: string; model?: string }
+  | { type: "phase"; phase: string; model?: string; title?: string; url?: string; count?: number }
   | {
       type: "call";
       source?: string;
@@ -212,6 +212,8 @@ export type MemoryReceipt = {
   conflicts: number;
 };
 export type Row = {
+  interrupted?: boolean;
+  suggestedQueries?: string[];
   cursor: string;
   timeline: RunEvent[];
   config: {

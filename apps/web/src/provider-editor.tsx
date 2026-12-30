@@ -14,7 +14,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, useLang } from "./ui";
-import { validProviderBase } from "../../../packages/core/local-providers";
+import {
+  type ModelRuntime,
+  modelRuntime,
+  localPrograms,
+  validProviderBase,
+} from "../../../packages/core/local-providers";
 import type { Provider } from "./provider-choice";
 import type { ModelSpec } from "../../../packages/core/contracts";
 
@@ -23,6 +28,7 @@ export type Draft = {
   brand: string;
   url?: string;
   adapter?: string;
+  runtime?: ModelRuntime;
   edit?: Provider;
   discovered?: string[];
 };
@@ -63,9 +69,12 @@ export function Editor({
       ? p.headerNames.map((name) => ({ name, value: "" }))
       : [{ name: "", value: "" }],
   );
+  const [runtime, setRuntime] = useState(p?.runtime ?? draft.runtime);
   const [url, setUrl] = useState(p?.url ?? draft.url ?? ""),
     [adapter, setAdapter] = useState<string>(
-      p?.adapter ?? draft.adapter ?? "openai",
+      p?.adapter ??
+        draft.adapter ??
+        (runtime === "lmstudio" ? "responses" : "openai"),
     );
   const [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
@@ -136,6 +145,8 @@ export function Editor({
         name: fields.name || draft.name || "Provider",
         providerId: fields.id || undefined,
         brand: draft.brand,
+        runtime:
+          adapter === "responses" || adapter === "openai" ? runtime : undefined,
         adapter,
         url,
         secret: fields.secret,
@@ -171,8 +182,8 @@ export function Editor({
     }
   }
   const options = [
-    ["Ollama", "http://127.0.0.1:11434/v1", Server],
-    ["LM Studio", "http://127.0.0.1:1234/v1", Server],
+    ["Ollama", "ollama", Server],
+    ["LM Studio", "lmstudio", Server],
     [t("OpenAI-compatible endpoint", "اتصال سازگار با OpenAI"), "", Globe],
     [t("Custom ACP agent", "عامل سفارشی ACP"), "", Bot],
   ] as const;
@@ -228,7 +239,7 @@ export function Editor({
           {pick ? (
             <div className="provider-choices">
               <small>{t("Models", "مدل‌ها")}</small>
-              {options.map(([name, url, Icon], i) => (
+              {options.map(([name, engine, Icon], i) => (
                 <div key={name}>
                   {i === 3 && <small>{t("Agents", "عامل‌ها")}</small>}
                   <button
@@ -236,7 +247,8 @@ export function Editor({
                       change({
                         brand: i === 3 ? "acp" : "custom",
                         name: i < 2 ? name : "",
-                        url,
+                        runtime: engine || undefined,
+                        url: engine === "lmstudio" ? draft.url : undefined,
                       })
                     }
                   >
@@ -244,8 +256,12 @@ export function Editor({
                     <span>
                       {name}
                       <small>
-                        {url ||
-                          (i === 3
+                        {engine
+                          ? t(
+                              "Use your server address",
+                              "اتصال با نشانی سرور شما",
+                            )
+                          : i === 3
                             ? t(
                                 "Use a configured HTTP bridge.",
                                 "اتصال از طریق پل HTTP",
@@ -253,7 +269,7 @@ export function Editor({
                             : t(
                                 "Any server that has the OpenAI chat API.",
                                 "هر سرور با API چت OpenAI",
-                              ))}
+                              )}
                       </small>
                     </span>
                     <ChevronRight />
@@ -308,7 +324,7 @@ export function Editor({
                       dir="ltr"
                       type="url"
                       list="provider-url-suggestions"
-                      placeholder="http://127.0.0.1:11434/v1"
+                      placeholder="https://models.example.com/api"
                       value={url}
                       onChange={(e) => {
                         setUrl(e.target.value.trim());
@@ -320,6 +336,38 @@ export function Editor({
                       "نشانی پایه باید از سرور Relay در دسترس باشد. برای اتصال از راه دور از HTTPS استفاده کنید.",
                     ),
                   )}
+                  {custom &&
+                    (adapter === "openai" || adapter === "responses") &&
+                    field(
+                      t("Model server", "سرویس مدل"),
+                      <FieldSelect
+                        label={t("Model server", "سرویس مدل")}
+                        value={runtime ?? ""}
+                        onChange={(v) => {
+                          const next = v ? modelRuntime.parse(v) : undefined;
+                          setRuntime(next);
+                          if (!p)
+                            setAdapter(
+                              next === "lmstudio" ? "responses" : "openai",
+                            );
+                        }}
+                        options={[
+                          ["", t("Generic", "عمومی")],
+                          ...modelRuntime.options.map(
+                            (id): [string, string] => [
+                              id,
+                              localPrograms[id][0],
+                            ],
+                          ),
+                        ]}
+                      />,
+                      runtime === "lmstudio"
+                        ? t(
+                            "Enable tool support for RouterOS reference lookups.",
+                            "برای جست‌وجو در مرجع RouterOS، پشتیبانی ابزار را فعال کنید.",
+                          )
+                        : undefined,
+                    )}
                   {field(
                     t("Runs on", "پروتکل اجرا"),
                     <FieldSelect
@@ -606,13 +654,18 @@ export function Editor({
                       />,
                     )}
                     {field(
-                      t("Timeout (ms)", "مهلت (میلی‌ثانیه)"),
+                      runtime && (adapter === "openai" || adapter === "responses")
+                        ? t("Stream inactivity timeout (ms)", "مهلت توقف جریان پاسخ (میلی‌ثانیه)")
+                        : t("Timeout (ms)", "مهلت (میلی‌ثانیه)"),
                       <input
                         type="number"
                         name="timeout"
                         min="1000"
                         max="60000"
-                        defaultValue={p?.timeoutMs ?? 30000}
+                        defaultValue={
+                          p?.timeoutMs ??
+                          (runtime === "lmstudio" ? 60000 : 30000)
+                        }
                       />,
                     )}
                     {field(

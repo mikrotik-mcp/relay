@@ -2,7 +2,7 @@ import { CronExpressionParser } from "cron-parser";
 import { z } from "zod";
 import { id, label, alias, reads } from "./contracts";
 import { entries, schedules, entry, get, turns, uid, client } from "../db";
-import { active, start } from "./runner";
+import { active, staleRunMs, start } from "./runner";
 import { connection } from "./security";
 export const agent = z.strictObject({
   name: label,
@@ -181,8 +181,16 @@ async function dispatch(
   await entries.updateOne(where, { $set: { "data.status": status } });
 }
 export async function tick(now = new Date()) {
+  const stale = new Date(+now - staleRunMs);
   await turns.updateMany(
-    { status: "running", created: { $lt: new Date(+now - 120000) } },
+    {
+      status: "running",
+      created: { $lt: stale },
+      $or: [
+        { "config.heartbeat": { $exists: false } },
+        { "config.heartbeat": { $lt: stale } },
+      ],
+    },
     { $set: { status: "unknown" } },
   );
   await entries.updateMany(

@@ -52,6 +52,7 @@ const terms: Partial<Record<Tool, string>> = {
   get_system_resources: "CPU RAM memory uptime حافظه پردازنده",
   monitor_interface_traffic: "rx tx traffic ترافیک",
   list_wireguard_peers: "vpn وایرگارد",
+  analyze_ovpn_usage: "OpenVPN VPN traffic download upload حجم مصرف اوپن وی پی ان دانلود آپلود",
   list_routes: "ipv4 مسیریابی مسیر",
   list_ipv6_routes: "ipv6 مسیریابی مسیر",
   list_interfaces: "ports رابط پورت",

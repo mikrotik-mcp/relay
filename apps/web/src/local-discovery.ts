@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  modelServers,
+  type ModelRuntime,
   validProviderBase,
 } from "../../../packages/core/local-providers";
 import { api, type State } from "./ui";
 
-type Server = { url: string; models: string[] };
+type Server = { url: string; models: string[]; runtime?: ModelRuntime };
+// A native server advertises a port. Its suggested OpenAI base is always editable.
+export function studioBase(port?: number) {
+  return port ? "http://127.0.0.1:" + port + "/v1" : undefined;
+}
 export function useDiscovery(
   state: State,
   reload: () => Promise<void>,
@@ -40,30 +44,30 @@ export function useDiscovery(
     const id = ++generation.current;
     scan(true);
     fail(false);
-    const targets = [
-      ...new Set([
-        ...Object.values(modelServers),
-        ...address.map((v) => v.trim()),
-      ]),
-    ].filter(
-      (url) => validProviderBase(url) && !profiles.some((p) => p.url === url),
-    );
-    const host =
-      subscription &&
-      api("subscription/detect", {})
-        .then(async (next) => {
-          if (id !== generation.current) return;
-          if (
-            next.online !== subscription.online ||
-            JSON.stringify(next.host) !== JSON.stringify(subscription.host)
-          )
-            await reload();
-        })
-        .catch(() => {
-          if (id === generation.current) fail(true);
-        });
+    let port = subscription?.host?.lmStudioPort;
+    if (subscription) {
+      try {
+        const next = await api("subscription/detect", {});
+        if (id !== generation.current) return;
+        port = next.host?.lmStudioPort;
+        if (
+          next.online !== subscription.online ||
+          JSON.stringify(next.host) !== JSON.stringify(subscription.host)
+        )
+          await reload();
+      } catch {
+        if (id === generation.current) fail(true);
+      }
+    }
+    if (id !== generation.current) return;
+    const targets = new Map<string, ModelRuntime | undefined>();
+    for (const v of address)
+      if (validProviderBase(v.trim())) targets.set(v.trim(), undefined);
+    const studio = studioBase(port);
+    if (studio) targets.set(studio, "lmstudio");
+    for (const p of profiles) targets.delete(p.url);
     const results = await Promise.all(
-      targets.map(async (url) => {
+      Array.from(targets, async ([url, runtime]): Promise<Server | null> => {
         try {
           const { models } = await api("provider-models", {
             url,
@@ -73,14 +77,13 @@ export function useDiscovery(
             tools: true,
             timeoutMs: 4000,
           });
-          return { url, models } as Server;
+          return { url, models, runtime };
         } catch {
           return null;
         }
       }),
     );
     if (id === generation.current) setFound(results.filter((r) => r !== null));
-    await host;
     if (id === generation.current) scan(false);
   }
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { openVpnUsage, vpnSnapshot, vpnSessions, type VpnSnapshot } from "./openvpn";
 import { sampleTools } from "./history";
 import { decode } from "@toon-format/toon";
 import {
@@ -117,9 +118,9 @@ export async function connect(
   const current = await openSession(p, signal, progress);
   return {
     ...current,
-    observe: async (name: string, device: string, inventory = false) => {
+    observe: async (...args: Parameters<typeof current.observe>) => {
       try {
-        return await current.observe(name, device, inventory);
+        return await current.observe(...args);
       } catch (e) {
         if (!(
           e instanceof StreamableHTTPError &&
@@ -129,7 +130,7 @@ export async function connect(
           throw e;
         const refreshed = await openSession(p, signal, progress);
         try {
-          return await refreshed.observe(name, device, inventory);
+          return await refreshed.observe(...args);
         } finally {
           await refreshed.close();
         }
@@ -190,6 +191,7 @@ export async function openSession(
         signal,
         timeout:
           dispatching ||
+          operation === "analyze_ovpn_usage" ||
           ["config_check_drift", "diff_config_snapshots"].includes(
             String(operation),
           )
@@ -296,6 +298,14 @@ export async function openSession(
       const args: Args = {};
       if ("device" in schema.properties) args.device = device;
       else if (names.length !== 1 || names[0] !== device) throw Error("scope");
+      if (name === "analyze_ovpn_usage") {
+        for (const [field, enabled] of Object.entries({
+          include_sessions: false,
+          enrich_ip_geo: false,
+          include_daily_breakdown: true,
+        }))
+          if (field in schema.properties) args[field] = enabled;
+      }
       if (name === "monitor_interface_traffic") args.interfaces = ports;
       if (
         (name === "list_routes" || name === "list_interfaces") &&
@@ -335,12 +345,25 @@ export async function openSession(
           .digest("hex"),
       };
     }
-    async function observe(name: string, device: string, inventory = false) {
+    async function observe(
+      name: string,
+      device: string,
+      inventory = false,
+      capture?: (snapshot: VpnSnapshot) => void,
+    ) {
       if (!reads.some((x) => x === name)) throw Error("denied");
       const started = Date.now();
       const fetchReading = async (tool: string, ports?: string[]) => {
         const { args } = await plan(tool, device, undefined, ports);
+        if (
+          capture &&
+          tool === "analyze_ovpn_usage" &&
+          "include_sessions" in args
+        )
+          args.include_sessions = true;
         const result = await invoke(tool, args);
+        // OpenVPN Markdown can exceed the text cap and includes private account details.
+        if (tool === "analyze_ovpn_usage") return { ...result, text: "" };
         const text = result.text.split("Tool call ID:")[0].trim();
         if (
           text.length > 64000 &&
@@ -369,6 +392,14 @@ export async function openSession(
           },
           signal,
         );
+      } else if (name === "analyze_ovpn_usage") {
+        metric = openVpnUsage(structured, device);
+        if (capture) {
+          // A server without account details can still render the public totals.
+          try {
+            capture(vpnSnapshot(structured, device));
+          } catch {}
+        }
       } else metric = parseMetric(name, raw);
       let value = metric ? describeMetric(metric) : clean(raw).slice(0, 2000);
       if (name === "get_system_resources") {
@@ -510,6 +541,39 @@ export async function openSession(
     }
     return {
       devices,
+      async vpnDetails(
+        device: string,
+        from: string | null,
+        to: string,
+        filter?: { user: string; offset: number; day?: string },
+      ) {
+        const name = "analyze_ovpn_usage";
+        const { args } = await plan(name, device);
+        const result = await invoke(name, {
+          ...args,
+          ...(from ? { from } : {}),
+          to,
+          include_sessions: true,
+          ...(filter
+            ? {
+                users: [filter.user],
+                user_match: "exact",
+                session_limit: 50,
+                session_offset: filter.offset,
+                sort_sessions_by: "started_desc",
+              }
+            : {}),
+        });
+        return filter
+          ? vpnSessions(
+              result.structured,
+              device,
+              filter.user,
+              filter.offset,
+              filter.day,
+            )
+          : vpnSnapshot(result.structured, device);
+      },
       async memory(
         name: (typeof memoryTools)[number],
         device: string,
