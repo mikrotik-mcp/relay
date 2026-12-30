@@ -26,22 +26,27 @@ export function OpenVpnUsage({
   format,
   path,
   ready,
+  live,
 }: {
   report: Usage;
   format: Format;
   path?: string;
   ready?: boolean;
+  live?: VpnSnapshot;
 }) {
   const t = useLang(),
     still = useReducedMotion();
-  const [snapshot, save] = useState<VpnSnapshot>();
+  const [stored, save] = useState<VpnSnapshot>();
+  const snapshot = live ?? stored;
   const [busy, wait] = useState(!!ready);
   const [error, fail] = useState(false);
-  const [index, select] = useState<number>();
+  const [selected, select] = useState<string>();
   const [query, filter] = useState("");
   const [picked, pick] = useState<string>();
   const card = useRef<HTMLDivElement>(null);
   const users = snapshot?.users ?? [];
+  const match = users.findIndex((u) => u.user === selected);
+  const index = match < 0 ? undefined : match;
   const account = index === undefined ? undefined : users[index];
   const matches = users
     .map((u, i) => ({ u, i }))
@@ -73,7 +78,7 @@ export function OpenVpnUsage({
     const previous = index;
     if (next === undefined && !matches.some(({ i }) => i === previous))
       filter("");
-    select(next);
+    select(next === undefined ? undefined : users[next]?.user);
     pick(undefined);
     requestAnimationFrame(() => {
       const target = card.current?.querySelector<HTMLElement>(
@@ -122,7 +127,7 @@ export function OpenVpnUsage({
         picked={picked}
         setPicked={pick}
       />
-      {path && report.total.connections > 0 && (
+      {(path || live) && report.total.connections > 0 && (
         <div className="ov-private">
           {account && index !== undefined && snapshot ? (
             <Sessions
@@ -214,7 +219,7 @@ export function OpenVpnUsage({
                     )}
                   </div>
                 </>
-              ) : (
+              ) : path ? (
                 <button
                   className="ov-fetch"
                   type="button"
@@ -244,7 +249,7 @@ export function OpenVpnUsage({
                           "دریافت جزئیات کاربران از MCP",
                         )}
                 </button>
-              )}
+              ) : null}
               {error && (
                 <p role="alert">
                   {t(
@@ -269,7 +274,7 @@ function Sessions({
   snapshot,
   format,
 }: {
-  path: string;
+  path?: string;
   index: number;
   day?: string;
   total: number;
@@ -290,6 +295,7 @@ function Sessions({
     );
   const offset = page?.offset ?? 0;
   async function load(offset: number) {
+    if (!path) return;
     wait(true);
     fail(false);
     try {
@@ -387,7 +393,7 @@ function Sessions({
         <div role="status" className="ov-hint">
           {t("Reading sessions from MCP…", "در حال خواندن نشست‌ها از MCP…")}
         </div>
-      ) : !page && items.length < total ? (
+      ) : path && !page && items.length < total ? (
         <button type="button" className="ov-fetch" onClick={() => load(0)}>
           {t("Browse sessions from MCP", "مشاهدهٔ نشست‌ها از MCP")}
         </button>

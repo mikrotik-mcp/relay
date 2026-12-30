@@ -131,3 +131,29 @@ test("empty, missing or incomplete port data never appears as zero", () => {
   expect(measurement(f, "rx", "a")).toBe(0);
   expect(measurement(f, "tx")).toBeUndefined();
 });
+import { usageDelta } from "../../packages/core/pulse";
+test("OpenVPN deltas require the same accounting window and increasing counters", () => {
+  const a = {
+    kind: "openvpn" as const,
+    source: "live-only" as const,
+    from: null,
+    to: "2025-01-01",
+    daily: [],
+    total: {
+      downloadBytes: 100,
+      uploadBytes: 300,
+      totalBytes: 400,
+      connections: 1,
+      activeConnections: 1,
+      uniqueUsers: 1,
+      totalDurationSeconds: 123,
+    },
+  };
+  const b = {
+    ...a,
+    total: { ...a.total, downloadBytes: 150, totalBytes: 450 },
+  };
+  expect(usageDelta(b, a)?.down).toBe(50);
+  expect(usageDelta(a, b)).toBeUndefined();
+  expect(usageDelta(b, { ...a, to: "2025-01-02" })).toBeUndefined();
+});

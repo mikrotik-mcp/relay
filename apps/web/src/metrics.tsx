@@ -29,7 +29,7 @@ import { reads } from "../../../packages/core/catalog";
 import type { Metric, Reading } from "../../../packages/core/telemetry";
 
 const ease = [0.22, 0.84, 0.24, 1] as const;
-const format = (n: number, bytes: boolean) => {
+export const format = (n: number, bytes: boolean) => {
   const base = bytes ? 1024 : 1000,
     i = Math.max(0, Math.min(4, Math.floor(Math.log(n || 1) / Math.log(base))));
   return (

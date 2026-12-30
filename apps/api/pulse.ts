@@ -416,3 +416,49 @@ pulse.get("/:key/client", async (c) => {
       .parse(await r.json()),
   );
 });
+
+import { policyFor } from "../../packages/core/governance";
+import type { VpnSnapshot } from "../../packages/core/openvpn";
+// Private on-demand reads stay outside the shared stream and replay.
+pulse.post("/:key/private/openvpn", async (c) => {
+  const scope = c.get("scope"),
+    { p, cfg } = await load(scope, c.req.param("key"));
+  const { device, revision } = z
+    .strictObject({ device: alias, revision: id })
+    .parse(await c.req.json());
+  if (revision !== p.revision || !p.devices.includes(device))
+    return c.body(null, 403);
+  const privateDetails =
+    !(await policyFor(scope)).privacy && c.get("role") !== "viewer";
+  const session = await connectForRead(
+    p,
+    AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(85000)]),
+  );
+  try {
+    if (!session.devices.includes(device)) return c.body(null, 403);
+    let snapshot: VpnSnapshot | undefined;
+    const { metric } = await session.observe(
+      "analyze_ovpn_usage",
+      device,
+      false,
+      privateDetails
+        ? (s) => {
+            snapshot = s;
+          }
+        : undefined,
+    );
+    if (
+      metric?.kind !== "openvpn" ||
+      (await load(scope, p.key)).cfg.version !== cfg.version
+    )
+      return c.body(null, 409);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      report: metric,
+      snapshot: (await policyFor(scope)).privacy ? undefined : snapshot,
+      at: Date.now(),
+    });
+  } finally {
+    await session.close();
+  }
+});

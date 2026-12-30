@@ -1,3 +1,4 @@
+import { LiveVpn } from "./live-vpn";
 import { useEffect, useState } from "react";
 import { Radio, Pause, Play } from "lucide-react";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -103,6 +104,9 @@ export function LiveCenter({
                       </small>
                     </div>
                     {frame?.values && <Values values={frame.values} />}
+                    {tab === "vpn" && (
+                      <LiveVpn {...{ device, mcp, revision, paused }} />
+                    )}
                     {tab === "events" && <LinkChanges frame={traffic} />}
                     {tab === "clients" && frame?.clients && (
                       <Clients

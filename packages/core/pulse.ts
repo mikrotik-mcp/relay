@@ -179,3 +179,21 @@ export function measurement(
   if (rates.length && rates.every((n) => n !== null))
     return rates.reduce((a, b) => a + b, 0);
 }
+type Usage = ReturnType<typeof import("./openvpn").openVpnUsage>;
+export function usageDelta(now: Usage, prev?: Usage) {
+  if (
+    !prev ||
+    now.source !== prev.source ||
+    now.from !== prev.from ||
+    now.to !== prev.to
+  )
+    return;
+  const down = now.total.downloadBytes - prev.total.downloadBytes,
+    up = now.total.uploadBytes - prev.total.uploadBytes;
+  if (down < 0 || up < 0) return;
+  return {
+    down,
+    up,
+    active: now.total.activeConnections - prev.total.activeConnections,
+  };
+}
