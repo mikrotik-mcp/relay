@@ -18,12 +18,11 @@ test.beforeAll(async ({ request }) => {
 });
 test.beforeEach(async ({ page }) => {
   await page.context().addCookies(cookies);
-  await page.goto("/operations/setup");
-  await expect(page.locator(".ops")).toBeVisible();
 });
 test("setup remembers a step and discovers only granted routers", async ({
   page,
 }) => {
+  await page.goto("/operations/setup");
   const desk = page.locator(".ops");
   await desk.getByRole("button", { name: "Discover routers & tools" }).click();
   await expect(desk.locator("h3").first()).toHaveText(
@@ -384,6 +383,7 @@ test("operations stay within the mobile viewport in Persian", async ({
   const home = page.locator(".op-home");
   await home.getByRole("textbox").fill("شبكه");
   await expect(home.locator('[data-tool="explorer"]')).toBeVisible();
+  await home.getByRole("textbox").clear();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   for (const id of [
@@ -407,7 +407,7 @@ test("operations stay within the mobile viewport in Persian", async ({
     "vault",
     "organizations",
   ]) {
-    await page.goto("/operations/" + id);
+    await home.locator(`[data-tool="${id}"]`).click();
     const desk = page.locator(".op-detail");
     await expect(desk).toHaveAttribute("data-op", id);
     await expect(desk.locator("nav [aria-current=page]")).toHaveCount(1);
@@ -416,6 +416,7 @@ test("operations stay within the mobile viewport in Persian", async ({
       await desk.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       id,
     ).toBe(true);
+    await desk.getByRole("button", { name: "همهٔ ابزارها", exact: true }).click();
   }
   expect(errors).toEqual([]);
 });
