@@ -1,3 +1,9 @@
+import { useFeed, FeedStatus } from "./pulse";
+import {
+  liveChannel,
+  measurement,
+  type Channel,
+} from "../../../packages/core/pulse";
 import { createContext, useContext, useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -190,7 +196,114 @@ function MetricView({ series, tile }: { series: Series; tile: Tile }) {
   );
 }
 type Snapshot = Pick<Row, "input" | "output" | "evidence">;
+type Source = {
+  mcp: string;
+  revision: string;
+  devices: string[];
+  channel: Channel;
+};
+const Streams = createContext<Record<string, ReturnType<typeof useFeed>>>({});
+function sourceId(tile: Tile) {
+  return JSON.stringify([
+    tile.mcp,
+    tile.revision,
+    liveChannel(tile.field),
+    tile.device,
+  ]);
+}
+function StreamsFor({
+  groups,
+  children,
+}: {
+  groups: Source[];
+  children: React.ReactNode;
+}) {
+  const parent = useContext(Streams);
+  const [first, ...rest] = groups;
+  const feed = useFeed(
+    first.mcp,
+    first.devices,
+    [first.channel],
+    true,
+    first.revision,
+  );
+  const value = { ...parent };
+  for (const device of first.devices)
+    value[JSON.stringify([first.mcp, first.revision, first.channel, device])] =
+      feed;
+  return (
+    <Streams.Provider value={value}>
+      {rest.length ? (
+        <StreamsFor groups={rest}>{children}</StreamsFor>
+      ) : (
+        children
+      )}
+    </Streams.Provider>
+  );
+}
+function StreamingTile({ tile }: { tile: Tile }) {
+  const shared = useContext(Streams)[sourceId(tile)];
+  const single = useFeed(
+    tile.mcp!,
+    [tile.device!],
+    [liveChannel(tile.field)!],
+    !shared,
+    tile.revision,
+  );
+  const feed = shared ?? single;
+  const frame = feed.frames[tile.device + "/" + liveChannel(tile.field)];
+  const [points, set] = useState<Point[]>([]);
+  useEffect(() => {
+    const n = measurement(frame, tile.field!, tile.port);
+    if (!frame || n === undefined) return;
+    const at = frame.at;
+    set((old) => [
+      ...old
+        .filter((p) => p.at < at && p.at >= at - tile.hours! * hour)
+        .slice(-1799),
+      { at, count: 1, mean: n, min: n, max: n },
+    ]);
+  }, [frame, tile.field, tile.hours, tile.port]);
+  const end = points.at(-1)?.at ?? Date.now();
+  const series = {
+    start: points[0]?.at ?? end,
+    end,
+    points,
+    count: points.length,
+    failed: 0,
+    ports: [],
+  };
+  const t = useLang();
+  return (
+    <div className="pl-live-tile">
+      <FeedStatus {...feed} />
+      {measurement(frame, tile.field!, tile.port) === undefined ? (
+        <p role="status">
+          {t("Waiting for a measurement", "در انتظار اندازه‌گیری")}
+        </p>
+      ) : tile.kind === "heatmap" ? (
+        <Heatmap data={series} tile={tile} />
+      ) : (
+        <MetricView series={series} tile={tile} />
+      )}
+    </div>
+  );
+}
 export function TileBody({ tile }: { tile: Tile }) {
+  return tile.live &&
+    tile.mcp &&
+    tile.device &&
+    tile.revision &&
+    liveChannel(tile.field) ? (
+    <StreamingTile
+      key={JSON.stringify([sourceId(tile), tile.field, tile.port, tile.hours])}
+      tile={tile}
+    />
+  ) : (
+    <HistoryBody tile={tile} />
+  );
+}
+function HistoryBody({ tile }: { tile: Tile }) {
   const t = useLang();
   const [result, set] = useState<Series | Snapshot | { reading: Reading }>(),
     [error, fail] = useState(false);
@@ -510,9 +623,28 @@ function Layout({
   );
 }
 export function BoardCanvas(props: Parameters<typeof Layout>[0]) {
+  const groups: Source[] = [];
+  for (const tile of props.board.tiles) {
+    const { mcp, revision, device } = tile,
+      channel = liveChannel(tile.field);
+    if (!tile.live || !channel || !device || !mcp || !revision) continue;
+    const matches = groups.filter(
+      (g) => g.mcp === mcp && g.revision === revision && g.channel === channel,
+    );
+    if (matches.some((g) => g.devices.includes(device))) continue;
+    const group = matches.find((g) => g.devices.length < 16);
+    if (group) group.devices.push(device);
+    else groups.push({ mcp, revision, devices: [device], channel });
+  }
   return (
     <ReactFlowProvider key={props.board.version}>
-      <Layout {...props} />
+      {groups.length ? (
+        <StreamsFor key={JSON.stringify(groups)} groups={groups}>
+          <Layout {...props} />
+        </StreamsFor>
+      ) : (
+        <Layout {...props} />
+      )}
     </ReactFlowProvider>
   );
 }

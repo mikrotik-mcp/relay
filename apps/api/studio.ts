@@ -1,3 +1,4 @@
+import { liveChannel } from "../../packages/core/pulse";
 import { Hono } from "hono";
 import { z } from "zod";
 import { entries, events, get, turns, uid } from "../../packages/db";
@@ -26,6 +27,7 @@ const tile = z
     revision: id.optional(),
     device: alias.optional(),
     field: z.enum(Object.keys(units) as [Measure, ...Measure[]]).optional(),
+    live: z.boolean().optional(),
     hours: z.number().int().min(1).max(720).optional(),
     port: z.string().max(63).optional(),
     text: z.string().max(24000).optional(),
@@ -35,6 +37,8 @@ const tile = z
   })
   .superRefine((r, c) => {
     if (
+      (r.live &&
+        (!liveChannel(r.field) || !visuals.some((k) => k === r.kind))) ||
       (visuals.some((kind) => kind === r.kind) &&
         (!r.mcp || !r.revision || !r.device || !r.field || !r.hours)) ||
       (r.kind === "evidence" && (!r.ref || !r.run)) ||

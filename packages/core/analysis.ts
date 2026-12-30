@@ -8,6 +8,7 @@ import type { PlanOptions } from "./plan-models";
 import { dashboardTool } from "./dashboard";
 import { privacyFor } from "./governance";
 
+import { localStream } from "./local-stream";
 export async function analyze(
   scope: string,
   provider: string,
@@ -69,6 +70,7 @@ export async function analyze(
       outputPrice: selected.outputPrice,
     }),
   );
+  const inference = localStream(selected);
   try {
     await reserve(scope, limits?.limit ?? 10000, new Date(), {
       attempt,
@@ -77,7 +79,11 @@ export async function analyze(
     });
     const native = !!dashboard && p.key !== planKey;
     const result = streamText({
-      model: model(selected, transport(selected, plan)),
+      model: model(
+        selected,
+        inference?.wrap(transport(selected, plan)) ?? transport(selected, plan),
+      ),
+      timeout: inference?.timeout,
       ...(native
         ? {
             tools: {
@@ -93,7 +99,9 @@ export async function analyze(
       ...settings,
       maxRetries: 0,
       abortSignal: AbortSignal.any([
-        AbortSignal.timeout(p.key === planKey ? 180000 : p.timeoutMs),
+        ...(inference
+          ? []
+          : [AbortSignal.timeout(p.key === planKey ? 180000 : p.timeoutMs)]),
         ...(dashboard ? [dashboard.signal] : []),
       ]),
       system,
@@ -144,6 +152,8 @@ export async function analyze(
       { $set: { "data.state": "failed", "data.ms": Date.now() - started } },
     );
     throw e;
+  } finally {
+    inference?.close();
   }
 }
 

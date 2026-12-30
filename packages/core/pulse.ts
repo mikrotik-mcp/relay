@@ -152,3 +152,30 @@ export function activity(raw: unknown, device: string) {
   if (targets.length && targets.every((d) => d === device))
     return { at: ts, tool, failed: isError, ms: durationMs };
 }
+export function liveChannel(field?: string): Channel | undefined {
+  if (["rx", "tx", "interfaces", "portsUp"].includes(field ?? ""))
+    return "interfaces";
+  if (["cpu", "memory", "uptime"].includes(field ?? "")) return "overview";
+  if (
+    ["recent", "unknown", "disabled", "peers", "ppp", "ipsec"].includes(
+      field ?? "",
+    )
+  )
+    return "vpn";
+}
+export function measurement(
+  frame: Frame | undefined,
+  field: import("./history").Measure,
+  port?: string,
+) {
+  if (!frame || frame.fault || frame.channel !== liveChannel(field)) return;
+  if (!frame.ports) return frame.values?.[field];
+  const ports = frame.ports;
+  if (field === "interfaces") return ports.length;
+  if (field === "portsUp")
+    return ports.filter((p) => p.running && !p.disabled).length;
+  const entries = port ? ports.filter((p) => p.name === port) : ports;
+  const rates = entries.map((p) => (field === "rx" ? p.rxRate : p.txRate));
+  if (rates.length && rates.every((n) => n !== null))
+    return rates.reduce((a, b) => a + b, 0);
+}

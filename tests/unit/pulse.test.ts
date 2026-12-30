@@ -100,3 +100,34 @@ test("never forward unscoped activity, inputs or outputs", () => {
     failed: false,
   });
 });
+import { liveChannel } from "../../packages/core/pulse";
+test("Canvas only follows supported measurements", () => {
+  expect(liveChannel("recent")).toBe("vpn");
+  expect(liveChannel("memory")).toBe("overview");
+  expect(liveChannel("rx")).toBe("interfaces");
+  expect(liveChannel("snapshot")).toBeUndefined();
+});
+import { measurement } from "../../packages/core/pulse";
+test("empty, missing or incomplete port data never appears as zero", () => {
+  const f = {
+    device: "d",
+    channel: "interfaces" as const,
+    at: 1,
+    ports: [
+      {
+        name: "a",
+        running: true,
+        disabled: false,
+        rxRate: 0,
+        txRate: null,
+        rxDrops: null,
+        txDrops: null,
+        rxErrors: null,
+        txErrors: null,
+      },
+    ],
+  };
+  expect(measurement(f, "rx", "b")).toBeUndefined();
+  expect(measurement(f, "rx", "a")).toBe(0);
+  expect(measurement(f, "tx")).toBeUndefined();
+});

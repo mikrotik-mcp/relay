@@ -249,6 +249,7 @@ export function Meter({
         w: 520,
         h: 390,
         field: "rx",
+        live: true,
         hours: 1,
         port,
         mcp,

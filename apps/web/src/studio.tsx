@@ -3,6 +3,8 @@ import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button, useLang, type Row } from "./ui";
 import { ToolArt } from "./ops/visuals";
 import { Maximize2, Minimize2, PanelsRightBottom, X } from "lucide-react";
+import { FieldCheckbox } from "@/components/ui/field-checkbox";
+import { liveChannel } from "../../../packages/core/pulse";
 import { BoardCanvas, TileBody, type Tile, type Board } from "./studio-board";
 import { Branches, Council, Inspector } from "./studio-chat";
 import type { Provider } from "./provider-choice";
@@ -68,6 +70,7 @@ export default function Studio({
   const [router, pick] = useState(
     server?.devices.includes(device) ? device : (server?.devices[0] ?? ""),
   );
+  const [follow, setFollow] = useState(false);
   const [question, write] = useState(row?.input ?? "");
   function fresh(): Tile {
     const i = board?.tiles.length ?? 0;
@@ -218,6 +221,7 @@ export default function Studio({
             const next = event.widgets.map(
               ({ title, field, kind, hours, port, device, ref }) => ({
                 ...fresh(),
+                live: follow && !!liveChannel(field),
                 mcp: selected.key,
                 revision: selected.revision,
                 device,
@@ -355,7 +359,15 @@ export default function Studio({
             ? { mcp, revision, device, ref }
             : kind === "message" || kind === "evidence"
               ? { run, ref, side }
-              : { mcp, revision, device, field, hours, port }),
+              : {
+                  mcp,
+                  revision,
+                  device,
+                  field,
+                  hours,
+                  port,
+                  live: raw.live && !!liveChannel(field),
+                }),
       };
       const found = tiles.findIndex((n) => n.id === id);
       if (found !== -1) tiles[found] = tile;
@@ -578,8 +590,11 @@ export default function Studio({
               }}
             />
           ) : (
-            <div className={standalone?"st-box op-intro op-board":"st-box"} data-group="workspace">
-              {standalone&&<ToolArt icon={PanelsRightBottom}/>}
+            <div
+              className={standalone ? "st-box op-intro op-board" : "st-box"}
+              data-group="workspace"
+            >
+              {standalone && <ToolArt icon={PanelsRightBottom} />}
               <b>{t("Start a monitoring board", "ساخت بوم پایش")}</b>
               <p>
                 {t(
@@ -599,6 +614,14 @@ export default function Studio({
                 {t("Describe your dashboard", "داشبورد دلخواهت را توصیف کن")}
               </strong>
               <div className="st-model">{modelMenu}</div>
+              <FieldCheckbox
+                checked={follow}
+                onChange={(e) => setFollow(e.target.checked)}
+                label={t(
+                  "Stream supported metrics",
+                  "دریافت زندهٔ شاخص‌های پشتیبانی‌شده",
+                )}
+              />
               {!canGenerate && (
                 <small>
                   {t(
@@ -745,6 +768,13 @@ export default function Studio({
                       options={(selected?.devices ?? []).map((d) => [d, d])}
                       onChange={(device) => patch({ device, port: "" })}
                     />
+                    {liveChannel(item.field) && (
+                      <FieldCheckbox
+                        checked={!!item.live}
+                        onChange={(e) => patch({ live: e.target.checked })}
+                        label={t("Live while viewing", "پخش زنده هنگام مشاهده")}
+                      />
+                    )}
                     <small>
                       {t("Metric and time window", "شاخص و بازهٔ زمانی")}
                     </small>
