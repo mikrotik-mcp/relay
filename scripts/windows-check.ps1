@@ -29,7 +29,7 @@ function docker {
 
 if (Test-Path -LiteralPath $root) { throw 'Test directory already in use.' }
 try {
-    $output = & $controller install 0.8.0 6>&1 | Out-String -Width 512
+    $output = & $controller install 0.8.1 6>&1 | Out-String -Width 512
     if ($output -notmatch 'Dashboard\s+http://localhost:4495' -or $output -notmatch 'Username\s+owner') { throw 'Missing sign-in details.' }
     if ([Console]::IsOutputRedirected -and ($output -notmatch 'See OWNER_PASSWORD in' -or $output -match 'Password\s+[0-9a-f]{64}')) { throw 'Unexpected redirected password output.' }
     if ($env:MASTER_KEY -ne 'must-be-restored') { throw 'Shell environment changed.' }
