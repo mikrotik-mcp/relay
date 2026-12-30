@@ -1,7 +1,7 @@
+import "./browser-validation";
 import { LiveCenter } from "./live-center";
 import { Radio as LiveIcon } from "lucide-react";
 import { ChatPulse } from "./pulse";
-import "./browser-validation";
 import {Rating} from "./ops/learning"
 import {OperationsDesk,operationCatalog} from "./ops/desk";
 import {ListChecks} from "lucide-react";
