@@ -1,3 +1,5 @@
+import { LiveCenter } from "./live-center";
+import { Radio as LiveIcon } from "lucide-react";
 import { ChatPulse } from "./pulse";
 import "./browser-validation";
 import {Rating} from "./ops/learning"
@@ -839,6 +841,7 @@ function App() {
   const links = [
     ["chat", Bot, t("Chat", "گفت‌وگو")],
     ["dashboard", LayoutDashboard, t("Overview", "نمای شبکه")],
+    ["live", LiveIcon, t("Live network","شبکهٔ زنده")],
     ["network", History, t("Network history", "تاریخچهٔ شبکه")],
     ["board", PanelsRightBottom, t("Canvas", "بوم")],
     ["devices", Router, t("Devices", "روترها")],
@@ -1852,12 +1855,12 @@ function App() {
                   <Plus />
                 </B>
               )}
-              {["dashboard", "network"].includes(section) && (
+              {["dashboard", "network", "live"].includes(section) && (
                 <B variant="ghost" className="open-operations" onClick={() => go("operations")}>
                   <ListChecks />{t("All tools", "همهٔ ابزارها")}
                 </B>
               )}
-              {["dashboard", "network"].includes(section) &&
+              {["dashboard", "network", "live"].includes(section) &&
                 servers.length > 0 && (
                   <Pick
                     value={mcp}
@@ -2635,10 +2638,12 @@ function App() {
               studioPane
             ) : section === "apps" ? (
               <Apps {...{ state, reload, go, branch }} id={key} />
-            ) : ["dashboard", "network"].includes(section) ? (
+            ) : ["dashboard", "network", "live"].includes(section) ? (
               <ScrollArea className="page dashboard-page">
                 {!devices.length ? (
                   <McpStart {...{ state, reload, go }} />
+                ) : section === "live" ? (
+                  <LiveCenter key={mcp} mcp={mcp} revision={servers.find(s=>s.key===mcp)!.revision} devices={devices} initial={device} setup={()=>go("apps",mcp)}/>
                 ) : section === "network" ? (
                   <Network
                     key={mcp}

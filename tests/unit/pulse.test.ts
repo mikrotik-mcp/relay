@@ -81,3 +81,22 @@ test("no fabricated cold rate or double counting across tunnel and parent", () =
     mean: 6,
   });
 });
+import { activity } from "../../packages/core/pulse";
+test("never forward unscoped activity, inputs or outputs", () => {
+  const f = {
+    tool: "read",
+    ts: 1,
+    durationMs: 3,
+    isError: false,
+    input: { device: "allowed", token: "test" },
+    output: "private",
+  };
+  expect(activity(f, "other")).toBeUndefined();
+  expect(activity({ ...f, input: {} }, "allowed")).toBeUndefined();
+  expect(activity(f, "allowed")).toEqual({
+    tool: "read",
+    at: 1,
+    ms: 3,
+    failed: false,
+  });
+});

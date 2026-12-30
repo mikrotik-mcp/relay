@@ -1,0 +1,299 @@
+import { useEffect, useState } from "react";
+import { Radio, Pause, Play } from "lucide-react";
+import { FieldSelect } from "@/components/ui/field-select";
+import { api, useLang } from "./ui";
+import { Meter, FeedStatus, useFeed, rate } from "./pulse";
+import type { Channel, Frame } from "../../../packages/core/pulse";
+import { units, type Measure } from "../../../packages/core/history";
+export function LiveCenter({
+  mcp,
+  devices,
+  initial,
+  setup,
+  revision,
+}: {
+  mcp: string;
+  revision: string;
+  devices: string[];
+  initial: string;
+  setup: () => void;
+}) {
+  const t = useLang(),
+    [selection, select] = useState(
+      devices.length <= 16 ? "" : initial || devices[0],
+    ),
+    [tab, show] = useState("overview"),
+    [paused, pause] = useState(false);
+  const tabs = [
+    ["overview", t("Overview", "نمای کلی")],
+    ["interfaces", t("Interfaces", "رابط‌ها")],
+    ["clients", t("Clients", "کلاینت‌ها")],
+    ["vpn", t("VPN", "وی‌پی‌ان")],
+    ["events", t("Events", "رویدادها")],
+    ["activity", t("Activity", "فعالیت ابزارها")],
+    ["connections", t("Connections", "اتصال‌ها")],
+  ];
+  const targets = selection ? [selection] : devices.slice(0, 16);
+  const channels: Channel[] =
+    tab === "overview"
+      ? ["overview", "interfaces"]
+      : tab === "events"
+        ? ["interfaces"]
+        : [tab as Channel];
+  const { frames, status, reconnect } = useFeed(
+    mcp,
+    targets,
+    channels,
+    !paused,
+  );
+  return (
+    <main className="pl pl-center">
+      <div className="pl-line">
+        <h1>
+          <Radio />
+          {t("Live network", "شبکهٔ زنده")}
+        </h1>
+        <div className="pl-actions">
+          <FeedStatus {...{ status, reconnect }} />
+          <FieldSelect
+            label={t("Routers", "روترها")}
+            value={selection}
+            onChange={select}
+            options={[
+              ...(devices.length <= 16
+                ? [["", t("All routers", "همه روترها")] as [string, string]]
+                : []),
+              ...devices.map((d) => [d, d] as [string, string]),
+            ]}
+          />
+          <button onClick={() => pause(!paused)}>
+            {paused ? <Play /> : <Pause />}
+            {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+          </button>
+          <button onClick={setup}>{t("Settings", "تنظیمات")}</button>
+        </div>
+      </div>
+      <nav className="pl-actions">
+        {tabs.map(([id, label]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => show(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {status !== "disabled" && (
+        <div className="pl-grid">
+          {targets.map((device) => {
+            const frame = frames[device + "/" + channels[0]],
+              traffic = frames[device + "/interfaces"];
+            return (
+              <section className="pl" key={device}>
+                {tab !== "interfaces" && (
+                  <div className="pl-meter">
+                    <div className="pl-line">
+                      <bdi>{device}</bdi>
+                      <small>
+                        {frame?.fault
+                          ? t(
+                              "Unavailable · retrying",
+                              "در دسترس نیست، تلاش دوباره",
+                            )
+                          : frame
+                            ? new Date(frame.at).toLocaleTimeString()
+                            : t("Waiting for data", "منتظر داده")}
+                      </small>
+                    </div>
+                    {frame?.values && <Values values={frame.values} />}
+                    {tab === "events" && <LinkChanges frame={traffic} />}
+                    {tab === "clients" && frame?.clients && (
+                      <Clients
+                        {...{ device, mcp, paused }}
+                        clients={frame.clients}
+                      />
+                    )}
+                    {frame?.events && (
+                      <div className="pl-list">
+                        {!frame.events.length &&
+                          t(
+                            "Waiting for scoped tool activity",
+                            "در انتظار فعالیت ابزار روی این روتر",
+                          )}
+                        {frame.events.map((e, i) => (
+                          <div className="pl-line" key={i}>
+                            <small>{new Date(e.at).toLocaleTimeString()}</small>
+                            <bdi>{e.tool}</bdi>
+                            <span>
+                              {e.failed ? "×" : "✓"} {e.ms} ms
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {["interfaces", "overview"].includes(tab) && (
+                  <Meter
+                    {...{ mcp, device }}
+                    revision={revision}
+                    frame={traffic}
+                  />
+                )}
+                {tab === "interfaces" && traffic?.ports && (
+                  <div className="pl-list">
+                    {traffic.ports.map((p) => (
+                      <div key={p.name} className="pl-line" dir="ltr">
+                        <span>
+                          {p.running ? "●" : "○"} {p.name}
+                        </span>
+                        <small>
+                          ↓ {rate(p.rxRate ?? undefined)} ↑{" "}
+                          {rate(p.txRate ?? undefined)}
+                        </small>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </main>
+  );
+}
+export function Values({ values }: { values: NonNullable<Frame["values"]> }) {
+  const t = useLang();
+  const labels: Record<string, string> = {
+    cpu: "CPU",
+    memory: "RAM",
+    uptime: t("Uptime", "زمان روشن"),
+    recent: t("Recent handshakes", "دست‌دهی اخیر"),
+    peers: "WireGuard",
+    ppp: "PPP",
+    ipsec: "IPsec",
+    unknown: t("Unknown", "نامشخص"),
+    disabled: t("Disabled", "غیرفعال"),
+    ipv4: "IPv4",
+    ipv6: "IPv6",
+  };
+  return (
+    <div className="pl-values">
+      {Object.entries(values).map(([field, v]) => (
+        <div key={field}>
+          <small>{labels[field] ?? field}</small>
+          <strong dir="ltr">
+            {field === "uptime"
+              ? Math.floor(v / 86400) +
+                "d " +
+                new Date(v * 1000).toISOString().slice(11, 19)
+              : Number(v.toFixed(1)) + (units[field as Measure] ?? "")}
+          </strong>
+          {units[field as Measure] === "%" && <progress value={v} max={100} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+function LinkChanges({ frame }: { frame?: Frame }) {
+  const t = useLang(),
+    [prev, set] = useState<Frame>(),
+    [items, write] = useState<string[]>([]);
+  useEffect(() => {
+    if (!frame?.ports) return;
+    const updates = frame.ports.flatMap((p) => {
+      const old = prev?.ports?.find((v) => v.name === p.name);
+      return old && old.running !== p.running
+        ? [
+            new Date(frame.at).toLocaleTimeString() +
+              " · " +
+              p.name +
+              " " +
+              (p.running ? "↑" : "↓"),
+          ]
+        : [];
+    });
+    if (updates.length) write((a) => [...updates, ...a].slice(0, 100));
+    set(frame);
+  }, [frame]);
+  return (
+    <div className="pl-list">
+      {items.length
+        ? items.map((e, i) => <div key={i}>{e}</div>)
+        : t("Watching for link changes", "در انتظار تغییر وضعیت لینک‌ها")}
+    </div>
+  );
+}
+function Clients({
+  clients,
+  mcp,
+  device,
+  paused,
+}: {
+  clients: NonNullable<Frame["clients"]>;
+  mcp: string;
+  device: string;
+  paused: boolean;
+}) {
+  const t = useLang(),
+    [ip, choose] = useState(""),
+    [text, say] = useState("");
+  useEffect(() => {
+    if (!ip || paused) return;
+    let done = false,
+      timer: ReturnType<typeof setTimeout>;
+    async function read() {
+      try {
+        const r = await api(
+          "pulse/" + mcp + "/client?" + new URLSearchParams({ device, ip }),
+        );
+        if (!done)
+          say(
+            r.source === "queue"
+              ? "↓ " + rate(r.rxBitsPerSec) + " ↑ " + rate(r.txBitsPerSec)
+              : t("No existing queue rate", "نرخ صف موجود نیست"),
+          );
+      } catch {
+        if (!done) say(t("Unavailable", "ناموجود"));
+      }
+      if (!done) timer = setTimeout(read, 5000);
+    }
+    void read();
+    return () => {
+      done = true;
+      clearTimeout(timer);
+    };
+  }, [mcp, ip, device, paused]);
+  return (
+    <>
+      <small>
+        {clients.length} ·{" "}
+        {t(
+          "Select a client to read its queue",
+          "برای مشاهدهٔ نرخ صف یک دستگاه انتخاب کنید",
+        )}
+      </small>
+      {ip && (
+        <bdi>
+          {ip} · {text}
+        </bdi>
+      )}
+      <div className="pl-list">
+        {clients.map((row, i) => (
+          <button
+            aria-pressed={ip === row.ip}
+            disabled={!row.ip}
+            key={i}
+            onClick={() => {
+              choose(row.ip === ip ? "" : row.ip);
+              say("");
+            }}
+          >
+            <bdi>{row.host || row.ip}</bdi>{" "}
+            <small>
+              {row.host && row.ip} {row.status}
+            </small>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

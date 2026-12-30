@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { measure, type Sample } from "../../packages/core/history";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -16,6 +18,7 @@ import {
   channels,
   decodeEvents,
   defaults,
+  activity,
   interfaces,
   share,
   streamSettings,
@@ -160,6 +163,98 @@ async function pump(
   send: (f: Frame) => void,
   signal: AbortSignal,
 ) {
+  if (channel === "activity") {
+    const res = await request(cfg, "/api/sse", signal);
+    if (!res.ok || !res.body) throw Error("events");
+    const events: NonNullable<Frame["events"]> = [];
+    for await (const e of decodeEvents(res.body)) {
+      if (e.event === "hello")
+        send({ channel, device, at: Date.now(), events: [] });
+      if (e.event !== "tool") continue;
+      const raw = JSON.parse(e.data);
+      if (typeof raw.input === "string") {
+        try {
+          raw.input = JSON.parse(raw.input);
+        } catch {
+          continue;
+        }
+      }
+      const match = activity(raw, device);
+      if (match) {
+        events.unshift(match);
+        events.length = Math.min(60, events.length);
+        send({ device, channel, at: Date.now(), events: [...events] });
+      }
+    }
+    return;
+  }
+  if (channel !== "interfaces") {
+    while (!signal.aborted) {
+      const timed = AbortSignal.any([signal, AbortSignal.timeout(p.timeoutMs)]);
+      if (channel === "clients") {
+        const res = await request(
+          cfg,
+          "/api/clients?device=" + encodeURIComponent(device),
+          timed,
+        );
+        if (!res.ok) throw Error("clients");
+        const clients = z
+          .array(
+            z.object({
+              ip: z.string().max(64),
+              host: z.string().max(256),
+              status: z.string().max(80),
+            }),
+          )
+          .max(5000)
+          .parse((await res.json()).devices);
+        send({ channel, device, at: Date.now(), clients });
+      } else {
+        const session = await connectForRead(p, timed);
+        try {
+          const sample: Sample = {
+            id: uid(),
+            source: "manual",
+            at: Date.now(),
+            errors: [],
+            times: {},
+            values: {},
+          };
+          const values: NonNullable<Frame["values"]> = sample.values;
+          if (channel === "connections") {
+            for (const name of ["ipv4", "ipv6"] as const) {
+              const n = await session
+                .connectionCount(device, name === "ipv6")
+                .catch(() => undefined);
+              if (n !== undefined) values[name] = n;
+            }
+          } else {
+            const tools =
+              channel === "overview"
+                ? ["get_system_resources"]
+                : [
+                    "list_wireguard_peers",
+                    "get_ppp_active",
+                    "get_ipsec_active_peers",
+                  ];
+            for (const name of tools) {
+              const reading = await session
+                .observe(name, device)
+                .catch(() => null);
+              if (reading) measure(sample, reading);
+            }
+          }
+          if (!Object.keys(values).length) throw Error("no readings");
+          send({ device, channel, at: Date.now(), values });
+        } finally {
+          await session.close();
+        }
+      }
+      await delay(10000, undefined, { signal });
+    }
+    return;
+  }
+
   if (channel === "interfaces") {
     const stop = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -290,4 +385,34 @@ pulse.get("/:key/feed", async (c) => {
       stop();
     }
   });
+});
+
+pulse.get("/:key/client", async (c) => {
+  const scope = c.get("scope"),
+    { p, cfg } = await load(scope, c.req.param("key"));
+  const device = alias.parse(c.req.query("device")),
+    ip = z.ipv4().parse(c.req.query("ip"));
+  const signal = AbortSignal.any([
+    c.req.raw.signal,
+    AbortSignal.timeout(p.timeoutMs),
+  ]);
+  if (!(await allowed(p, signal)).includes(device)) return c.body(null, 403);
+  // Only inspect existing queues. Bulk sampling can reset accounting counters.
+  const r = await request(
+    await clear(cfg, scope, p),
+    "/api/clients/traffic?" + new URLSearchParams({ device, ip }),
+    signal,
+  );
+  if (!r.ok || (await load(scope, p.key)).cfg.version !== cfg.version)
+    throw Error("access");
+  return c.json(
+    z
+      .object({
+        ip: z.literal(ip),
+        source: z.enum(["none", "queue"]),
+        rxBitsPerSec: z.number(),
+        txBitsPerSec: z.number(),
+      })
+      .parse(await r.json()),
+  );
 });

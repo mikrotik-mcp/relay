@@ -238,6 +238,8 @@ export async function openSession(
         ![
           ...reads,
           ...controlled,
+          "list_firewall_connections",
+          "list_ipv6_firewall_connections",
           ...memoryTools,
           write,
           "get_access_scope",
@@ -541,6 +543,14 @@ export async function openSession(
     }
     return {
       devices,
+      async connectionCount(device: string, ipv6: boolean) {
+        const name = ipv6 ? "list_ipv6_firewall_connections" : "list_firewall_connections";
+        const {args} = await plan(name,device);
+        const result = await invoke(name,{...args,count_only:true});
+        const match = /^FIREWALL CONNECTIONS COUNT: (\d+)\s*$/m.exec(result.text);
+        if (!match) throw Error("count");
+        return Number(match[1]);
+      },
       async vpnDetails(
         device: string,
         from: string | null,

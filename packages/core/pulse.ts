@@ -1,5 +1,12 @@
 import { z } from "zod";
-export const channels = ["interfaces"] as const;
+export const channels = [
+  "interfaces",
+  "overview",
+  "clients",
+  "vpn",
+  "activity",
+  "connections",
+] as const;
 export type Channel = (typeof channels)[number];
 export const streamSettings = z.strictObject({
   enabled: z.boolean(),
@@ -36,6 +43,11 @@ export type Frame = {
   at: number;
   channel: Channel;
   ports?: Port[];
+  values?: Partial<
+    Record<import("./history").Measure | "ipv4" | "ipv6", number>
+  >;
+  clients?: { ip: string; host: string; status: string }[];
+  events?: { at: number; tool: string; failed: boolean; ms: number }[];
   fault?: boolean;
 };
 export function interfaces(input: unknown, device: string): Frame {
@@ -120,4 +132,23 @@ export function stats(points: RatePoint[]) {
     peak: Math.max(...total),
     mean: total.reduce((a, b) => a + b) / points.length,
   };
+}
+export function activity(raw: unknown, device: string) {
+  const event = z
+    .object({
+      ts: z.number(),
+      tool: z.string().regex(/^[\w.-]{1,120}$/),
+      durationMs: z.number().nonnegative(),
+      isError: z.boolean(),
+      input: z.object({
+        device: z.string().optional(),
+        arguments: z.object({ device: z.string().optional() }).optional(),
+      }),
+    })
+    .safeParse(raw);
+  if (!event.success) return;
+  const { ts, tool, durationMs, isError, input } = event.data;
+  const targets = [input.device, input.arguments?.device].filter(Boolean);
+  if (targets.length && targets.every((d) => d === device))
+    return { at: ts, tool, failed: isError, ms: durationMs };
 }
