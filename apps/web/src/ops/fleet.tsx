@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { Router } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button as B, useLang, type State } from "../ui";
@@ -47,42 +49,53 @@ export function Fleet({
   const t = useLang();
   if (!server)
     return (
-      <p>
-        {t(
+      <ToolNotice
+        icon={Router}
+        title={t(
           "Connect a router in Apps first.",
           "ابتدا در برنامه‌ها یک روتر وصل کنید.",
         )}
-      </p>
+      >
+        <a href="/apps">{t("Open Apps", "باز کردن برنامه‌ها")}</a>
+      </ToolNotice>
     );
   const limit = single ? 1 : 8,
     devices = server.devices.slice(start, start + limit);
   return (
     <>
       <div className="op-controls">
-        <FieldSelect
-          label="MCP"
-          options={servers.map((s) => [s.key, s.name])}
-          value={server.key}
-          onChange={(v) => {
-            page(0);
-            set(v);
-          }}
-        />
-        <FieldSelect
-          label={t("Routers", "روترها")}
-          value={String(start)}
-          options={server.devices.flatMap((d, i) =>
-            i % limit
-              ? []
-              : [
-                  [
-                    String(i),
-                    single ? d : server.devices.slice(i, i + limit).join(" · "),
-                  ] as [string, string],
-                ],
-          )}
-          onChange={(v) => page(Number(v))}
-        />
+        <div className="op-scope">
+          <small>MCP</small>
+          <FieldSelect
+            label="MCP"
+            options={servers.map((s) => [s.key, s.name])}
+            value={server.key}
+            onChange={(v) => {
+              page(0);
+              set(v);
+            }}
+          />
+        </div>
+        <div className="op-scope">
+          <small>{t("Routers", "روترها")}</small>
+          <FieldSelect
+            label={t("Routers", "روترها")}
+            value={String(start)}
+            options={server.devices.flatMap((d, i) =>
+              i % limit
+                ? []
+                : [
+                    [
+                      String(i),
+                      single
+                        ? d
+                        : server.devices.slice(i, i + limit).join(" · "),
+                    ] as [string, string],
+                  ],
+            )}
+            onChange={(v) => page(Number(v))}
+          />
+        </div>
       </div>
       <Load
         key={JSON.stringify([server.key, server.revision, devices, hours])}

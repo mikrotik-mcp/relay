@@ -92,7 +92,7 @@ function Directory() {
             <span style={{ color: org.color }}>● </span>
             {org.name}
           </h3>
-          <div className="op-facts">
+          <div className="op-bill">
             <span>
               {org.month} · {org.requests} / {org.limit}
             </span>
@@ -109,8 +109,15 @@ function Directory() {
               {t("Statement CSV", "صورت‌حساب CSV")}
             </B>
           </div>
+          {org.limit > 0 && (
+            <progress
+              aria-label={t("Monthly requests", "درخواست‌های ماهانه")}
+              value={org.requests}
+              max={org.limit}
+            />
+          )}
           {org.members.map((m) => (
-            <p key={m.login}>
+            <p className="op-member" key={m.login} data-ok={m.active}>
               {m.login} · {m.role} ·{" "}
               {m.active ? t("Active", "فعال") : t("Disabled", "غیرفعال")}
             </p>

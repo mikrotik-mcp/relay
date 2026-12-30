@@ -101,19 +101,22 @@ export function Team(props: DeskProps) {
                 value={budget}
                 onChange={limit}
               />
-              {roles.slice(0, count).map((role, i) => (
-                <div key={role}>
-                  <FieldSelect
-                    label={role}
-                    options={models.map((m) => [m.key, m.name])}
-                    value={selected[i]}
-                    onChange={(v) =>
-                      set((old) => old.map((x, j) => (j === i ? v : x)))
-                    }
-                  />
-                  <small>{permissions[role].join(" · ")}</small>
-                </div>
-              ))}
+              <div className="op-specialists">
+                {roles.slice(0, count).map((role, i) => (
+                  <div key={role}>
+                    <bdi>{role}</bdi>
+                    <FieldSelect
+                      label={role}
+                      options={models.map((m) => [m.key, m.name])}
+                      value={selected[i]}
+                      onChange={(v) =>
+                        set((old) => old.map((x, j) => (j === i ? v : x)))
+                      }
+                    />
+                    <small>{permissions[role].join(" · ")}</small>
+                  </div>
+                ))}
+              </div>
               <small>
                 {devices.map((d, i) => "#" + (i + 1) + " " + d).join(" · ")}
                 <br />

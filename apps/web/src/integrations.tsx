@@ -1,3 +1,4 @@
+import { Cable,Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Router } from "lucide-react";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
@@ -333,6 +334,11 @@ export default function Integrations({ state, initial }: { state: State; initial
       )}
       {message && <p role="status">{message}</p>}
       <div className="sheet stack">
+        {(kind==="api"||kind==="telegram")&&<div className="op-strip" data-group="reports">
+          <span className="op-symbol">{kind==="telegram"?<Send/>:<Cable/>}</span>
+          <div><strong>{kind==="telegram"?t("Telegram assistant","دستیار تلگرام"):t("API & SDKs","رابط برنامه‌نویسی و SDK")}</strong>
+          <p>{kind==="telegram"?t("Choose the routers, then enter your Telegram user ID and bot token.","روترها را انتخاب و شناسهٔ کاربری تلگرام و توکن ربات را وارد کنید."):t("Select which routers this connection can read from.","روترهای مجاز برای خواندن از این اتصال را انتخاب کنید.")}</p></div>
+        </div>}
         <Select
           label={t("Integration", "یکپارچه‌سازی")}
           options={Object.entries(types)}

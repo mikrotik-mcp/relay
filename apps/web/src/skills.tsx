@@ -1,3 +1,4 @@
+import { LibraryBig } from "lucide-react";
 import {
   parseSkill,
   skillFile,
@@ -360,8 +361,8 @@ export function Skills({
           </DialogContent>
         </Dialog>
       )}
-      <div className="row skill-intro">
-        <p>
+      <div className="row skill-intro op-strip" data-group="workspace">
+        <span className="op-symbol"><LibraryBig/></span><p>
           {t(
             "Install a skill, then select it for one chat message. Each skill runs only the listed reads on your selected routers.",
             "مهارت را نصب و برای یک پیام چت انتخاب کنید. هر مهارت فقط ابزارهای خواندنی فهرست‌شده را روی روترهای انتخابی اجرا می‌کند.",

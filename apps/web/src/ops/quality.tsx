@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { RadioTower } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -105,12 +107,20 @@ function Summary({
           </output>
         )}
         {!data.size && !busy && (
-          <p>
-            {t(
+          <ToolNotice
+            icon={RadioTower}
+            title={t(
               "No measured RTT or probe results.",
               "زمان پاسخ یا سنجشی ثبت نشده است.",
             )}
-          </p>
+          >
+            {canEdit
+              ? t(
+                  "Import probe results above to chart the last 24 hours.",
+                  "برای رسم نمودار ۲۴ ساعت اخیر، نتایج سنجش را وارد کنید.",
+                )
+              : null}
+          </ToolNotice>
         )}
       </section>
       {Array.from(data, ([name, items]) => {

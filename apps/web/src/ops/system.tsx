@@ -93,7 +93,7 @@ export function SystemHealth({ state }: DeskProps) {
               ["Redis", s.redis],
               ["Worker", worker],
             ].map(([label, ok]) => (
-              <div key={String(label)}>
+              <div key={String(label)} data-ok={ok}>
                 <small>{label}</small>
                 <strong>
                   {ok
@@ -166,7 +166,7 @@ function Probe({ id, name }: { id: string; name: string }) {
     [result, set] = useState(""),
     [busy, lock] = useState(false);
   return (
-    <div className="row flex-wrap">
+    <div className="row flex-wrap op-probe">
       <bdi>{name}</bdi>
       <B
         variant="outline"

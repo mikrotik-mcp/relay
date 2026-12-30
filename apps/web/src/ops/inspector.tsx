@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { Braces } from "lucide-react";
 import { useState } from "react";
 import { api, Button as B, useLang, Input } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -35,6 +37,8 @@ export function Inspector({ state, mcp, go }: DeskProps) {
             if (!busy) {
               pick(v);
               set(undefined);
+              say(false);
+              type("");
             }
           }}
         />
@@ -65,36 +69,81 @@ export function Inspector({ state, mcp, go }: DeskProps) {
       {error && (
         <output role="alert">{t("Inspection failed", "خطای بررسی")}</output>
       )}
+      {!data && !error && (
+        <ToolNotice
+          icon={Braces}
+          title={
+            busy
+              ? t("Inspecting…", "در حال بررسی…")
+              : t(
+                  "Select Inspect catalog to load the server’s tools.",
+                  "برای دیدن ابزارهای سرور، «بررسی فهرست» را انتخاب کنید.",
+                )
+          }
+        />
+      )}
       {data && (
         <section className="op-panel">
-          <h3>
+          <h3 dir="ltr">
             {data.name} · {data.version} · {data.ms} ms
           </h3>
-          {data.diff &&
-            Object.entries(data.diff).map(([k, v]) => (
-              <p key={k}>
-                {k} · {v.join(", ") || "—"}
-              </p>
+          <div className="op-kpis">
+            {[
+              [t("Tools", "ابزارها"), data.schemas.length],
+              [t("Resources", "منابع"), data.resources.length],
+              [t("Prompts", "پرامپت‌ها"), data.prompts.length],
+            ].map(([label, count]) => (
+              <div key={label}>
+                <small>{label}</small>
+                <strong>{count}</strong>
+              </div>
             ))}
+          </div>
+          {data.diff && (
+            <dl className="op-facts">
+              {(["added", "removed", "changed"] as const).map((key, i) => (
+                <div key={key}>
+                  <dt>
+                    {
+                      [
+                        t("Added", "افزوده‌شده"),
+                        t("Removed", "حذف‌شده"),
+                        t("Changed", "تغییریافته"),
+                      ][i]
+                    }
+                  </dt>
+                  <dd dir="ltr">{data.diff![key].join(", ") || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <Input
             label={t("Filter tools", "فیلتر ابزارها")}
             value={query}
             onChange={type}
           />
           {data.schemas
-            .filter((x) => x.name.toLowerCase().includes(query.toLowerCase()))
+            .filter((x) =>
+              x.name.toLowerCase().includes(query.trim().toLowerCase()),
+            )
             .map((x) => (
               <details key={x.name}>
                 <summary>
-                  {x.name} · {x.fields.length}
+                  <bdi>{x.name}</bdi> · {x.fields.length}
                 </summary>
                 <pre dir="ltr" style={{ whiteSpace: "pre-wrap" }}>
                   {JSON.stringify(x.fields, null, 2)}
                 </pre>
               </details>
             ))}
-          <p>Resources · {data.resources.join(", ") || "—"}</p>
-          <p>Prompts · {data.prompts.join(", ") || "—"}</p>
+          <p>
+            {t("Resources", "منابع")} ·{" "}
+            <bdi dir="ltr">{data.resources.join(", ") || "—"}</bdi>
+          </p>
+          <p>
+            {t("Prompts", "پرامپت‌ها")} ·{" "}
+            <bdi dir="ltr">{data.prompts.join(", ") || "—"}</bdi>
+          </p>
         </section>
       )}
     </div>

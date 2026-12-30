@@ -56,12 +56,11 @@ function LogView({
     };
   }, [handle]);
   const groups = cluster(lines, search);
-  const records = groups
-    .slice(0, 56)
-    .map(([pattern, count], i) => ({
-      source: "S" + (i + 9),
-      value: JSON.stringify({ pattern, ...count }),
-    }));
+  const peak = Math.max(1, ...groups.map(([, g]) => g.count));
+  const records = groups.slice(0, 56).map(([pattern, count], i) => ({
+    source: "S" + (i + 9),
+    value: JSON.stringify({ pattern, ...count }),
+  }));
   return (
     <div className="op-stack">
       <section className="op-panel">
@@ -117,10 +116,11 @@ function LogView({
           value={search}
           onChange={filter}
         />
-        <dl className="op-facts">
+        <dl className="op-facts op-events">
           {groups.map(([name, v]) => (
             <div key={name}>
               <dt>{name}</dt>
+              <progress aria-label={name} value={v.count} max={peak} />
               <dd dir="ltr">
                 {v.first ?? "—"} → {v.last ?? "—"} · ×{v.count}
               </dd>

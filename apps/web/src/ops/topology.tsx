@@ -1,3 +1,4 @@
+import { MessagesSquare, Network } from "lucide-react";
 import { useState } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
 import type { DeskProps } from "./desk";
@@ -28,8 +29,16 @@ export function Topology({ state, mcp, target, go }: DeskProps) {
           }}
         />
         <B onClick={() => target(s.key, device)}>
+          <MessagesSquare />
           {t("Chat", "گفت‌وگو")} · {device}
         </B>
+      </div>
+      <div className="op-map-label">
+        <Network size={17} />
+        <bdi>{s.name}</bdi>
+        <span>
+          {t("Routers", "روترها")} · {s.devices.length}
+        </span>
       </div>
       <MapPanel
         key={s.key + s.revision}

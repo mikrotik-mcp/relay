@@ -58,6 +58,39 @@ test("explorer runs a scoped read", async ({ page }) => {
   await desk.getByRole("button", { name: "Routing", exact: true }).click();
   await expect(desk.getByText("list_ipv6_routes")).toBeVisible();
 });
+test("explorer flags missing measurements and replay never promises a live refresh", async ({
+  page,
+}) => {
+  await page.route("**/api/ops/frames", async (route) => {
+    const { devices } = route.request().postDataJSON();
+    await route.fulfill({
+      json: devices.map((device: string) => ({
+        device,
+        older: false,
+        frames: [
+          {
+            id: "partial",
+            at: Date.now() - 10000,
+            source: "manual",
+            values: { cpu: 0 },
+            ports: [],
+            times: {},
+            errors: ["get_ppp_active"],
+            omitted: 2,
+          },
+        ],
+      })),
+    });
+  });
+  await page.goto("/operations/explorer");
+  const status = page.locator(".op-partial");
+  await expect(status).toContainText("get_ppp_active");
+  await expect(status).toContainText("2 active interfaces");
+  await expect(page.locator(".op-kpis strong").first()).toHaveText("0 %");
+  await page.goto("/operations/timeline");
+  await expect(page.locator(".nt-map")).toContainText("Historical snapshot");
+  await expect(page.locator(".nt-map")).not.toContainText("refresh every 30 s");
+});
 test("explorer matches recorded interfaces for each router", async ({
   page,
 }) => {
@@ -302,6 +335,91 @@ test("recorded fleet operations pages render without script errors", async ({
   }
   expect(errors).toEqual([]);
 });
+test("the tool directory remembers pins and view, and supports keyboard search", async ({
+  page,
+}) => {
+  await page.goto("/operations");
+  const home = page.locator(".op-home");
+  const tools = home.locator("[data-tool]");
+  await home
+    .getByRole("button", { name: "Pin Device explorer", exact: true })
+    .click();
+  await home.getByRole("button", { name: "List view" }).click();
+  await page.reload();
+  await expect(home.locator(".op-directory")).toHaveAttribute(
+    "data-view",
+    "list",
+  );
+  await home.getByRole("button", { name: /^Pinned/ }).click();
+  await expect(tools).toHaveCount(1);
+  await expect(tools).toHaveAttribute("data-tool", "explorer");
+  await home.getByRole("button", { name: "Unpin Device explorer" }).click();
+  await home.getByRole("button", { name: "Show all tools" }).click();
+  const input = home.getByRole("textbox");
+  await input.blur();
+  await page.keyboard.press("/");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS("outline-style", "none");
+  await input.fill("no-results-here");
+  await expect(tools).toHaveCount(0);
+  await input.press("Escape");
+  await expect(tools).toHaveCount(25);
+  await input.fill("digital twin");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\/operations\/twin$/);
+  await expect(page.locator(".ops nav [aria-current=page]")).toHaveText(
+    "Digital twin",
+  );
+});
+
+test("operations stay within the mobile viewport in Persian", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/operations");
+  await page.getByRole("button", { name: "فارسی", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.setViewportSize({ width: 375, height: 812 });
+  const home = page.locator(".op-home");
+  await home.getByRole("textbox").fill("شبكه");
+  await expect(home.locator('[data-tool="explorer"]')).toBeVisible();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  for (const id of [
+    "explorer",
+    "topology",
+    "quality",
+    "timeline",
+    "twin",
+    "incident",
+    "logs",
+    "inspector",
+    "team",
+    "memory",
+    "learning",
+    "brief",
+    "inbox",
+    "mobile",
+    "setup",
+    "system",
+    "security",
+    "vault",
+    "organizations",
+  ]) {
+    await page.goto("/operations/" + id);
+    const desk = page.locator(".op-detail");
+    await expect(desk).toHaveAttribute("data-op", id);
+    await expect(desk.locator("nav [aria-current=page]")).toHaveCount(1);
+    await expect(desk.locator(".op-content")).toBeVisible();
+    expect(
+      await desk.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      id,
+    ).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("all tools are reachable from overview and network history", async ({
   page,
 }) => {

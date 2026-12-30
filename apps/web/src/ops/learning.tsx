@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { GraduationCap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang, Input, download } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -80,12 +82,15 @@ export function Learning() {
   }, []);
   return (
     <div className="op-stack">
-      <small>
+      <ToolNotice
+        icon={GraduationCap}
+        title={t("Answer reviews", "ارزیابی پاسخ‌ها") + " · " + items.length}
+      >
         {t(
           "Review a completed chat answer first. Checks run locally. Draft skills require manual import.",
           "ابتدا یک پاسخ چت را ارزیابی کنید. بررسی محلی است. پیش‌نویس مهارت را دستی وارد کنید.",
         )}
-      </small>
+      </ToolNotice>
       <Input
         label={t("Check another answer", "آزمون پاسخ دیگر")}
         value={text}

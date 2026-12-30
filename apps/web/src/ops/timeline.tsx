@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, useLang } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -27,16 +29,39 @@ function Replay({
     [id, pick] = useState(row.frames.at(-1)?.id ?? "");
   const selected = row.frames.find((f) => f.id === id);
   if (!selected)
-    return <p>{t("No completed samples", "نمونه‌ای ثبت نشده است")}</p>;
+    return (
+      <ToolNotice
+        icon={History}
+        title={t("No completed samples", "نمونه‌ای ثبت نشده است")}
+      >
+        {t(
+          "Collect a sample in Device explorer to replay this router’s history.",
+          "برای مرور تاریخچهٔ این روتر، در «مرور دستگاه‌ها» نمونه‌گیری کنید.",
+        )}
+      </ToolNotice>
+    );
   const until = frameTime(selected);
   return (
     <>
-      <FieldSelect
-        label={t("Sample", "نمونه")}
-        options={row.frames.map((f) => [f.id, stamp(f)])}
-        value={id}
-        onChange={pick}
-      />
+      <div className="op-controls op-replay">
+        <FieldSelect
+          label={t("Sample", "نمونه")}
+          options={row.frames.map((f) => [f.id, stamp(f)])}
+          value={id}
+          onChange={pick}
+        />
+        <input
+          type="range"
+          dir="ltr"
+          aria-label={t("Sample position", "موقعیت نمونه")}
+          aria-valuetext={stamp(selected)}
+          min={0}
+          max={row.frames.length - 1}
+          disabled={row.frames.length === 1}
+          value={row.frames.indexOf(selected)}
+          onChange={(e) => pick(row.frames[e.target.valueAsNumber].id)}
+        />
+      </div>
       <Moment key={until} {...{ s, state, row, until }} />
     </>
   );
@@ -105,7 +130,7 @@ function Moment({
           .slice(-8)
           .reverse()
           .map((f) => (
-            <p key={f.id}>
+            <p key={f.id} className="op-moment" dir="ltr">
               {stamp(f)} · CPU {f.values.cpu ?? "—"}% · RAM{" "}
               {f.values.memory?.toFixed(1) ?? "—"}% · {f.errors.join(", ")}
             </p>

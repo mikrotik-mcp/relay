@@ -1,3 +1,4 @@
+import { AlertTriangle, Terminal, Check, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang } from "../ui";
 import { Chart } from "../metrics";
@@ -127,7 +128,11 @@ function Device({
     <div className="op-stack">
       <div className="row flex-wrap">
         <h3 dir="auto">{device}</h3>
-        <small>{stamp(latest)}</small>
+        <small dir="auto">
+          {latest
+            ? stamp(latest)
+            : t("No samples in 24 hours", "بدون نمونه در ۲۴ ساعت")}
+        </small>
         <B variant="outline" onClick={() => target(mcp, device)}>
           {t("Chat with device", "گفت‌وگو با دستگاه")}
         </B>
@@ -137,6 +142,28 @@ function Device({
           </B>
         )}
       </div>
+      {latest && (latest.errors.length > 0 || !!latest.omitted) && (
+        <div role="status" className="op-partial">
+          <AlertTriangle size={17} aria-hidden />
+          <div>
+            <strong>{t("Incomplete sample", "نمونهٔ ناقص")}</strong>
+            {latest.errors.length > 0 && (
+              <p>
+                {t("Unavailable reads", "خواندن ناموفق")} ·{" "}
+                <bdi dir="ltr">{latest.errors.join(", ")}</bdi>
+              </p>
+            )}
+            {!!latest.omitted && (
+              <p>
+                {t(
+                  `Traffic missing for ${latest.omitted} active interfaces. Totals withheld.`,
+                  `ترافیک ${latest.omitted} رابط فعال ثبت نشد. مجموع ترافیک نمایش داده نمی‌شود.`,
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       <div className="op-kpis">
         {(["cpu", "memory", "portsUp", "recent", "routes4"] as const).map(
           (k, i) => (
@@ -153,6 +180,9 @@ function Device({
                 }
               </small>
               <strong dir="ltr">{metric(latest, k)}</strong>
+              {(k === "cpu" || k === "memory") && latest?.values[k] != null && (
+                <progress aria-label={k} value={latest.values[k]} max={100} />
+              )}
             </div>
           ),
         )}
@@ -188,7 +218,15 @@ function Device({
                         : p.running
                           ? t("Up", "فعال")
                           : t("Down", "قطع")}{" "}
-                      · {f ? [f.rx, f.tx].join(" / ") + " bit/s" : "—"}
+                      ·{" "}
+                      {f ? (
+                        <bdi dir="ltr">
+                          RX {f.rx.toLocaleString("en")} / TX{" "}
+                          {f.tx.toLocaleString("en")} bit/s
+                        </bdi>
+                      ) : (
+                        "—"
+                      )}
                     </dd>
                   </div>
                 );
@@ -256,8 +294,15 @@ function Device({
             const r = observations.find((x) => x.tool === tool);
             return (
               <div key={tool} className="op-stack">
-                <B variant="outline" disabled={busy} onClick={() => act(tool)}>
-                  {tool}
+                <B
+                  className="op-read"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => act(tool)}
+                >
+                  <Terminal />
+                  <bdi>{tool}</bdi>
+                  {r ? <Check /> : <Play />}
                 </B>
                 {r && <Chart detail reading={r} />}
               </div>

@@ -1,6 +1,6 @@
 import "./browser-validation";
 import {Rating} from "./ops/learning"
-import {OperationsDesk,useOperationPages} from "./ops/desk";
+import {OperationsDesk,operationCatalog} from "./ops/desk";
 import {ListChecks} from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { CommandPalette } from "./command-palette";
@@ -313,7 +313,6 @@ function App() {
   const allowNotes = state?.role === "admin" && state.policy.memory;
   const [inspect, inspectRun] = useState("");
   const [studio, showStudio] = useState("");
-  const operationPages=useOperationPages();
   const [palette, showPalette] = useState(false);
   const [routerJump, jump] = useState(0);
   useHotkey("Mod+Shift+P", () => showPalette(true), { ignoreInputs: false });
@@ -731,7 +730,7 @@ function App() {
     await reload();
   }
 
-  const focus = () => main.current?.querySelector("textarea")?.focus();
+  const focus = () => main.current?.querySelector<HTMLElement>(".op-find input, textarea")?.focus();
   useHotkey("Mod+Shift+O", () => go(), { ignoreInputs: true });
   useHotkey(
     "Mod+K",
@@ -1413,7 +1412,22 @@ function App() {
                   open: () => go("chat", c.key),
                 })),
               },
-              {name:t("Operations","عملیات"),items:operationPages.map(([id,Icon,title])=>({id:"ops-"+id,icon:<Icon/>,title,keyword:id,open:()=>go("operations",id)}))},
+              {
+                name: t("Operations", "عملیات"),
+                items: operationCatalog(t, { go, state }).flatMap((group) =>
+                  group.items.flatMap(({ id, Icon, label, keywords, open, restricted }) =>
+                    !open || restricted ? [] : [{
+                      id: "ops-" + id,
+                      icon: <Icon />,
+                      title: label,
+                      keyword: keywords,
+                      detail: group.label,
+                      category: group.key,
+                      open,
+                    }],
+                  ),
+                ),
+              },
               {name:t("Skills","مهارت‌ها"),items:state.skills.map(s=>({id:"skill-"+s.id,icon:<ListChecks/>,title:t(s.name,s.fa),keyword:[s.name,s.fa,...s.tools].join(" "),detail:s.enabled?t("Use in chat","استفاده در چت"):t("Open catalog","فهرست"),open:()=>{if(s.enabled){chooseSkill(s.id);go("chat")}else go("skills")}}))},
             ]}
           />
@@ -2634,9 +2648,9 @@ function App() {
                 )}
               </ScrollArea>
             ) : (
-              <Page className="page" key={section}>
+              <Page className="page" key={section === "operations" ? section + key : section}>
                 <div className="workspace" data-page={section}>
-                  {!settings && section !== "usage" && section !== "devices" && (
+                  {!settings && section !== "usage" && section !== "devices" && section !== "operations" && (
                     <h1>
                       {links.find((x) => x[0] === section)?.[2] ??
                         t("Conversation", "گفت‌وگو")}

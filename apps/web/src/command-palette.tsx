@@ -37,6 +37,7 @@ type Group = {
     title: string;
     keyword?: string;
     detail?: string;
+    category?: string;
     open: () => void;
   }[];
 };
@@ -254,9 +255,10 @@ export function CommandPalette({
                     heading={name}
                     className={i === 0 ? "rc-routers" : undefined}
                   >
-                    {items.map(({ id, icon, title, detail, keyword, open }) => (
+                    {items.map(({ id, icon, title, detail, keyword, open, category }) => (
                       <CommandItem
                         key={id}
+                        data-group={category}
                         value={id}
                         keywords={[title, detail ?? "", keyword ?? ""]}
                         onSelect={() => {

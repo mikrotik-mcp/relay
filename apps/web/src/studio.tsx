@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button, useLang, type Row } from "./ui";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { ToolArt } from "./ops/visuals";
+import { Maximize2, Minimize2, PanelsRightBottom, X } from "lucide-react";
 import { BoardCanvas, TileBody, type Tile, type Board } from "./studio-board";
 import { Branches, Council, Inspector } from "./studio-chat";
 import type { Provider } from "./provider-choice";
@@ -577,7 +578,8 @@ export default function Studio({
               }}
             />
           ) : (
-            <div className="st-box">
+            <div className={standalone?"st-box op-intro op-board":"st-box"} data-group="workspace">
+              {standalone&&<ToolArt icon={PanelsRightBottom}/>}
               <b>{t("Start a monitoring board", "ساخت بوم پایش")}</b>
               <p>
                 {t(

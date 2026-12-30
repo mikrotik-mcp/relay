@@ -1,58 +1,69 @@
-import { Organizations } from "./organizations";
-import { Building2 } from "lucide-react";
-import { Simulator } from "./twin";
-import { Route } from "lucide-react";
-import { Mobile } from "./mobile";
-import { Smartphone } from "lucide-react";
-import { Learning } from "./learning";
-import { GraduationCap } from "lucide-react";
-import { Team } from "./team";
-import { UsersRound } from "lucide-react";
-import { Timeline } from "./timeline";
-import { History } from "lucide-react";
-import { Brief } from "./brief";
-import { Sunrise } from "lucide-react";
-import { Inspector } from "./inspector";
-import { Braces } from "lucide-react";
-import { Memory } from "./memory";
-import { BrainCircuit } from "lucide-react";
-import { Security } from "./security";
-import { ShieldEllipsis } from "lucide-react";
-import { Inbox } from "./inbox";
-import { BellRing } from "lucide-react";
-import { Logs } from "./logs";
-import { ScrollText } from "lucide-react";
-import { Incident } from "./incident";
-import { ScanLine } from "lucide-react";
-import { Quality } from "./quality";
-import { RadioTower } from "lucide-react";
-import { Topology } from "./topology";
-import { Waypoints } from "lucide-react";
-import { Explorer } from "./explorer";
-import { MonitorDot } from "lucide-react";
-import { SystemHealth } from "./system";
-import { HeartPulse } from "lucide-react";
-import { useState } from "react";
 import {
-  Check,
-  Play,
   ArchiveRestore,
   ArrowUpRight,
+  BellRing,
   Blocks,
+  Braces,
+  BrainCircuit,
+  Building2,
   Cable,
-  Command,
-  LayoutGrid,
-  PanelsRightBottom,
-  Send,
-  Workflow,
-  KeyRound,
-  Cloud,
-  Router,
   ChartSpline,
-  ScanSearch,
+  Check,
+  ChevronRight,
+  Cloud,
+  Command,
+  Copy,
   Fingerprint,
+  GraduationCap,
+  HeartPulse,
+  History,
+  KeyRound,
+  LayoutGrid,
+  List,
   ListChecks,
+  LockKeyhole,
+  MonitorDot,
+  PanelsRightBottom,
+  Pin,
+  Play,
+  RadioTower,
+  Route,
+  Router,
+  ScanLine,
+  ScanSearch,
+  ScrollText,
+  Search,
+  SearchX,
+  Send,
+  ShieldEllipsis,
+  Smartphone,
+  Sunrise,
+  UsersRound,
+  Waypoints,
+  Workflow,
+  X,
 } from "lucide-react";
+import { Organizations } from "./organizations";
+import { Simulator } from "./twin";
+import { Mobile } from "./mobile";
+import { Learning } from "./learning";
+import { Team } from "./team";
+import { Timeline } from "./timeline";
+import { Brief } from "./brief";
+import { Inspector } from "./inspector";
+import { Memory } from "./memory";
+import { Security } from "./security";
+import { Inbox } from "./inbox";
+import { Logs } from "./logs";
+import { Incident } from "./incident";
+import { Quality } from "./quality";
+import { Topology } from "./topology";
+import { Explorer } from "./explorer";
+import { SystemHealth } from "./system";
+import { ToolArt } from "./visuals";
+import { SwitchArt } from "./switch";
+import { normalized } from "../../../../packages/core/search";
+import { useRef, useState } from "react";
 import { Button as B, Input, api, useLang, type State } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
 import { Passkeys } from "../passkeys";
@@ -66,8 +77,7 @@ export type DeskProps = {
   reload: () => Promise<void>;
   go: (page?: string, key?: string, detail?: string) => void;
 };
-export function useOperationPages() {
-  const t = useLang();
+function operationPages(t: ReturnType<typeof useLang>) {
   const pages = [
     ["setup", ListChecks, t("Setup", "راه‌اندازی"), Setup],
     ["system", HeartPulse, t("System health", "سلامت سامانه"), SystemHealth],
@@ -111,40 +121,481 @@ export function useOperationPages() {
   ] as const;
   return pages;
 }
-export function OperationsDesk(
-  props: DeskProps & { tab: string; first?: boolean; search?: () => void },
+type Desk = DeskProps & { tab: string; first?: boolean; search?: () => void };
+export function operationCatalog(
+  t: ReturnType<typeof useLang>,
+  { go, search, state }: Pick<Desk, "go" | "search" | "state">,
+  pages = operationPages(t),
 ) {
-  const t = useLang();
-  const pages = useOperationPages();
+  const external = [
+    [
+      "canvas",
+      PanelsRightBottom,
+      t("Dashboard builder", "ساخت داشبورد"),
+      () => go("board"),
+    ],
+    [
+      "workflows",
+      Workflow,
+      t("Visual workflows", "گردش‌کارهای بصری"),
+      () => go("agents", "workflows"),
+    ],
+    ["skills", Blocks, t("Skills", "مهارت‌ها"), () => go("skills")],
+    ["search", Command, t("Universal search", "جست‌وجوی سراسری"), search],
+    [
+      "telegram",
+      Send,
+      t("Telegram assistant", "دستیار تلگرام"),
+      () => go("settings", "integrations", "telegram"),
+    ],
+    [
+      "api",
+      Cable,
+      t("API & SDKs", "رابط برنامه‌نویسی و SDK"),
+      () => go("settings", "integrations", "api"),
+    ],
+  ] as const;
+  const tools = [
+    ...pages.map(
+      ([id, Icon, label]) =>
+        [id, Icon, label, () => go("operations", id)] as const,
+    ),
+    ...external,
+  ];
+  function tool(id: (typeof tools)[number][0], en: string, fa: string) {
+    const [, Icon, label, open] = tools.find(([key]) => key === id)!;
+    const restricted =
+      (state.role !== "admin" &&
+        ["api", "telegram", "system", "memory", "inspector"].includes(id)) ||
+      (state.role === "viewer" && id === "workflows");
+    return {
+      id,
+      Icon,
+      label,
+      open,
+      restricted,
+      description: t(en, fa),
+      keywords: normalized([id, label, en, fa].join(" ")),
+    };
+  }
+  return [
+    {
+      key: "network",
+      label: t("Network", "شبکه"),
+      items: [
+        tool(
+          "explorer",
+          "Inspect interfaces, routes, VPNs and system resources.",
+          "رابط‌ها، مسیرها، VPN و منابع روتر را بررسی کنید.",
+        ),
+        tool(
+          "topology",
+          "Trace connections between routers on the network map.",
+          "ارتباط روترها را روی نقشهٔ شبکه دنبال کنید.",
+        ),
+        tool(
+          "quality",
+          "Track latency, packet loss and availability against your target.",
+          "تأخیر، افت بسته و دسترس‌پذیری را با هدف خود مقایسه کنید.",
+        ),
+        tool(
+          "timeline",
+          "Replay a sample alongside alerts and configuration checks.",
+          "هشدارها و تغییرات پیکربندی را در زمان نمونه‌گیری ببینید.",
+        ),
+        tool(
+          "twin",
+          "Simulate a port failure with local routes and rules.",
+          "قطع یک پورت را با مسیرها و قوانین محلی شبیه‌سازی کنید.",
+        ),
+      ],
+    },
+    {
+      key: "investigate",
+      label: t("Investigation", "عیب‌یابی"),
+      items: [
+        tool(
+          "incident",
+          "Compare recorded evidence and ask a model what changed.",
+          "شواهد ثبت‌شده را مقایسه کنید و از مدل دربارهٔ تغییرات بپرسید.",
+        ),
+        tool(
+          "logs",
+          "Search a local log file and correlate events with samples.",
+          "در لاگ‌های محلی جست‌وجو کنید و رخدادها را با نمونه‌ها بسنجید.",
+        ),
+        tool(
+          "inspector",
+          "Inspect the MCP catalog, tool inputs and schema changes.",
+          "فهرست ابزارهای MCP، ورودی‌ها و تغییرات ساختار را ببینید.",
+        ),
+        tool(
+          "team",
+          "Compare independent model reviews of the same evidence.",
+          "تحلیل چند مدل از شواهد یکسان را مقایسه کنید.",
+        ),
+        tool(
+          "memory",
+          "Review device notes and resolve conflicting entries.",
+          "یادداشت‌های دستگاه‌ها را مرور و موارد متناقض را برطرف کنید.",
+        ),
+      ],
+    },
+    {
+      key: "workspace",
+      label: t("Workspace", "فضای کار"),
+      items: [
+        tool(
+          "canvas",
+          "Build dashboards from router data with AI.",
+          "با داده‌های روتر و هوش مصنوعی داشبورد بسازید.",
+        ),
+        tool(
+          "workflows",
+          "Connect triggers, checks and actions on a canvas.",
+          "محرک‌ها، بررسی‌ها و عملیات را روی بوم وصل کنید.",
+        ),
+        tool(
+          "skills",
+          "Install a skill or write custom instructions for chat.",
+          "برای گفت‌وگو مهارت نصب کنید یا دستورالعمل بنویسید.",
+        ),
+        tool(
+          "learning",
+          "Check rated answers and turn feedback into skill drafts.",
+          "پاسخ‌های ارزیابی‌شده را به پیش‌نویس مهارت تبدیل کنید.",
+        ),
+        tool(
+          "search",
+          "Find chats, routers and pages across Relay.",
+          "در گفت‌وگوها، روترها و صفحه‌های Relay جست‌وجو کنید.",
+        ),
+      ],
+    },
+    {
+      key: "reports",
+      label: t("Reports & connections", "گزارش‌ها و ارتباطات"),
+      items: [
+        tool(
+          "brief",
+          "Listen to or download a summary of the last 24 hours.",
+          "خلاصهٔ ۲۴ ساعت اخیر را بشنوید یا دریافت کنید.",
+        ),
+        tool(
+          "inbox",
+          "Review alerts, mute repeats and follow up in chat.",
+          "هشدارها را مرور و در گفت‌وگو پیگیری کنید.",
+        ),
+        tool(
+          "telegram",
+          "Connect a Telegram bot to selected routers.",
+          "ربات تلگرام را به روترهای منتخب وصل کنید.",
+        ),
+        tool(
+          "api",
+          "Give applications access to selected observations.",
+          "دسترسی برنامه‌ها به داده‌های منتخب را تنظیم کنید.",
+        ),
+        tool(
+          "mobile",
+          "Manage push alerts and keep a local snapshot for offline use.",
+          "اعلان‌ها را مدیریت و یک نسخه برای استفادهٔ آفلاین ذخیره کنید.",
+        ),
+      ],
+    },
+    {
+      key: "admin",
+      label: t("Administration", "مدیریت"),
+      items: [
+        tool(
+          "setup",
+          "Connect a model, discover routers and verify access.",
+          "مدل را وصل کنید، روترها را بیابید و دسترسی را بسنجید.",
+        ),
+        tool(
+          "system",
+          "Check service health, storage and background jobs.",
+          "سلامت سرویس‌ها، فضای ذخیره‌سازی و کارهای پس‌زمینه را بررسی کنید.",
+        ),
+        tool(
+          "security",
+          "Manage two-step verification and review recent sign-ins.",
+          "ورود دومرحله‌ای را تنظیم و ورودهای اخیر را مرور کنید.",
+        ),
+        tool(
+          "vault",
+          "Create, verify and restore encrypted backups on the host.",
+          "روی میزبان پشتیبان رمزگذاری‌شده بسازید و بازیابی را بیازمایید.",
+        ),
+        tool(
+          "organizations",
+          "Manage workspaces, member roles and monthly limits.",
+          "فضاهای کار، نقش اعضا و محدودیت‌های ماهانه را مدیریت کنید.",
+        ),
+      ],
+    },
+  ];
+}
+type Catalog = ReturnType<typeof operationCatalog>;
+
+export function OperationsDesk(props: Desk) {
+  const t = useLang(),
+    pages = operationPages(t),
+    groups = operationCatalog(t, props, pages);
   const selected = pages.find(([name]) => name === props.tab);
-  if (!selected) return <Directory {...props} pages={pages} />;
+  if (!selected)
+    return (
+      <Directory
+        groups={groups}
+        account={JSON.stringify([
+          props.state.organization?.domain,
+          props.state.login,
+        ])}
+      />
+    );
   const [id, Icon, label, Page] = selected;
+  const group = groups.find((g) => g.items.some((tool) => tool.id === id))!;
   return (
-    <div className="ops">
+    <div className="ops op-detail" data-group={group.key} data-op={id}>
       {!props.first && (
-        <nav aria-label={t("Operations", "عملیات")}>
+        <div className="op-path">
           <B variant="ghost" onClick={() => props.go("operations")}>
             <LayoutGrid />
             {t("All tools", "همهٔ ابزارها")}
           </B>
-          {pages.map(([name, Symbol, text]) => (
-            <B
-              key={name}
-              aria-current={id === name ? "page" : undefined}
-              variant="ghost"
-              onClick={() => props.go("operations", name)}
-            >
-              <Symbol />
-              {text}
-            </B>
-          ))}
+          <ChevronRight size={14} />
+          {group.label}
+        </div>
+      )}
+      <div key={id} className="op-intro">
+        <div>
+          <h1>{label}</h1>
+          <p>{group.items.find((x) => x.id === id)?.description}</p>
+        </div>
+        <ToolArt icon={Icon} />
+      </div>
+      {!props.first && (
+        <nav aria-label={group.label}>
+          {group.items.map(
+            ({ id: name, Icon: Symbol, label: text, restricted, open }) => (
+              <B
+                key={name}
+                disabled={restricted}
+                aria-current={id === name ? "page" : undefined}
+                variant="ghost"
+                onClick={open}
+              >
+                <Symbol />
+                {text}
+              </B>
+            ),
+          )}
         </nav>
       )}
-      <div className="op-title">
-        <Icon />
-        <h2>{label}</h2>
+      <div className="op-content" key={"content-" + id}>
+        <Page {...props} />
       </div>
-      <Page {...props} key={id} />
+    </div>
+  );
+}
+function Directory({ groups, account }: { groups: Catalog; account: string }) {
+  const pinKey = "relay.ops.pins:" + account;
+  const t = useLang(),
+    input = useRef<HTMLInputElement>(null);
+  const [query, type] = useState(""),
+    [onlyPinned, filter] = useState(false);
+  const [pins, setPins] = useState(
+    () =>
+      new Set((localStorage.getItem(pinKey) || "").split(",").filter(Boolean)),
+  );
+  const [list, layout] = useState(
+    () => localStorage.getItem("relay.ops.view") === "list",
+  );
+  const terms = normalized(query.trim()).split(/\s+/);
+  const filtered = groups.map((g) => ({
+    ...g,
+    items: g.items.filter((x) =>
+      terms.every(
+        (word) =>
+          x.keywords.includes(word) || normalized(g.label).includes(word),
+      ),
+    ),
+  }));
+  const results = filtered.flatMap((g) => g.items);
+  const visible = filtered
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((x) => !onlyPinned || pins.has(x.id)),
+    }))
+    .filter((g) => g.items.length);
+  const matches = visible.flatMap((g) => g.items);
+  const fmt = (n: number) => n.toLocaleString(t("en", "fa"));
+  function reset() {
+    type("");
+    filter(false);
+    input.current?.focus();
+  }
+  return (
+    <div className="ops op-home">
+      <div className="op-banner">
+        <SwitchArt />
+        <h1>{t("Operations", "عملیات")}</h1>
+        <p>
+          {t(
+            "Monitor your network, investigate issues and manage Relay.",
+            "شبکه را پایش کنید، رخدادها را بررسی کنید و Relay را مدیریت کنید.",
+          )}
+        </p>
+        <div className="op-find">
+          <Search size={18} />
+          <input
+            ref={input}
+            value={query}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") reset();
+              if (
+                e.key === "Enter" &&
+                !e.nativeEvent.isComposing &&
+                matches.length === 1 &&
+                !matches[0].restricted
+              )
+                matches[0].open?.();
+            }}
+            aria-label={t("Search tools", "جست‌وجوی ابزارها")}
+            placeholder={t("Search tools…", "جست‌وجوی ابزارها…")}
+          />
+          {query ? (
+            <button
+              aria-label={t("Clear search", "پاک کردن جست‌وجو")}
+              onClick={() => {
+                type("");
+                input.current?.focus();
+              }}
+            >
+              <X size={15} />
+            </button>
+          ) : (
+            <kbd>/</kbd>
+          )}
+        </div>
+      </div>
+      <div className="op-filter">
+        <div className="op-modes">
+          <button aria-pressed={!onlyPinned} onClick={() => filter(false)}>
+            {t("All tools", "همهٔ ابزارها")} <span>{fmt(results.length)}</span>
+          </button>
+          <button aria-pressed={onlyPinned} onClick={() => filter(true)}>
+            <Pin />
+            {t("Pinned", "سنجاق‌شده")}{" "}
+            {pins.size > 0 && (
+              <span>{fmt(results.filter((x) => pins.has(x.id)).length)}</span>
+            )}
+          </button>
+        </div>
+        <div className="op-views">
+          {([LayoutGrid, List] as const).map((Icon, i) => {
+            const label = i
+              ? t("List view", "نمای فهرست")
+              : t("Grid view", "نمای شبکه‌ای");
+            return (
+              <button
+                key={i}
+                title={label}
+                aria-label={label}
+                aria-pressed={list === !!i}
+                onClick={() => {
+                  layout(!!i);
+                  localStorage.setItem("relay.ops.view", i ? "list" : "grid");
+                }}
+              >
+                <Icon />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="op-directory" data-view={list ? "list" : "grid"}>
+        <span className="sr-only" role="status">
+          {t("Results", "نتایج")} {fmt(matches.length)}
+        </span>
+        {visible.map(({ key, label, items }) => (
+          <section key={key} data-group={key}>
+            <h2>{label}</h2>
+            <div className="op-tiles">
+              {items.map(
+                ({ id, Icon, label, open, description, restricted }) => {
+                  const pinned = pins.has(id);
+                  const action = pinned
+                    ? t("Unpin", "برداشتن سنجاق")
+                    : t("Pin", "سنجاق کردن");
+                  return (
+                    <div className="op-tile" key={id}>
+                      <button
+                        data-tool={id}
+                        disabled={restricted}
+                        onClick={open}
+                        aria-label={restricted ? undefined : label}
+                        title={description}
+                      >
+                        <span className="op-symbol">
+                          <Icon />
+                        </span>
+                        <span className="op-name">
+                          {label}
+                          {restricted && (
+                            <small>
+                              <LockKeyhole />
+                              {id === "workflows"
+                                ? t("Operator", "اپراتور")
+                                : t("Admin", "مدیر")}
+                            </small>
+                          )}
+                          {list && <small>{description}</small>}
+                        </span>
+                        {!restricted && <ArrowUpRight className="op-launch" />}
+                      </button>
+                      {!restricted && (
+                        <button
+                          className="op-pin"
+                          aria-label={action + " " + label}
+                          title={action}
+                          aria-pressed={pinned}
+                          onClick={() => {
+                            const next = new Set(pins);
+                            if (pinned) next.delete(id);
+                            else next.add(id);
+                            localStorage.setItem(pinKey, [...next].join(","));
+                            setPins(next);
+                          }}
+                        >
+                          <Pin />
+                        </button>
+                      )}
+                    </div>
+                  );
+                },
+              )}
+            </div>
+          </section>
+        ))}
+        {!matches.length && (
+          <div className="op-empty">
+            {onlyPinned && !pins.size ? <Pin /> : <SearchX />}
+            <h2>
+              {onlyPinned && !pins.size
+                ? t(
+                    "Pin your most used tools here",
+                    "ابزارهای پرکاربرد را اینجا سنجاق کنید",
+                  )
+                : t("No matching tools", "ابزاری پیدا نشد")}
+            </h2>
+            <B variant="outline" onClick={reset}>
+              {t("Show all tools", "نمایش همهٔ ابزارها")}
+            </B>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -212,9 +663,16 @@ function Setup({ state, go, reload }: DeskProps) {
         ))}
       </div>
       <section className="op-panel">
-        <small>
-          {step + 1} / {steps.length}
-        </small>
+        <div className="op-steps">
+          <progress
+            aria-label={steps[step][1]}
+            value={step + 1}
+            max={steps.length}
+          />
+          <small>
+            {step + 1} / {steps.length}
+          </small>
+        </div>
         <h3>{steps[step][1]}</h3>
         {step === 0 && (
           <form
@@ -390,118 +848,9 @@ function Setup({ state, go, reload }: DeskProps) {
   );
 }
 
-function Directory({
-  pages,
-  go,
-  search,
-  state,
-}: DeskProps & {
-  pages: ReturnType<typeof useOperationPages>;
-  search?: () => void;
-}) {
-  const t = useLang();
-  const external = [
-    [
-      "canvas",
-      PanelsRightBottom,
-      t("Dashboard builder", "ساخت داشبورد"),
-      () => go("board"),
-    ],
-    [
-      "workflows",
-      Workflow,
-      t("Visual workflows", "گردش‌کارهای بصری"),
-      () => go("agents", "workflows"),
-    ],
-    ["skills", Blocks, t("Skills", "مهارت‌ها"), () => go("skills")],
-    ["search", Command, t("Universal search", "جست‌وجوی سراسری"), search],
-    [
-      "telegram",
-      Send,
-      t("Telegram assistant", "دستیار تلگرام"),
-      () => go("settings", "integrations", "telegram"),
-    ],
-    [
-      "api",
-      Cable,
-      t("API & SDKs", "رابط برنامه‌نویسی و SDK"),
-      () => go("settings", "integrations", "api"),
-    ],
-  ] as const;
-  const tools = [
-    ...pages.map(
-      ([id, Icon, label]) =>
-        [id, Icon, label, () => go("operations", id)] as const,
-    ),
-    ...external,
-  ];
-  const groups = [
-    [
-      t("Network", "شبکه"),
-      ["explorer", "topology", "quality", "timeline", "twin"],
-    ],
-    [
-      t("Investigation", "عیب‌یابی"),
-      ["incident", "logs", "inspector", "team", "memory"],
-    ],
-    [
-      t("Workspace", "فضای کار"),
-      ["canvas", "workflows", "skills", "learning", "search"],
-    ],
-    [
-      t("Reports & connections", "گزارش‌ها و ارتباطات"),
-      ["brief", "inbox", "telegram", "api", "mobile"],
-    ],
-    [
-      t("Administration", "مدیریت"),
-      ["setup", "system", "security", "vault", "organizations"],
-    ],
-  ] as const;
-  return (
-    <div className="ops">
-      <div className="op-directory">
-        {groups.map(([group, ids]) => (
-          <section key={group}>
-            <h2>{group}</h2>
-            {ids.map((id) => {
-              const [, Icon, label, open] = tools.find(([key]) => key === id)!;
-              const unavailable =
-                (state.role !== "admin" &&
-                  ["api", "telegram", "system", "memory", "inspector"].includes(
-                    id,
-                  )) ||
-                (state.role === "viewer" && id === "workflows");
-              return (
-                <B
-                  key={id}
-                  variant="ghost"
-                  data-tool={id}
-                  disabled={unavailable}
-                  onClick={open}
-                >
-                  <Icon />
-                  <span>{label}</span>
-                  {unavailable ? (
-                    <small>
-                      {id === "workflows"
-                        ? t("Operator", "اپراتور")
-                        : t("Admin", "مدیر")}
-                    </small>
-                  ) : (
-                    <ArrowUpRight aria-hidden />
-                  )}
-                </B>
-              );
-            })}
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Recovery() {
   const t = useLang();
+  const [copied, mark] = useState("");
   return (
     <section className="op-panel">
       <h3>{t("On the installation host", "روی میزبان نصب")}</h3>
@@ -530,11 +879,34 @@ function Recovery() {
           ],
         ] as const
       ).map(([cmd, label]) => (
-        <div key={cmd}>
-          <p>{label}</p>
+        <div key={cmd} className="op-command">
+          <strong>{label}</strong>
           <code dir="ltr">scripts/vault.sh {cmd}</code>
+          <B
+            variant="outline"
+            aria-label={t("Copy", "کپی") + " " + cmd}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText("scripts/vault.sh " + cmd);
+                mark(cmd);
+              } catch {
+                mark("error");
+              }
+            }}
+          >
+            {copied === cmd ? <Check /> : <Copy />}
+            {copied === cmd ? t("Copied", "کپی شد") : t("Copy", "کپی")}
+          </B>
         </div>
       ))}
+      {copied === "error" && (
+        <output role="alert">
+          {t(
+            "Select the command and copy it manually.",
+            "دستور را انتخاب و دستی کپی کنید.",
+          )}
+        </output>
+      )}
     </section>
   );
 }

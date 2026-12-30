@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang, download } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -89,9 +91,16 @@ export function Inbox({ state, mcp, go, target }: DeskProps) {
       {error && (
         <output role="alert">{t("Refresh failed", "خطای دریافت")}</output>
       )}
-      {items && !rows.length && <p>{t("No alerts yet", "هنوز هشداری نیست")}</p>}
+      {items && !rows.length && (
+        <ToolNotice icon={Bell} title={t("No alerts yet", "هنوز هشداری نیست")}>
+          {t(
+            "Alerts for this server will appear here.",
+            "هشدارهای این سرور در اینجا نمایش داده می‌شوند.",
+          )}
+        </ToolNotice>
+      )}
       {rows.map(({ items, last, urgent }) => (
-        <section className="op-panel" key={last.key}>
+        <section className="op-panel op-alert" key={last.key}>
           <h3>
             {urgent ? "⚠ " : ""}
             {last.device} · {last.state} ·{" "}

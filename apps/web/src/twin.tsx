@@ -319,6 +319,7 @@ export default function MapPanel({
               filter(false);
             }}
             live={!until}
+            readonly={readonly}
           />
         )}
       </details>
@@ -558,11 +559,13 @@ function FleetGraph({
   device,
   pick,
   live,
+  readonly,
 }: {
   twin: Twin;
   device: string;
   pick: (d: string) => void;
   live: boolean;
+  readonly: boolean;
 }) {
   const t = useLang(),
     still = useReducedMotion(),
@@ -635,10 +638,15 @@ function FleetGraph({
           {t("Suggest tunnel matches", "پیشنهاد تونل‌های مشابه")}
         </Button>
         <small>
-          {t(
-            "Stored samples · refresh every 30 s. Dotted lines indicate possible name matches only.",
-            "نمونه‌های ذخیره‌شده · تازه‌سازی هر ۳۰ ثانیه. خط‌چین فقط تطابق احتمالی نام است.",
-          )}
+          {live
+            ? t(
+                "Stored samples · refresh every 30 s. Dotted lines indicate possible name matches only.",
+                "نمونه‌های ذخیره‌شده · تازه‌سازی هر ۳۰ ثانیه. خط‌چین فقط تطابق احتمالی نام است.",
+              )
+            : t(
+                "Historical snapshot. Dotted lines indicate possible name matches only.",
+                "نمای تاریخی شبکه. خط‌چین فقط تطابق احتمالی نام است.",
+              )}
         </small>
       </div>
       <div className="nt-diagram" dir="ltr">
@@ -661,10 +669,12 @@ function FleetGraph({
       </div>
       {!rows.length && (
         <small>
-          {t(
-            "No known links. Select a port below to record a peer.",
-            "اتصالی ثبت نشده است. برای ثبت همتا یک رابط را انتخاب کنید.",
-          )}
+          {readonly
+            ? t("No known links.", "اتصالی ثبت نشده است.")
+            : t(
+                "No known links. Select a port below to record a peer.",
+                "اتصالی ثبت نشده است. برای ثبت همتا یک رابط را انتخاب کنید.",
+              )}
         </small>
       )}
       {rows.map(({ a, b, guess }, i) => (

@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { Unplug } from "lucide-react";
 import { useState } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useLang } from "../ui";
@@ -26,13 +28,11 @@ function Experiment({ row }: { row: Frame }) {
       {
         source: "192.0.2.1",
         destination: "203.0.113.1",
-        routes: ports
-          .slice(0, 2)
-          .map((p, i) => ({
-            network: "0.0.0.0/0",
-            via: p.name,
-            distance: i + 1,
-          })),
+        routes: ports.slice(0, 2).map((p, i) => ({
+          network: "0.0.0.0/0",
+          via: p.name,
+          distance: i + 1,
+        })),
         rules: [
           { from: "192.0.2.0/24", to: "203.0.113.0/24", action: "allow" },
         ],
@@ -44,12 +44,18 @@ function Experiment({ row }: { row: Frame }) {
   );
   if (!sample || !ports.length)
     return (
-      <p>
-        {t(
+      <ToolNotice
+        icon={Unplug}
+        title={t(
           "No running interfaces in this sample.",
           "در این نمونه رابط فعالی موجود نیست.",
         )}
-      </p>
+      >
+        {t(
+          "Choose another router or collect interface data in Device explorer.",
+          "روتر دیگری انتخاب کنید یا در «مرور دستگاه‌ها» از رابط‌ها نمونه بگیرید.",
+        )}
+      </ToolNotice>
     );
   let result;
   try {

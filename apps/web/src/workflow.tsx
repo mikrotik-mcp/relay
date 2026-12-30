@@ -281,10 +281,10 @@ export default function WorkflowEditor({
     );
   }
   return (
-    <details className="wf sheet" open={expanded}>
-      <summary>
-        <Icon size={17} />
-        {t("Visual workflows", "گردش‌کارهای بصری")} · {data.flows.length}
+    <details className="wf sheet" data-group="workspace" open={expanded}>
+      <summary className="op-strip">
+        <span className="op-symbol"><Icon/></span>
+        {t("Visual workflows", "گردش‌کارهای بصری")} <small>{data.flows.length}</small>
       </summary>
       <div className="stack">
         <div className="wf-row">

@@ -62,13 +62,13 @@ export function Ask({
   const result = answer?.request === request ? answer : undefined;
   return (
     <section className="op-panel">
-      <details>
+      <details className="op-evidence">
         <summary>
           {t("Review model input", "بررسی ورودی مدل")} · {records.length}
         </summary>
         {records.map((r) => (
           <p dir="auto" key={r.source}>
-            <b>{r.source}</b> {r.value}
+            <b>{r.source}</b> <bdi>{r.value}</bdi>
           </p>
         ))}
       </details>
@@ -174,6 +174,9 @@ export function Incident(props: DeskProps) {
                   #{i + 1} · {r.device}
                 </small>
                 <strong>{r.frames.length ? "S" + (i * 8 + 1) : "—"}</strong>
+                <small>
+                  {r.frames.length} {t("samples", "نمونه")}
+                </small>
                 {r.frames.at(-1)?.errors.join(", ")}
               </div>
             ))}

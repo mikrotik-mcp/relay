@@ -1,3 +1,4 @@
+import { Volume2, Square, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang, download } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -51,18 +52,21 @@ export function Brief(props: DeskProps) {
               )}
             </h3>
             {text.split("\n\n").map((x, i) => (
-              <p key={i} dir="auto">
+              <p className="op-brief" key={i} dir="auto">
                 {x}
               </p>
             ))}
             <div className="row flex-wrap">
               <B disabled={!window.speechSynthesis} onClick={() => speak(text)}>
+                <Volume2 />
                 {t("Listen", "پخش")}
               </B>
               <B variant="outline" onClick={speechSynthesisSafe}>
+                <Square />
                 {t("Stop", "توقف")}
               </B>
               <B variant="outline" onClick={() => download("brief.txt", text)}>
+                <Download />
                 {t("Download", "دانلود")}
               </B>
             </div>

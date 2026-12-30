@@ -1,3 +1,5 @@
+import { ToolNotice } from "./visuals";
+import { LockKeyhole, NotebookPen } from "lucide-react";
 import { useState } from "react";
 import { api, Button as B, useLang, Input } from "../ui";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -10,12 +12,15 @@ export function Memory(props: DeskProps) {
   const t = useLang();
   if (props.state.role !== "admin" || !props.state.policy.memory)
     return (
-      <p>
+      <ToolNotice
+        icon={LockKeyhole}
+        title={t("Memory access restricted", "دسترسی به حافظه محدود است")}
+      >
         {t(
           "MCP memory requires an administrator and workspace consent.",
           "حافظهٔ MCP به مدیر و مجوز فضای کاری نیاز دارد.",
         )}
-      </p>
+      </ToolNotice>
     );
   return (
     <Fleet {...props} single>
@@ -92,7 +97,10 @@ function Notes({
         </B>
       </div>
       {items?.length === 0 && (
-        <p>{t("No active notes", "یادداشت فعالی نیست")}</p>
+        <ToolNotice
+          icon={NotebookPen}
+          title={t("No active notes", "یادداشت فعالی نیست")}
+        />
       )}
       {items?.map((n) => (
         <section key={n.id} className="op-panel">

@@ -2,6 +2,13 @@
 
 Open **All tools** from Overview or Network history, or use **Operations** in the sidebar. The directory at `/operations` groups 25 tools by purpose. Choose **All tools** inside an Operations page to return. Tools that live in Canvas, Skills, Agents or Integrations open there directly. Telegram and API links preselect a connection type without creating a connection. Restricted actions show the required role. Backup & recovery lists host commands for controller-managed installations.
 
+### Find and pin tools
+
+- Press `/` in the directory to search by name, category or task. Press **Enter** to open a single matching tool or **Escape** to clear the filters.
+- Use **List view** for descriptions or **Grid view** for quick access. The browser remembers the layout.
+- Hover over a tool, focus it with the keyboard or use the pin icon on touchscreens. Open **Pinned** to see your shortcuts. Pins stay in this browser for the current account.
+- Switch between related tools below a page title. **Universal search** also finds tools from other parts of Relay and shows their category.
+
 ## 1. Setup
 
 Open **Operations → Setup**. A new admin in a fresh non-demo deployment also sees this guide in an empty chat. Select any step or choose **Set up later**. Relay saves the current step per login. Changing the password invalidates other sessions. Save it privately since the initial installer password will no longer work. Enroll a passkey, add a provider and MCP, test access, discover allowed devices and tools, then open the dashboard generator to review the scope before running it.
@@ -14,7 +21,9 @@ Administrators can refresh service health and download a numeric snapshot under 
 
 Select a server and device. The top strip uses the last recorded sample within 24 hours. Tool buttons issue individual scoped reads, while Sample now records a full sample and may trigger configured notifications. Chat with device switches the chat target. Open AI insights to send numeric history to a configured model. This catalog exposes DHCP aggregates and read history. Firewall rules are not exposed. A dash means no value was observed.
 
-MCP sessions allow up to 30 seconds for the initial handshake and each catalog page. The eight sampled read operations allow up to 45 seconds per tool call. A shorter parent deadline still applies, including the 70-second limit on a collector cycle. On a slow link, read the sample error list before comparing devices.
+MCP sessions allow up to 30 seconds for the handshake, inventory and each catalog page. Setup checks up to four read schemas at once. Setup and sampling can retry one transient HTTP connection failure before collecting device data. The eight sampled reads allow up to 45 seconds per tool call, within the 70-second collection deadline.
+
+Device explorer flags incomplete samples. Traffic arrives in groups of up to ten active interfaces. A temporary SSH timeout or reset can trigger one retry per traffic reading. Relay keeps validated rates from successful groups and hides totals when any interface is missing. A missing rate is distinct from a measured zero.
 
 ## 4. Live topology
 

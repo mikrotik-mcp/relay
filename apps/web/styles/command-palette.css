@@ -1,7 +1,7 @@
 .relay-commands[data-slot=dialog-content] {
   --list-height:min(410px,calc(100dvh - 204px));
   top:calc((100dvh - var(--list-height) - 160px) / 2);translate:-50% 0;
-  width:min(620px,calc(100vw - 24px));max-width:none;
+  width:min(746px,calc(100vw - 24px));max-width:none;
   padding:0;gap:0;overflow:hidden;border-radius:20px;
   color:var(--ink);background:var(--surface);border:1px solid var(--track);
   box-shadow:0 24px 80px #0004,0 6px 18px #0002;
@@ -30,7 +30,7 @@
 .rc-scopes button[aria-pressed=true]{color:var(--surface)}
 .rc-scopes button span{position:relative}
 .rc-scopes button span:empty{position:absolute;inset:0;border-radius:inherit;background:var(--ink)}
-.rc-scopes small{font-size:12px;margin-inline-start:auto;padding-inline-end:7px;font-variant-numeric:tabular-nums}
+.rc-scopes small{white-space:nowrap;font-size:12px;margin-inline-start:auto;padding-inline-end:7px;font-variant-numeric:tabular-nums}
 .relay-commands .command-area{max-height:var(--list-height)}
 .relay-commands [cmdk-group]{padding:6px 10px;color:inherit}
 .relay-commands [cmdk-group-heading]{font:500 12px/20px var(--font-inter);color:var(--sub);padding:6px 12px}
@@ -82,3 +82,4 @@
 }
 .rc-scopes{overflow-x:auto;scrollbar-width:thin}
 .rc-scopes button{white-space:nowrap;flex:none}
+.relay-commands [cmdk-item][data-group] .rc-icon{background:color-mix(in srgb,var(--tone) 12%,transparent);color:var(--tone);border-radius:10px}

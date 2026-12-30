@@ -51,7 +51,8 @@ export function Security({ state, go }: DeskProps) {
       {data && (
         <section className="op-panel">
           <h3>
-            TOTP · {data.enabled ? t("Enabled", "فعال") : t("Off", "خاموش")}
+            <span data-ok={data.enabled}>TOTP</span> ·{" "}
+            {data.enabled ? t("Enabled", "فعال") : t("Off", "خاموش")}
           </h3>
           <small>
             {t(
@@ -106,7 +107,7 @@ export function Security({ state, go }: DeskProps) {
       <section className="op-panel">
         <h3>{t("Sign-in history", "سوابق ورود")}</h3>
         {data?.sessions.map((s) => (
-          <div key={s.key}>
+          <div key={s.key} className="op-session" data-ok={s.current}>
             <b>
               {s.method} · {new Date(s.created).toLocaleString()}
             </b>

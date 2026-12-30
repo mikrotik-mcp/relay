@@ -1,3 +1,4 @@
+import { Bell, Fingerprint, AudioLines } from "lucide-react";
 import { useState } from "react";
 import { Button as B, useLang } from "../ui";
 import { Fleet, metric, stamp } from "./fleet";
@@ -10,12 +11,17 @@ export function Mobile(props: DeskProps) {
     <div className="op-stack">
       <div className="op-controls">
         <B onClick={() => props.go("settings", "integrations")}>
+          <Bell />
           {t("Web push", "اعلان‌ها")}
         </B>
         <B onClick={() => props.go("settings", "profile")}>
+          <Fingerprint />
           {t("Passkeys", "کلیدهای عبور")}
         </B>
-        <B onClick={() => props.go("chat")}>{t("Chat & voice", "چت و صدا")}</B>
+        <B onClick={() => props.go("chat")}>
+          <AudioLines />
+          {t("Chat & voice", "چت و صدا")}
+        </B>
       </div>
       <Fleet {...props}>
         {(_, data) => {
@@ -36,7 +42,7 @@ export function Mobile(props: DeskProps) {
             <section className="op-panel">
               <h3>{t("Offline snapshot", "نسخه آفلاین")}</h3>
               {data.map(({ device, frames }, i) => (
-                <div className="op-facts" key={device}>
+                <div className="op-offline" key={device}>
                   <b>
                     {i + 1} · {device}
                   </b>
