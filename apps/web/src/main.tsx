@@ -1,3 +1,4 @@
+import { ChatPulse } from "./pulse";
 import "./browser-validation";
 import {Rating} from "./ops/learning"
 import {OperationsDesk,operationCatalog} from "./ops/desk";
@@ -2156,6 +2157,7 @@ function App() {
                                 expanded={display.steps}
                               />
                               <EvidenceCharts items={charts} run={r.key} />
+                              <ChatPulse row={r} servers={servers} />
                               {r.interrupted && (
                                 <InterruptedReply row={r} retry={canRetry ? retry : undefined} />
                               )}

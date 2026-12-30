@@ -106,3 +106,18 @@ export function share<T>(
     },
   };
 }
+export type RatePoint = { at: number; rx: number; tx: number };
+export function ratePoint(f: Frame, port: string): RatePoint | undefined {
+  const p = f.ports?.find((p) => p.name === port);
+  return p && p.rxRate !== null && p.txRate !== null
+    ? { at: f.at, rx: p.rxRate, tx: p.txRate }
+    : undefined;
+}
+export function stats(points: RatePoint[]) {
+  if (!points.length) return;
+  const total = points.map((p) => p.rx + p.tx);
+  return {
+    peak: Math.max(...total),
+    mean: total.reduce((a, b) => a + b) / points.length,
+  };
+}

@@ -56,3 +56,28 @@ test("shared stream stops when the last listener leaves", async () => {
   expect(values).toEqual([1]);
   expect(hub.signal.aborted).toBe(true);
 });
+import { ratePoint, stats } from "../../packages/core/pulse";
+test("no fabricated cold rate or double counting across tunnel and parent", () => {
+  const row = {
+    name: "wan",
+    running: true,
+    disabled: false,
+    rxRate: 0,
+    txRate: 2,
+    rxDrops: 0,
+    txDrops: 0,
+    rxErrors: 0,
+    txErrors: 0,
+  };
+  const f = {
+    device: "lab",
+    at: 1,
+    channel: "interfaces" as const,
+    ports: [row, { ...row, name: "tunnel", rxRate: null }],
+  };
+  expect(ratePoint(f, "tunnel")).toBeUndefined();
+  expect(stats([ratePoint(f, "wan")!, { at: 2, rx: 4, tx: 6 }])).toEqual({
+    peak: 10,
+    mean: 6,
+  });
+});

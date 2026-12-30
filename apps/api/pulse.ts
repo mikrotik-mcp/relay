@@ -204,6 +204,8 @@ function listen(
 pulse.get("/:key/feed", async (c) => {
   const scope = c.get("scope"),
     { p, cfg } = await load(scope, c.req.param("key"));
+  if (c.req.query("revision") && c.req.query("revision") !== p.revision)
+    return c.body(null, 403);
   const devices = z.array(alias).min(1).max(16).parse(c.req.queries("device"));
   const selected = z
     .array(z.enum(channels))
