@@ -1,0 +1,291 @@
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
+import { z } from "zod";
+import { get, save, uid } from "../../packages/db";
+import { id, alias, type Profile } from "../../packages/core/contracts";
+import {
+  connection,
+  pinned,
+  endpoint,
+  encrypt,
+  decrypt,
+} from "../../packages/core/security";
+import { active } from "../../packages/core/runner";
+import { connectForRead } from "../../packages/core/mcp";
+import {
+  channels,
+  decodeEvents,
+  defaults,
+  interfaces,
+  share,
+  streamSettings,
+  type Channel,
+  type Frame,
+  type StreamSettings,
+} from "../../packages/core/pulse";
+
+export const pulse = new Hono<{
+  Variables: { scope: string; role: string; sid: string };
+}>();
+type Config = StreamSettings & { version: string; revision: string };
+async function config(scope: string, p: Profile) {
+  const data = (await get(scope, "live-feed", p.key))?.data;
+  if (p.adapter !== "mcp") throw Error("profile");
+  return data?.revision === p.revision ? (data as Config) : undefined;
+}
+async function load(scope: string, key: string) {
+  const p = await connection(scope, id.parse(key)),
+    cfg = await config(scope, p);
+  if (!cfg?.enabled) throw Error("disabled");
+  return { p, cfg };
+}
+function address(cfg: StreamSettings, path: string) {
+  endpoint(cfg.url, "dashboard");
+  return cfg.url.replace(/\/+$/, "") + path;
+}
+function request(cfg: StreamSettings, path: string, signal: AbortSignal) {
+  const url = address(cfg, path);
+  return pinned(
+    url,
+    "mcp",
+    cfg.token ? { Authorization: "Bearer " + cfg.token } : {},
+  )(url, { signal });
+}
+async function clear(cfg: Config, scope: string, p: Profile) {
+  return {
+    ...cfg,
+    token: cfg.token ? await decrypt(cfg.token, scope + "/live/" + p.key) : "",
+  };
+}
+async function allowed(p: Profile, signal: AbortSignal) {
+  const session = await connectForRead(p, signal);
+  try {
+    return session.devices;
+  } finally {
+    await session.close();
+  }
+}
+pulse.get("/:key", async (c) => {
+  const scope = c.get("scope"),
+    p = await connection(scope, id.parse(c.req.param("key"))),
+    cfg = await config(scope, p);
+  const { token, ...form } = cfg ?? defaults;
+  return c.json(
+    c.get("role") === "admin"
+      ? { ...form, keep: !!token }
+      : { enabled: form.enabled, retry: form.retry },
+  );
+});
+pulse.post("/:key/:action", async (c) => {
+  if (c.get("role") !== "admin") return c.body(null, 403);
+  const scope = c.get("scope"),
+    p = await connection(scope, id.parse(c.req.param("key"))),
+    prev = await config(scope, p);
+  const { keep, token, ...settings } = streamSettings.parse(await c.req.json());
+  if (settings.url || settings.enabled) endpoint(settings.url, "dashboard");
+  const secret = token
+    ? await encrypt(token, scope + "/live/" + p.key)
+    : keep && prev?.url === settings.url
+      ? prev.token
+      : "";
+  const cfg = {
+    ...settings,
+    token: secret,
+    revision: p.revision,
+    version: uid(),
+  };
+  const action = c.req.param("action");
+  if (action === "save") {
+    await save(scope, "live-feed", p.key, cfg);
+    return c.json({ keep: !!secret });
+  }
+  if (action !== "test") return c.body(null, 404);
+  const signal = AbortSignal.timeout(p.timeoutMs),
+    verified = await clear(cfg, scope, p);
+  const res = await request(verified, "/api/devices", signal);
+  if (!res.ok) throw Error("dashboard");
+  const rows = z
+    .object({
+      devices: z.array(
+        z.object({ name: z.string(), disabled: z.boolean().optional() }),
+      ),
+    })
+    .parse(await res.json());
+  const access = await allowed(p, signal);
+  const devices = access.filter((d) =>
+    rows.devices.some((r) => r.name === d && !r.disabled),
+  );
+  if (!devices.length) throw Error("scope");
+  const probe = interfaceFeed(verified, devices[0], signal);
+  const frame = await probe.next();
+  await probe.return(undefined);
+  if (!frame.value) throw Error("no feed");
+  return c.json({
+    devices,
+    interfaces: frame.value.ports?.length,
+    channels: ["interfaces"],
+  });
+});
+async function* interfaceFeed(
+  cfg: StreamSettings,
+  device: string,
+  signal: AbortSignal,
+) {
+  const stop = new AbortController();
+  try {
+    const res = await request(
+      cfg,
+      "/api/interfaces/stream?device=" + encodeURIComponent(device),
+      AbortSignal.any([signal, stop.signal]),
+    );
+    if (
+      !res.ok ||
+      !res.body ||
+      !res.headers.get("content-type")?.startsWith("text/event-stream")
+    )
+      throw Error("stream");
+    for await (const event of decodeEvents(res.body)) {
+      if (event.event === "interfaces")
+        yield interfaces(JSON.parse(event.data), device);
+    }
+  } finally {
+    stop.abort();
+  }
+}
+async function pump(
+  cfg: Config,
+  p: Profile,
+  channel: Channel,
+  device: string,
+  send: (f: Frame) => void,
+  signal: AbortSignal,
+) {
+  if (channel === "interfaces") {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), p.timeoutMs);
+    };
+    reset();
+    try {
+      for await (const frame of interfaceFeed(
+        cfg,
+        device,
+        AbortSignal.any([stop.signal, signal]),
+      )) {
+        reset();
+        send(frame);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+const hubs = new Map<string, ReturnType<typeof share<Frame>>>();
+function listen(
+  key: string,
+  start: Parameters<typeof share<Frame>>[0],
+  fn: (frame: Frame | null) => void,
+) {
+  let hub = hubs.get(key);
+  if (hub && !hub.signal.aborted) return hub.listen(fn);
+  hub = share(start);
+  hubs.set(key, hub);
+  const stop = hub.listen(fn);
+  void hub
+    .run()
+    .catch(() => {})
+    .finally(() => {
+      if (hubs.get(key) === hub) hubs.delete(key);
+    });
+  return stop;
+}
+pulse.get("/:key/feed", async (c) => {
+  const scope = c.get("scope"),
+    { p, cfg } = await load(scope, c.req.param("key"));
+  const devices = z.array(alias).min(1).max(16).parse(c.req.queries("device"));
+  const selected = z
+    .array(z.enum(channels))
+    .min(1)
+    .max(channels.length)
+    .parse(c.req.queries("channel"));
+  const access = await allowed(
+    p,
+    AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(p.timeoutMs)]),
+  );
+  if (devices.some((d) => !access.includes(d))) return c.body(null, 403);
+  const resolved = await clear(cfg, scope, p);
+  return streamSSE(c, async (s) => {
+    const stops: (() => void)[] = [],
+      pending = new Map<string, Frame>();
+    const start = Date.now();
+    const stop = () => {
+      for (const off of stops.splice(0)) off();
+    };
+    s.onAbort(stop);
+    try {
+      for (const device of new Set(devices))
+        for (const channel of new Set(selected)) {
+          const key = JSON.stringify([
+            scope,
+            p.key,
+            cfg.version,
+            device,
+            channel,
+          ]);
+          let off: () => void, timer: ReturnType<typeof setTimeout> | undefined;
+          const attach = () =>
+            listen(
+              key,
+              (send, signal) =>
+                pump(resolved, p, channel, device, send, signal),
+              (frame) => {
+                pending.set(
+                  key,
+                  frame ?? { device, channel, at: Date.now(), fault: true },
+                );
+                if (frame === null && stops.length) {
+                  timer = setTimeout(() => {
+                    if (!s.aborted && stops.length) off = attach();
+                  }, cfg.retry * 1000);
+                }
+              },
+            );
+          off = attach();
+          stops.push(() => {
+            clearTimeout(timer);
+            off();
+          });
+        }
+      let checked = 0,
+        ping = 0;
+      while (!s.aborted && Date.now() - start < 300000) {
+        if (Date.now() - checked >= 3000) {
+          const user = await active(scope),
+            login = await get(scope, "login-session", c.get("sid"));
+          if (
+            user.role !== c.get("role") ||
+            (await load(scope, p.key)).cfg.version !== cfg.version ||
+            !login ||
+            login.data.revoked
+          )
+            break;
+          checked = Date.now();
+        }
+        if (pending.size || Date.now() - ping > 12000) {
+          const frames = Array.from(pending.values());
+          pending.clear();
+          await s.writeSSE({
+            data: JSON.stringify(frames),
+            retry: cfg.retry * 1000,
+          });
+          ping = Date.now();
+        }
+        await s.sleep(300);
+      }
+    } finally {
+      stop();
+    }
+  });
+});

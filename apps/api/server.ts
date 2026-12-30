@@ -1,3 +1,4 @@
+import { pulse } from "./pulse";
 import type { Mention } from "../../packages/core/contracts";
 import { organizations, oidc } from "./organizations";
 import { issueFactor, stepFor } from "./factors";
@@ -938,6 +939,7 @@ app.patch("/api/apps/:id", async (c) => {
   if ("restore" in input) {
     if (!demo || key !== "lab") throw Error("profile");
     await entries.deleteOne({ scope: workspace, kind: "app-access", key });
+    await entries.deleteOne({ scope, kind: "live-feed", key });
   } else {
     await entries.updateOne(
       { scope: workspace, kind: "app-access", key },
@@ -1056,6 +1058,7 @@ app.delete("/api/profiles/:id", async (c) => {
       key,
     });
     await entries.deleteOne({ scope: workspace, kind: "app-access", key });
+    await entries.deleteOne({ scope, kind: "live-feed", key });
     await redis.del(iconKey(scope, { key, revision: doc.data.revision }));
   }
   return c.json({ ok: true });
@@ -1620,6 +1623,7 @@ app.route("/api/organizations", organizations);
 app.route("/api/metrics", metrics);
 app.route("/api/governance", governance);
 app.route("/api/intelligence", intelligence);
+app.route("/api/pulse", pulse);
 app.route("/api/studio", studio);
 app.route("/api/reports", reports);
 app.route("/api/integrations", integrations);

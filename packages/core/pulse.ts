@@ -1,0 +1,108 @@
+import { z } from "zod";
+export const channels = ["interfaces"] as const;
+export type Channel = (typeof channels)[number];
+export const streamSettings = z.strictObject({
+  enabled: z.boolean(),
+  url: z.string().trim().max(512),
+  token: z
+    .string()
+    .regex(/^[!-~]{0,2048}$/)
+    .optional(),
+  keep: z.boolean().optional(),
+  days: z.number().int().min(0).max(30),
+  retry: z.number().int().min(1).max(60),
+});
+export type StreamSettings = z.infer<typeof streamSettings>;
+export const defaults: StreamSettings = {
+  enabled: false,
+  url: "",
+  days: 0,
+  retry: 3,
+};
+export const port = z.object({
+  name: z.string().min(1).max(256),
+  running: z.boolean(),
+  disabled: z.boolean(),
+  rxRate: z.number().nonnegative().nullable(),
+  txRate: z.number().nonnegative().nullable(),
+  rxErrors: z.number().nullable(),
+  txErrors: z.number().nullable(),
+  rxDrops: z.number().nullable(),
+  txDrops: z.number().nullable(),
+});
+export type Port = z.infer<typeof port>;
+export type Frame = {
+  device: string;
+  at: number;
+  channel: Channel;
+  ports?: Port[];
+  fault?: boolean;
+};
+export function interfaces(input: unknown, device: string): Frame {
+  const data = z
+    .object({
+      device: z.literal(device),
+      ts: z.number().int().positive(),
+      interfaces: z.array(port).max(2048),
+      error: z.never().optional(),
+    })
+    .parse(input);
+  return { device, at: data.ts, channel: "interfaces", ports: data.interfaces };
+}
+// SSE fields can cross TCP and UTF-8 boundaries. Never expose a raw frame.
+export async function* decodeEvents(body: ReadableStream<Uint8Array>) {
+  let buffer = "";
+  const decoder = new TextDecoder();
+  for await (const bytes of body) {
+    const part = decoder.decode(bytes, { stream: true });
+    buffer += part;
+    if (buffer.length > 4_000_000) throw Error("frame size");
+    const blocks = buffer.split(/\r?\n\r?\n/);
+    buffer = blocks.pop()!;
+    for (const block of blocks) {
+      const lines = block.split(/\r?\n/),
+        data = lines
+          .filter((x) => x.startsWith("data:"))
+          .map((x) => x.slice(5).trimStart())
+          .join("\n");
+      if (data)
+        yield {
+          event: lines
+            .find((x) => x.startsWith("event:"))
+            ?.slice(6)
+            .trim(),
+          data,
+        };
+    }
+  }
+}
+export function share<T>(
+  start: (publish: (value: T) => void, signal: AbortSignal) => Promise<void>,
+) {
+  const abort = new AbortController(),
+    watchers = new Set<(value: T | null) => void>();
+  let last: T | undefined;
+  return {
+    listen(fn: (value: T | null) => void) {
+      watchers.add(fn);
+      if (last !== undefined) fn(last);
+      return () => {
+        watchers.delete(fn);
+        if (!watchers.size) abort.abort();
+      };
+    },
+    signal: abort.signal,
+    async run() {
+      try {
+        await start((value) => {
+          last = value;
+          for (const fn of watchers) fn(value);
+        }, abort.signal);
+      } finally {
+        abort.abort();
+        for (const fn of watchers) fn(null);
+        watchers.clear();
+      }
+    },
+  };
+}

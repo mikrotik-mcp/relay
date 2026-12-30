@@ -1,0 +1,58 @@
+import { test, expect } from "bun:test";
+import { decodeEvents, interfaces, share } from "../../packages/core/pulse";
+test("feed discards identifiers, rejects cross-router samples and preserves cold counters", () => {
+  const data = {
+    device: "lab",
+    ts: 1,
+    interfaces: [
+      {
+        name: "WAN",
+        disabled: false,
+        running: true,
+        rxRate: null,
+        txRate: 0,
+        rxErrors: 0,
+        txErrors: 0,
+        rxDrops: 0,
+        txDrops: 0,
+        mac: "private",
+      },
+    ],
+  };
+  const f = interfaces(data, "lab");
+  expect(f.ports?.[0].rxRate).toBeNull();
+  expect(JSON.stringify(f)).not.toContain("private");
+  expect(() => interfaces(data, "other")).toThrow();
+});
+test("SSE decodes split UTF-8 and heartbeats", async () => {
+  const bytes = new TextEncoder().encode(
+    ": ping\n\nevent: interfaces\r\ndata: شبکه\r\n\r\n",
+  );
+  const stream = new ReadableStream({
+    start(c) {
+      for (const b of bytes) c.enqueue(Uint8Array.of(b));
+      c.close();
+    },
+  });
+  expect(await Array.fromAsync(decodeEvents(stream))).toEqual([
+    { event: "interfaces", data: "شبکه" },
+  ]);
+});
+test("shared stream stops when the last listener leaves", async () => {
+  const hub = share<number>(async (send, signal) => {
+    send(1);
+    await new Promise((r) => signal.addEventListener("abort", r));
+  });
+  const a = hub.listen(() => {}),
+    task = hub.run();
+  const values: number[] = [];
+  const b = hub.listen((x) => {
+    if (x) values.push(x);
+  });
+  a();
+  expect(hub.signal.aborted).toBe(false);
+  b();
+  await task;
+  expect(values).toEqual([1]);
+  expect(hub.signal.aborted).toBe(true);
+});

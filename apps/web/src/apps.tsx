@@ -1,3 +1,4 @@
+import { PulseSettings } from "./pulse-settings";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useEffect, useState } from "react";
@@ -381,6 +382,7 @@ function Details({
         </div>
       </div>
       <TestResult probe={probe} />
+      {admin && !lab && !app.disabled && <PulseSettings key={app.key} server={app.key} />}
       {error && <p role="alert">{error}</p>}
       {access && (
         <>
