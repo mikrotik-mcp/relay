@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { Period, TrafficPlot, rate } from "./traffic-plot";
+export { rate } from "./traffic-plot";
+import { useEffect, useState } from "react";
 import {
   Radio,
   Play,
@@ -8,8 +10,8 @@ import {
   Camera,
   Download,
   PanelTop,
-  ArrowDownLeft,
-  ArrowUpRight,
+  Router,
+  Square,
   X,
 } from "lucide-react";
 import { api, download, useLang, type Row, type State } from "./ui";
@@ -136,68 +138,6 @@ export function FeedStatus({
     </span>
   );
 }
-export function rate(n: number | undefined) {
-  if (n === undefined) return "—";
-  const i = Math.min(4, Math.max(0, Math.floor(Math.log10(n || 1) / 3)));
-  return (
-    Number((n / 1000 ** i).toFixed(2)) +
-    " " +
-    ["bit/s", "Kbit/s", "Mbit/s", "Gbit/s", "Tbit/s"][i]
-  );
-}
-export function Spark({ points }: { points: RatePoint[] }) {
-  const id = useId(),
-    end = points.at(-1)?.at ?? 0,
-    start = points[0]?.at ?? end;
-  const high = Math.max(1, ...points.flatMap((d) => [d.rx, d.tx]));
-  return (
-    <svg
-      className="pl-spark"
-      viewBox="0 0 600 132"
-      preserveAspectRatio="none"
-      aria-hidden
-    >
-      {[12, 48, 84, 120].map((y) => (
-        <path
-          key={y}
-          d={"M0 " + y + "H600"}
-          stroke="var(--edge)"
-          strokeDasharray="3 5"
-        />
-      ))}
-      {(["rx", "tx"] as const).map((k) => {
-        const coords = points.map((p) => [
-          4 + (592 * (p.at - start)) / Math.max(1, end - start),
-          120 - (106 * p[k]) / high,
-        ]);
-        if (!coords.length) return null;
-        const [x, y] = coords.at(-1)!,
-          color = k === "rx" ? "var(--rx)" : "var(--pl-amber)";
-        const line = "M" + coords.join(" L");
-        return (
-          <g key={k}>
-            <defs>
-              <linearGradient id={id + k} x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor={color} stopOpacity=".24" />
-                <stop offset="1" stopColor={color} stopOpacity=".01" />
-              </linearGradient>
-            </defs>
-            <path d={line + " V120 H4 Z"} fill={"url(#" + id + k + ")"} />
-            <path
-              d={line}
-              fill="none"
-              stroke={color}
-              strokeLinejoin="round"
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-            <circle key={end} cx={x} cy={y} r={4} fill={color} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
 export function strongest(f?: Frame) {
   return (
     f?.ports
@@ -218,6 +158,8 @@ export function Meter({
   run,
   initial = "",
   compact = false,
+  period,
+  paused = false,
 }: {
   device: string;
   frame?: Frame;
@@ -226,6 +168,8 @@ export function Meter({
   run?: string;
   initial?: string;
   compact?: boolean;
+  period?: number;
+  paused?: boolean;
 }) {
   const t = useLang(),
     [selected, select] = useState(initial),
@@ -251,7 +195,9 @@ export function Meter({
       );
   }, [frame, port, selected]);
   const last = history.at(-1),
-    points = history.filter((p) => p.at >= (last?.at ?? 0) - windowMs),
+    points = history.filter(
+      (p) => p.at >= (last?.at ?? 0) - (period ?? windowMs),
+    ),
     summary = stats(points);
   const current = frame && ratePoint(frame, port);
   async function pin() {
@@ -287,109 +233,104 @@ export function Meter({
     }
   }
   return (
-    <div className="pl-meter">
-      <div className="pl-line">
-        <bdi>{device}</bdi>
-        <FieldSelect
-          label={t("Interface", "رابط")}
-          value={port}
-          options={(frame?.ports ?? []).map((p) => [p.name, p.name])}
-          onChange={(v) => {
-            select(v);
-            set([]);
-            say("");
-          }}
-        />
-      </div>
-      <div dir="ltr" className="pl-rates">
-        <strong>
-          <ArrowDownLeft />
-          {rate(current?.rx)}
-        </strong>
-        <strong>
-          <ArrowUpRight />
-          {rate(current?.tx)}
-        </strong>
-      </div>
-      <Spark points={points} />
-      <div className="pl-line pl-meta">
-        {frame?.fault
-          ? t("Feed interrupted", "اتصال قطع شد")
-          : !current
-            ? t("Waiting for rate samples", "در انتظار نمونه‌های ترافیک")
-            : new Date(current.at).toLocaleTimeString()}
-        {summary && (
-          <>
-            <span>
-              {t("Peak", "اوج")} <bdi>{rate(summary.peak)}</bdi>
-            </span>
-            <span>
-              {t("Avg", "میانگین")} <bdi>{rate(summary.mean)}</bdi>
-            </span>
-          </>
-        )}
-      </div>
-      <div className="pl-actions">
-        {[1, 5, 15, 60].map((m) => (
-          <button
-            key={m}
-            aria-pressed={windowMs === m * 60000}
-            onClick={() => range(m * 60000)}
-          >
-            {m}m
-          </button>
-        ))}
-        <button
-          title="CSV"
-          aria-label="CSV"
-          disabled={!points.length}
-          onClick={() =>
-            download(
-              "interface.csv",
-              [
-                "UTC,rx_bps,tx_bps",
-                ...points.map((p) =>
-                  [new Date(p.at).toISOString(), p.rx, p.tx].join(","),
-                ),
-              ].join("\n"),
-            )
-          }
-        >
-          <Download />
-        </button>
-        {!compact && (
-          <button disabled={!current} onClick={pin}>
-            <PanelTop /> {t("Canvas", "بوم")}
-          </button>
-        )}
-        {run && (
-          <button
-            aria-label={t("Snapshot", "ثبت لحظه")}
-            title={t("Snapshot", "ثبت لحظه")}
-            disabled={!current}
-            onClick={() => {
-              if (current) {
-                const value = [
-                  port,
-                  new Date(current.at).toLocaleString(),
-                  "↓ " + rate(current.rx),
-                  "↑ " + rate(current.tx),
-                ].join(" · ");
-                localStorage.setItem(saveKey, value);
-                snapshot(value);
-              }
+    <div className="pl-meter pl-traffic" data-paused={paused}>
+      <div className="pl-instrument">
+        <div className="pl-port">
+          <Router size={16} />
+          <bdi title={device}>{device}</bdi>
+          <FieldSelect
+            label={t("Interface", "رابط")}
+            value={port}
+            options={(frame?.ports ?? []).map((p) => [p.name, p.name])}
+            onChange={(v) => {
+              select(v);
+              set([]);
+              say("");
             }}
+          />
+        </div>
+        <div className="pl-actions pl-tools">
+          <button
+            title="CSV"
+            aria-label="CSV"
+            disabled={!points.length}
+            onClick={() =>
+              download(
+                "interface.csv",
+                [
+                  "UTC,rx_bps,tx_bps",
+                  ...points.map((p) =>
+                    [new Date(p.at).toISOString(), p.rx, p.tx].join(","),
+                  ),
+                ].join("\n"),
+              )
+            }
           >
-            <Camera />
+            <Download />
           </button>
-        )}
+          {!compact && (
+            <button
+              disabled={!current}
+              onClick={pin}
+              title={t("Pin to Canvas", "سنجاق به بوم")}
+              aria-label={t("Pin to Canvas", "سنجاق به بوم")}
+            >
+              <PanelTop />
+            </button>
+          )}
+          {run && (
+            <button
+              aria-label={t("Snapshot", "ثبت لحظه")}
+              title={t("Snapshot", "ثبت لحظه")}
+              disabled={!current}
+              onClick={() => {
+                if (current) {
+                  const value = [
+                    port,
+                    new Date(current.at).toLocaleString(),
+                    "↓ " + rate(current.rx),
+                    "↑ " + rate(current.tx),
+                  ].join(" · ");
+                  localStorage.setItem(saveKey, value);
+                  snapshot(value);
+                }
+              }}
+            >
+              <Camera />
+            </button>
+          )}
+        </div>
+      </div>
+      <TrafficPlot key={port} {...{ points, current, paused }} />
+      <div className="pl-summary">
+        <div className="pl-meta">
+          {!current ? (
+            <span role="status">
+              {frame?.fault
+                ? t("Feed interrupted", "اتصال قطع شد")
+                : t("Waiting for rate samples", "در انتظار نمونه‌های ترافیک")}
+            </span>
+          ) : (
+            summary && (
+              <>
+                <span>
+                  {t("Peak", "اوج")} <bdi>{rate(summary.peak)}</bdi>
+                </span>
+                <span>
+                  {t("Avg", "میانگین")} <bdi>{rate(summary.mean)}</bdi>
+                </span>
+              </>
+            )
+          )}
+        </div>
+        {!period && <Period value={windowMs} choose={range} />}
       </div>
       {message && <small role="status">{message}</small>}
       {snap && (
-        <small dir="ltr">
+        <small className="pl-snap" dir="ltr">
           {snap}
           <button
-            aria-label="Remove snapshot"
+            aria-label={t("Remove snapshot", "حذف تصویر لحظه‌ای")}
             onClick={() => {
               snapshot(null);
               localStorage.removeItem(saveKey);
@@ -403,6 +344,8 @@ export function Meter({
   );
 }
 export function LiveGroup({
+  name,
+  stop,
   mcp,
   revision,
   devices,
@@ -412,10 +355,13 @@ export function LiveGroup({
   revision: string;
   devices: string[];
   run?: string;
+  name: string;
+  stop: () => void;
 }) {
   const t = useLang(),
     [paused, pause] = useState(false),
-    [wide, expand] = useState(false);
+    [wide, expand] = useState(false),
+    [period, range] = useState(60000);
   const { frames, status, reconnect } = useFeed(
     mcp,
     devices,
@@ -425,23 +371,40 @@ export function LiveGroup({
   );
   return (
     <section
-      className={"pl" + (wide ? " pl-wide" : "")}
+      className={"pl pl-rack" + (wide ? " pl-wide" : "")}
       onKeyDown={(e) => {
         if (e.key === "Escape") expand(false);
       }}
     >
-      <div className="pl-line">
-        <FeedStatus {...{ status, reconnect }} />
+      <div className="pl-console">
+        <div className="pl-source">
+          <FeedStatus {...{ status, reconnect }} />
+          <bdi title={name}>{name}</bdi>
+        </div>
+        <Period value={period} choose={range} />
         <div className="pl-actions">
-          <button onClick={() => pause(!paused)}>
+          <button
+            aria-label={paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+            onClick={() => pause(!paused)}
+          >
             {paused ? <Play /> : <Pause />}
-            {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+            <span>{paused ? t("Resume", "ادامه") : t("Pause", "مکث")}</span>
           </button>
           <button
-            aria-label={t("Expand", "بزرگ‌نمایی")}
+            aria-label={
+              wide ? t("Collapse", "کوچک‌نمایی") : t("Expand", "بزرگ‌نمایی")
+            }
             onClick={() => expand(!wide)}
           >
             {wide ? <Minimize2 /> : <Maximize2 />}
+          </button>
+          <button
+            className="pl-stop"
+            onClick={stop}
+            aria-label={t("Stop live traffic", "توقف ترافیک زنده")}
+            title={t("Stop live traffic", "توقف ترافیک زنده")}
+          >
+            <Square fill="currentColor" />
           </button>
         </div>
       </div>
@@ -449,7 +412,7 @@ export function LiveGroup({
         {devices.map((device) => (
           <Meter
             key={device}
-            {...{ device, mcp, revision, run }}
+            {...{ device, mcp, revision, run, period, paused }}
             frame={frames[device + "/interfaces"]}
           />
         ))}
@@ -469,6 +432,7 @@ export function ChatPulse({
   const groups = servers
     .map((s) => ({
       mcp: s.key,
+      name: s.name,
       revision: s.revision,
       devices: [
         ...new Set(
@@ -489,15 +453,27 @@ export function ChatPulse({
     }))
     .filter((x) => x.devices.length);
   return groups.length ? (
-    <div className="pl">
-      <button aria-expanded={open} onClick={() => show(!open)}>
-        <Radio />
-        {open
-          ? t("Stop live traffic", "توقف ترافیک زنده")
-          : t("Watch live traffic", "نمایش ترافیک زنده")}
-      </button>
-      {open &&
-        groups.map((g) => <LiveGroup key={g.mcp} {...g} run={row.key} />)}
+    <div className="pl pl-chat">
+      {!open ? (
+        <button
+          className="pl-start"
+          aria-expanded={false}
+          onClick={() => show(true)}
+        >
+          <Radio />
+          {t("Watch live traffic", "نمایش ترافیک زنده")}
+        </button>
+      ) : (
+        groups.map((g) => (
+          <LiveGroup
+            key={g.mcp}
+            {...g}
+            name={groups.length > 1 ? g.name : t("Live traffic", "ترافیک زنده")}
+            run={row.key}
+            stop={() => show(false)}
+          />
+        ))
+      )}
     </div>
   ) : null;
 }
