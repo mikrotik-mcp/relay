@@ -138,6 +138,38 @@ export function rates(raw: string, names: string[]): Flow[] {
     tx = values("tx");
   return names.map((name, i) => ({ name, rx: rx[i], tx: tx[i] }));
 }
+export class TrafficUnavailable extends Error {}
+
+// Each MCP read covers at most ten interfaces. A lost SSH connection
+// must not discard verified groups or turn missing interface rates into zero.
+export async function readTraffic(
+  inventory: string,
+  read: (ports: string[]) => Promise<string>,
+  signal: AbortSignal,
+) {
+  const { flags, names } = interfaces(inventory);
+  if (names.length > 80) throw Error("limit");
+  const running = flags.filter((f) => f.includes("R")).length;
+  const rows: Flow[] = [];
+  let retried = false;
+  for (let i = 0; i < names.length; i += 10) {
+    const group = names.slice(i, i + 10);
+    for (;;) {
+      signal.throwIfAborted();
+      try {
+        rows.push(...rates(await read(group), group));
+        break;
+      } catch (error) {
+        if (!(error instanceof TrafficUnavailable)) throw error;
+        if (retried) break;
+        retried = true;
+      }
+    }
+  }
+  signal.throwIfAborted();
+  if (names.length && !rows.length) throw new TrafficUnavailable();
+  return { kind: "traffic" as const, rows, omitted: running - rows.length };
+}
 function counters(raw: string): Metric {
   const rows = raw
     .replace(/;;;[^\n]*/g, "")

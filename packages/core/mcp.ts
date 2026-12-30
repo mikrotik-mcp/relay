@@ -5,12 +5,14 @@ import {
   interfaces,
   memory,
   parseMetric,
-  rates,
+  readTraffic,
+  TrafficUnavailable,
   type Metric,
-  type Flow,
 } from "./telemetry";
 import { mcpChannel, toolCatalog } from "./mcp-client";
 import {
+  ErrorCode,
+  McpError,
   ResourceUpdatedNotificationSchema,
   ToolListChangedNotificationSchema,
   ElicitRequestSchema,
@@ -88,6 +90,24 @@ function validate(schema: Args, args: Args) {
     !ajv.validate(schema, args)
   )
     throw Error("schema");
+}
+// Retry only a failed HTTP handshake or inventory read, before any device call.
+export async function connectForRead(p: Profile, signal: AbortSignal) {
+  try {
+    return await connect(p, signal);
+  } catch (e) {
+    if (p.launch || signal.aborted) throw e;
+    if (
+      (e instanceof McpError && e.code === ErrorCode.RequestTimeout) ||
+      (e instanceof StreamableHTTPError &&
+        [408, 502, 503, 504].includes(e.code ?? 0)) ||
+      (e instanceof Error &&
+        "code" in e &&
+        ["ETIMEDOUT", "ECONNRESET"].includes(String(e.code)))
+    )
+      return connect(p, signal);
+    throw e;
+  }
 }
 export async function connect(
   p: Profile,
@@ -176,7 +196,13 @@ export async function openSession(
             ? 70000
             : sampleTools.some((tool) => tool === operation)
               ? 45000
-              : 15000,
+              : [
+                    "get_access_scope",
+                    "list_mikrotik_devices",
+                    "describe_tool",
+                  ].includes(String(operation))
+                ? 30000
+                : 15000,
         onprogress: (x) => progress?.(x.progress),
       });
       const text = z
@@ -185,6 +211,13 @@ export async function openSession(
         .map((x) => x.text ?? "")
         .join("\n");
       checkNotRun(text);
+      if (
+        operation === "monitor_interface_traffic" &&
+        /^(?:Error: )?Failed to connect to MikroTik device [^\r\n]*(?:timed? ?out|ECONNRESET|ETIMEDOUT|connection reset|socket hang up)/i.test(
+          text,
+        )
+      )
+        throw new TrafficUnavailable();
       if (
         r.isError ||
         /^(?:denied|access denied|error|failed|unsupported|permission denied)/im.test(
@@ -211,7 +244,14 @@ export async function openSession(
       )
         throw Error("denied");
       if (!catalog.has(name)) {
-        await call("find_tools", { query: name });
+        // The gateway accepts exact read names directly. Discovery is still
+        // required for the separate controlled-operation path.
+        if (
+          !reads.some((read) => read === name) &&
+          name !== "list_mikrotik_devices" &&
+          name !== "get_access_scope"
+        )
+          await call("find_tools", { query: name });
         const result = await call("describe_tool", { name });
         catalog.set(
           name,
@@ -320,17 +360,15 @@ export async function openSession(
         .parse(r.structured);
       const calls = r.call ? [r.call] : [];
       if (traffic) {
-        const { flags, names } = interfaces(raw);
-        const running = flags.filter((f) => f.includes("R")).length;
-        if (names.length > 80) throw Error("limit");
-        const rows: Flow[] = [];
-        for (let i = 0; i < names.length; i += 10) {
-          const group = names.slice(i, i + 10);
-          const sample = await fetchReading(name, group);
-          rows.push(...rates(sample.text, group));
-          if (sample.call) calls.push(sample.call);
-        }
-        metric = { kind: "traffic", rows, omitted: running - rows.length };
+        metric = await readTraffic(
+          raw,
+          async (group) => {
+            const sample = await fetchReading(name, group);
+            if (sample.call) calls.push(sample.call);
+            return sample.text;
+          },
+          signal,
+        );
       } else metric = parseMetric(name, raw);
       let value = metric ? describeMetric(metric) : clean(raw).slice(0, 2000);
       if (name === "get_system_resources") {
@@ -492,15 +530,15 @@ export async function openSession(
         return raw.startsWith("{") ? JSON.parse(raw) : decode(raw);
       },
       async availableReads() {
-        const available = [];
-        for (const name of reads) {
+        const available: string[] = [];
+        for (let i = 0; i < reads.length; i += 4) {
           signal.throwIfAborted();
-          try {
-            await resolve(name);
-            available.push(name);
-          } catch {
-            signal.throwIfAborted();
-          }
+          const group = reads.slice(i, i + 4);
+          const schemas = await Promise.allSettled(group.map(resolve));
+          signal.throwIfAborted();
+          available.push(
+            ...group.filter((_, j) => schemas[j].status === "fulfilled"),
+          );
         }
         return available;
       },

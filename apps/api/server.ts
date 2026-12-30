@@ -88,7 +88,7 @@ import {
   demo,
   endpoint,
 } from "../../packages/core/security";
-import { connect, openSession } from "../../packages/core/mcp";
+import { connect, connectForRead, openSession } from "../../packages/core/mcp";
 const origin = z.url().parse(process.env.ORIGIN);
 const secure = origin.startsWith("https:");
 if (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
@@ -678,7 +678,7 @@ app.post("/api/operations/:id", async (c) =>
 app.get("/api/devices/:id/mentions", async (c) => {
   const profile = await connection(c.get("scope"), id.parse(c.req.param("id")));
   if (profile.adapter !== "mcp") return c.body(null, 400);
-  const session = await connect(profile, AbortSignal.timeout(25000));
+  const session = await connectForRead(profile, AbortSignal.timeout(60000));
   try {
     return c.json({
       revision: profile.revision,
@@ -1008,7 +1008,7 @@ app.post("/api/profiles/:id/test", async (c) => {
   const p = await connection(c.get("scope"), id.parse(c.req.param("id"))),
     at = Date.now();
   if (p.adapter === "mcp") {
-    const m = await connect(p, AbortSignal.timeout(15000));
+    const m = await connectForRead(p, AbortSignal.timeout(45000));
     await m.close();
     return c.json({
       devices: m.devices,

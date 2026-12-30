@@ -9,7 +9,10 @@ import {
   expireSamples,
 } from "../../packages/core/collector";
 import { hour, retention } from "../../packages/core/history";
-import { stats } from "../fixture";
+import { fixtureURL, stats } from "../fixture";
+import { connectForRead } from "../../packages/core/mcp";
+import { storedProfile } from "../../packages/core/security";
+import { reads } from "../../packages/core/catalog";
 const workspace = uid(),
   login = "admin",
   scope = workspace + "/" + login;
@@ -29,6 +32,44 @@ beforeAll(async () => {
 afterAll(async () => {
   await accounts.deleteMany({ workspace });
   await entries.deleteMany({ scope });
+});
+test("read discovery retries a gateway outage once and never retries a denial", async () => {
+  let attempts = 0,
+    status = 503;
+  const proxy = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      if (
+        req.method === "POST" &&
+        (await req.clone().json()).method === "initialize"
+      ) {
+        attempts++;
+        if (attempts === 1 || status === 403)
+          return new Response(null, { status });
+      }
+      return fetch(new Request(fixtureURL + "/core", req));
+    },
+  });
+  try {
+    const p = { ...(await storedProfile(scope, key)), url: proxy.url.href };
+    const start = stats.calls.length;
+    const session = await connectForRead(p, AbortSignal.timeout(5000));
+    try {
+      expect(await session.availableReads()).toEqual([...reads]);
+      expect(stats.calls.slice(start)).not.toContain("find_tools");
+      expect(attempts).toBe(2);
+    } finally {
+      await session.close();
+    }
+    status = 403;
+    await expect(
+      connectForRead(p, AbortSignal.timeout(5000)),
+    ).rejects.toThrow();
+    expect(attempts).toBe(3);
+  } finally {
+    proxy.stop(true);
+  }
 });
 test("only one read-only collector can sample a device, scoped to a connection revision", async () => {
   const writes = stats.writes;

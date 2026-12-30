@@ -4,8 +4,57 @@ import {
   parseMetric,
   interfaces,
   rates,
+  readTraffic,
+  TrafficUnavailable,
   describeMetric,
 } from "../../packages/core/telemetry";
+test("traffic retries one interrupted group and keeps only verified interface rates", async () => {
+  const inventory = Array.from(
+    { length: 11 },
+    (_, i) => `${i} R name=ether${i} type=ether`,
+  ).join("\n");
+  const signal = new AbortController().signal;
+  const calls: number[] = [];
+  const result = await readTraffic(
+    inventory,
+    async (ports) => {
+      calls.push(ports.length);
+      if (ports.length > 1) throw new TrafficUnavailable();
+      return "name: ether10\nrx-bits-per-second: 0bps\ntx-bits-per-second: 1kbps";
+    },
+    signal,
+  );
+  expect(calls).toEqual([10, 10, 1]);
+  expect(result).toEqual({
+    kind: "traffic",
+    omitted: 10,
+    rows: [{ name: "ether10", rx: 0, tx: 1000 }],
+  });
+  let attempts = 0;
+  await expect(
+    readTraffic(
+      inventory,
+      async () => {
+        attempts++;
+        throw Error("denied");
+      },
+      signal,
+    ),
+  ).rejects.toThrow("denied");
+  expect(attempts).toBe(1);
+  await expect(
+    readTraffic(
+      inventory,
+      async () => {
+        throw new TrafficUnavailable();
+      },
+      signal,
+    ),
+  ).rejects.toThrow(TrafficUnavailable);
+  await expect(
+    readTraffic(inventory, async () => "bad data", signal),
+  ).rejects.toThrow("interfaces");
+});
 test("RAM uses consistent bytes, guards invalid denominators and missing sensors", () => {
   expect(memory("free-memory: 512.0MiB\ntotal-memory: 1GiB")).toEqual({
     kind: "memory",

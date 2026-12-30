@@ -1,6 +1,6 @@
 import { accounts, db, entries, entry, get, uid } from "../db";
 import { connection } from "./security";
-import { connect } from "./mcp";
+import { connectForRead } from "./mcp";
 import {
   sampleTools,
   measure,
@@ -190,7 +190,7 @@ export async function capture(
   }
   try {
     const signal = AbortSignal.timeout(70000);
-    const session = await connect(p, signal).catch(() => null);
+    const session = await connectForRead(p, signal).catch(() => null);
     try {
       for (const tool of sampleTools) {
         if (!session || signal.aborted) {
