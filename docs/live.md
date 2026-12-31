@@ -1,5 +1,11 @@
 # Live network
 
+## Compare interfaces
+
+Open **Live network → Interfaces**. Each router has its own search box and **All**, **Up** and **Inactive** filters. Select a row to start charting that interface. Changing the selection resets that chart's samples. Filtering leaves the chart running.
+
+Blue RX and orange TX bars compare rates with the largest current reading on that router. They do not measure link capacity. A dash means no sample. A running interface can show zero traffic. **Inactive** includes disabled and down links. For evidence about why a link is inactive, add **Live interfaces** to Canvas.
+
 ## MCP subscriptions
 
 Open **Live network → MCP subscriptions** or **Devices → MCP subscriptions**. Relay uses the selected MCP connection directly. The dashboard token and the streaming settings below are separate. The picker shows only supported resources advertised by the server. MikroTik MCP 8.0.0 offers inventory, status and Safe Mode. The full catalog arrived in [8.1.0](https://github.com/mikrotik-mcp/mikrotik-mcp/releases/tag/8.1.0).

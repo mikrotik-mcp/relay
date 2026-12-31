@@ -18,6 +18,13 @@ test("live interface filters and chart selection stay local to each router", asy
             at: Date.now(),
             channel: "interfaces",
             ports: [
+              ...Array.from({ length: 32 }, (_, i) => ({
+                name: "test-interface-" + i,
+                running: true,
+                disabled: false,
+                rxRate: 1,
+                txRate: 1,
+              })),
               {
                 name: "uplink",
                 running: true,
@@ -58,7 +65,15 @@ test("live interface filters and chart selection stay local to each router", asy
   await page.getByRole("button", { name: "Interfaces", exact: true }).click();
   const meters = page.locator(".pl-traffic");
   const first = meters.first();
-  await first.getByRole("button", { name: "Down 2" }).click();
+  await expect(first.locator(".pl-link")).toHaveCount(35);
+  expect(
+    await first
+      .locator(".pl-link")
+      .evaluateAll((rows) =>
+        rows.every((row) => row.scrollHeight <= row.clientHeight + 1),
+      ),
+  ).toBe(true);
+  await first.getByRole("button", { name: "Inactive 2" }).click();
   await expect(first.locator(".pl-link")).toHaveCount(2);
   await expect(first.locator(".pl-link").first()).toContainText("0 bit/s");
   await first.getByRole("searchbox").fill("SPA");

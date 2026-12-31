@@ -183,7 +183,7 @@ function PortList({
         {[
           ["all", t("All", "همه"), ports.length],
           ["up", t("Up", "فعال"), up],
-          ["down", t("Down", "غیرفعال"), ports.length - up],
+          ["down", t("Inactive", "غیرفعال"), ports.length - up],
         ].map(([key, label, count]) => (
           <button
             key={key}
