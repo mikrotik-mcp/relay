@@ -432,7 +432,7 @@ export function Skills({
                   <small className="skill-tag">{t("Personal", "شخصی")}</small>
                 )}
               </h3>
-              <p dir="auto">{t(s.instruction, s.descriptionFa)}</p>
+              <ScrollArea className="max-h-[12em]"><p dir="auto">{t(s.instruction, s.descriptionFa)}</p></ScrollArea>
               <div className="skill-tools">
                 {s.tools.map((tool) => (
                   <code key={tool}>{tool}</code>

@@ -1,3 +1,5 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUrlTab } from "./use-url-tab";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { NotificationStack } from "@/components/affect/notification-stack";
 import { TextField } from "@/components/affect/text-field";
@@ -279,7 +281,7 @@ export function Reports({
   }, []);
   const spec = { version, kind, when, tz };
 
-  const [page, show] = useState<Page>("build"),
+  const [page, show] = useUrlTab<Page>("build", ["build", "versions", "schedules", "history"]),
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [offline, setOffline] = useState(false),
@@ -446,7 +448,7 @@ export function Reports({
         />
       )}
       <div className="ag-work" aria-busy={busy}>
-        <nav className="ag-tabs" aria-label={t("Reports", "گزارش‌ها")}>
+        <ScrollArea axis="horizontal" className="ag-tabs-area"><nav className="ag-tabs" aria-label={t("Reports", "گزارش‌ها")}>
           {tabs.map(({ id, label, icon: Icon, ...tab }) => (
             <button key={id} disabled={busy} aria-pressed={page === id} onClick={() => navigate(id)}>
               <Icon />
@@ -454,7 +456,7 @@ export function Reports({
               {"count" in tab && <small>{tab.count}</small>}
             </button>
           ))}
-        </nav>
+        </nav></ScrollArea>
         {data.workerOnline === false && (
           <p className="ag-warning" role="status">
             <CircleAlert size={16} />

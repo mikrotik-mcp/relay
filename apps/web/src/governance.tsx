@@ -1,3 +1,5 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUrlTab } from "./use-url-tab";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import { FieldSelect as Select } from "@/components/ui/field-select";
@@ -44,7 +46,7 @@ export default function Governance({
   const t = useLang(),
     sources = state.profiles.filter((p) => p.adapter === "mcp");
   const [data, set] = useState<Ledger>(),
-    [mode, tab] = useState("config"),
+    [mode, tab, linked] = useUrlTab<string>("config", state.role === "admin" ? ["config", "audit", "rules", "vault"] : ["config", "audit"], "changeTab"),
     [busy, lock] = useState(false),
     [message, show] = useState(""),
     [key, M] = useState(mcp || sources[0]?.key),
@@ -143,7 +145,7 @@ export default function Governance({
   const current = history?.versions.find((v) => v.key === history.to),
     entry = data?.vault.find((v) => v.key === profile);
   return (
-    <details className="sheet stack" style={{ minWidth: 0, maxWidth: "100%" }}>
+    <details open={linked || undefined} className="sheet stack" style={{ minWidth: 0, maxWidth: "100%" }}>
       <summary style={{ cursor: "pointer" }}>
         {t("Change center", "مرکز تغییرات")}
       </summary>
@@ -273,7 +275,7 @@ export default function Governance({
                     {n.text} · <bdi>{new Date(n.at).toLocaleString()}</bdi>
                   </p>
                 ))}
-                <div className="nt-table" dir="ltr">
+                <ScrollArea axis="both" className="nt-table" dir="ltr">
                   <table>
                     <thead>
                       <tr>
@@ -292,7 +294,7 @@ export default function Governance({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollArea>
                 <details>
                   <summary>{t("Recorded fields", "فیلدهای ثبت‌شده")}</summary>
                   {Object.entries(history.fields ?? {}).map(([k, v]) => (

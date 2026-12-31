@@ -105,7 +105,7 @@
 .dv-changes button[aria-pressed=false]{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .dv-changes button[aria-pressed=true]{color:var(--accent);background:var(--tint)}
 .dv-changes .stack section{border-block-start:1px solid var(--line);padding-top:18px}
-.dv-changes pre{background:var(--paper);padding:16px;border-radius:12px;max-height:300px;overflow:auto}
+.dv-changes pre{background:var(--paper);padding:16px;border-radius:12px;}
 @media (prefers-reduced-motion:no-preference){
  .dv-node,.dv-results article,.dv-notice,.dv-changes:not([hidden]){animation:dv-enter .42s cubic-bezier(.22,.85,.25,1) backwards}
  .dv-node .dv-art,.dv-node span{transition:transform .28s,filter .28s,background .2s,color .2s}

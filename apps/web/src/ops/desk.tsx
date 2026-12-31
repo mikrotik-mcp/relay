@@ -1,3 +1,4 @@
+import { useUrlTab } from "../use-url-tab";
 import {
   ArchiveRestore,
   ArrowUpRight,
@@ -403,14 +404,17 @@ function Directory({ groups, account }: { groups: Catalog; account: string }) {
   const t = useLang(),
     input = useRef<HTMLInputElement>(null);
   const [query, type] = useState(""),
-    [onlyPinned, filter] = useState(false);
+    [scope, filter] = useUrlTab("all", ["all", "pinned"]);
+  const onlyPinned = scope === "pinned";
   const [pins, setPins] = useState(
     () =>
       new Set((localStorage.getItem(pinKey) || "").split(",").filter(Boolean)),
   );
-  const [list, layout] = useState(
-    () => localStorage.getItem("relay.ops.view") === "list",
+  const [display, layout] = useUrlTab(
+    localStorage.getItem("relay.ops.view") === "list" ? "list" : "grid",
+    ["list", "grid"], "layout",
   );
+  const list = display === "list";
   const terms = normalized(query.trim()).split(/\s+/);
   const filtered = groups.map((g) => ({
     ...g,
@@ -432,7 +436,7 @@ function Directory({ groups, account }: { groups: Catalog; account: string }) {
   const fmt = (n: number) => n.toLocaleString(t("en", "fa"));
   function reset() {
     type("");
-    filter(false);
+    filter("all");
     input.current?.focus();
   }
   return (
@@ -482,10 +486,10 @@ function Directory({ groups, account }: { groups: Catalog; account: string }) {
       </div>
       <div className="op-filter">
         <div className="op-modes">
-          <button aria-pressed={!onlyPinned} onClick={() => filter(false)}>
+          <button aria-pressed={!onlyPinned} onClick={() => filter("all")}>
             {t("All tools", "همهٔ ابزارها")} <span>{fmt(results.length)}</span>
           </button>
-          <button aria-pressed={onlyPinned} onClick={() => filter(true)}>
+          <button aria-pressed={onlyPinned} onClick={() => filter("pinned")}>
             <Pin />
             {t("Pinned", "سنجاق‌شده")}{" "}
             {pins.size > 0 && (
@@ -505,7 +509,7 @@ function Directory({ groups, account }: { groups: Catalog; account: string }) {
                 aria-label={label}
                 aria-pressed={list === !!i}
                 onClick={() => {
-                  layout(!!i);
+                  layout(i ? "list" : "grid");
                   localStorage.setItem("relay.ops.view", i ? "list" : "grid");
                 }}
               >

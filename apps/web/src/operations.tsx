@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useState } from "react";
 import { api, Button as B, Input, Pick, useLang, type State } from "./ui";
 
@@ -177,7 +178,7 @@ export function Operations({
             >
               {t("Search past evidence", "جست‌وجوی شواهد گذشته")}
             </B>
-            {history && <pre dir="ltr">{history}</pre>}
+            {history && <ScrollArea axis="both" className="max-h-[300px]" dir="ltr"><pre dir="ltr">{history}</pre></ScrollArea>}
           </>
         )}
       {error && (
@@ -201,7 +202,7 @@ export function Operations({
                 {new Date(a.expires).toLocaleString()}
               </time>
             )}
-            <pre
+            <ScrollArea axis="both" className="max-h-[300px]" dir="ltr"><pre
               dir="ltr"
               style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
             >
@@ -220,9 +221,9 @@ export function Operations({
               )}
               {"\n"}
               {a.report}
-            </pre>
+            </pre></ScrollArea>
             {kind === "fleet" && (
-              <pre dir="ltr">
+              <ScrollArea axis="both" className="max-h-[300px]" dir="ltr"><pre dir="ltr">
                 {a.s.targets
                   .map(
                     (d) =>
@@ -232,7 +233,7 @@ export function Operations({
                       '"',
                   )
                   .join("\n")}
-              </pre>
+              </pre></ScrollArea>
             )}
             {kind !== "audit" && (
               <p>

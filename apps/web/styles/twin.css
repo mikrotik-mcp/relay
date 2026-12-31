@@ -1,4 +1,4 @@
-.nt .nt-nav{justify-self:start;max-width:100%;width:fit-content;overflow:auto;white-space:nowrap}
+.nt .nt-nav{justify-self:start;max-width:100%;width:fit-content;white-space:nowrap}
 .nt-map{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;--nt-green:light-dark(#087558,#57cbae)}
 .nt-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:10px}
 .nt-devices button,.nt-filter{border-radius:12px;padding:12px 16px;text-align:start;border:1px solid var(--edge);background:var(--surface);min-width:0;overflow-wrap:anywhere;transition:background .2s}
@@ -20,7 +20,7 @@
 .nt-map details{padding:14px;background:var(--surface);border-radius:12px}
 .nt-map summary{cursor:pointer}
 .nt-map details .nt-row{margin-top:12px}
-.nt-table{overflow:auto;max-height:490px;border-radius:15px;border:1px solid var(--edge);background:var(--surface)}
+.nt-table{max-height:490px;border-radius:15px;border:1px solid var(--edge);background:var(--surface)}
 .nt-table table{min-width:100%;white-space:nowrap;text-align:left;font-size:13px}
 .nt-table :is(td,th){padding:10px 12px;border-bottom:1px solid var(--edge)}
 .nt-table th{position:sticky;top:0;background:var(--wash);z-index:1}

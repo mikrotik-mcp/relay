@@ -11,7 +11,7 @@
 .skill-intro{justify-content:space-between;align-items:flex-start}
 .skill-intro p{flex:1 1 300px}
 .skill-tag{background:var(--tint);padding:3px 9px;border-radius:6px;color:var(--ink)}
-.skill-grid .sheet p{white-space:pre-wrap;max-height:12em;overflow:auto}
+.skill-grid .sheet p{white-space:pre-wrap;}
 .skill-editor.field-dialog{max-width:min(620px,calc(100vw - 24px));grid-template-columns:minmax(0,1fr)}
 .skill-editor form{padding:3px}
 .skill-editor h2{margin:0;padding-right:24px}

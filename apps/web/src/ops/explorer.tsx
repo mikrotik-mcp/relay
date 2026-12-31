@@ -1,3 +1,4 @@
+import { useUrlTab } from "../use-url-tab";
 import { AlertTriangle, Terminal, Check, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang } from "../ui";
@@ -31,7 +32,6 @@ function Device({
   target,
 }: DeskProps & { frame: Frame; revision: string; refresh: () => void }) {
   const t = useLang(),
-    [section, set] = useState(0),
     [observations, list] = useState<Reading[]>([]),
     [busy, lock] = useState(false),
     [error, say] = useState(""),
@@ -42,32 +42,34 @@ function Device({
   const [model, choose] = useState(models[0]?.key ?? "");
   const tabs = [
     [
-      t("Overview", "نمای کلی"),
+      "overview", t("Overview", "نمای کلی"),
       "get_system_resources",
       "get_system_identity",
       "get_system_health",
       "get_device_capabilities",
     ],
     [
-      t("Interfaces", "رابط‌ها"),
+      "interfaces", t("Interfaces", "رابط‌ها"),
       "list_interfaces",
       "monitor_interface_traffic",
       "get_interface_stats",
     ],
-    [t("Routing", "مسیریابی"), "list_routes", "list_ipv6_routes"],
-    ["VPN", "list_wireguard_peers", "get_ipsec_active_peers", "get_ppp_active"],
-    [t("Clients", "کاربران"), "list_dhcp_leases"],
+    ["routing", t("Routing", "مسیریابی"), "list_routes", "list_ipv6_routes"],
+    ["vpn", "VPN", "list_wireguard_peers", "get_ipsec_active_peers", "get_ppp_active"],
+    ["clients", t("Clients", "کاربران"), "list_dhcp_leases"],
     [
-      t("Configuration", "پیکربندی"),
+      "configuration", t("Configuration", "پیکربندی"),
       "config_check_drift",
       "list_config_snapshots",
       "diff_config_snapshots",
       "safe_mode_status",
     ],
-    [t("Read history", "سوابق خواندن")],
-    [t("AI insights", "تحلیل هوشمند")],
-    [t("Firewall", "فایروال")],
+    ["history", t("Read history", "سوابق خواندن")],
+    ["insights", t("AI insights", "تحلیل هوشمند")],
+    ["firewall", t("Firewall", "فایروال")],
   ];
+  const [section, set] = useUrlTab("overview", tabs.map(([id]) => id));
+  const [, title, ...tools] = tabs.find(([id]) => id === section)!;
   const latest = frames.at(-1),
     listed = latest?.ports?.length ?? 0,
     total = latest?.values.interfaces,
@@ -201,21 +203,21 @@ function Device({
       </div>
       <div className="op-split">
         <div className="op-list">
-          {tabs.map(([name], i) => (
+          {tabs.map(([id, name]) => (
             <B
-              key={i}
+              key={id}
               variant="ghost"
-              aria-current={section === i ? "page" : undefined}
-              onClick={() => set(i)}
+              aria-current={section === id ? "page" : undefined}
+              onClick={() => set(id)}
             >
               {name}
             </B>
           ))}
         </div>
         <section className="op-panel">
-          <h3>{tabs[section][0]}</h3>
+          <h3>{title}</h3>
           <output>{busy ? t("Reading…", "در حال خواندن…") : error}</output>
-          {section === 1 && (
+          {section === "interfaces" && (
             <dl className="op-facts">
               {latest?.ports?.map((p) => {
                 const f = latest.flows?.find((r) => r.name === p.name);
@@ -245,7 +247,7 @@ function Device({
               })}
             </dl>
           )}
-          {section === 6 && (
+          {section === "history" && (
             <>
               {!frames.length && (
                 <p>{t("No samples in 24 hours", "بدون نمونه در ۲۴ ساعت")}</p>
@@ -269,7 +271,7 @@ function Device({
                 ))}
             </>
           )}
-          {section === 7 && (
+          {section === "insights" && (
             <>
               <p>
                 {t("Health score", "امتیاز سلامت")} · {report.score ?? "—"}
@@ -294,7 +296,7 @@ function Device({
               <p dir="auto">{insight}</p>
             </>
           )}
-          {section === 8 && (
+          {section === "firewall" && (
             <p>
               {t(
                 "This Relay tool catalog does not expose firewall rules.",
@@ -302,7 +304,7 @@ function Device({
               )}
             </p>
           )}
-          {tabs[section].slice(1).map((tool) => {
+          {tools.map((tool) => {
             const r = observations.find((x) => x.tool === tool);
             return (
               <div key={tool} className="op-stack">

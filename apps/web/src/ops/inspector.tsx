@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { ToolNotice } from "./visuals";
 import { Braces } from "lucide-react";
 import { useState } from "react";
@@ -131,9 +132,9 @@ export function Inspector({ state, mcp, go }: DeskProps) {
                 <summary>
                   <bdi>{x.name}</bdi> · {x.fields.length}
                 </summary>
-                <pre dir="ltr" style={{ whiteSpace: "pre-wrap" }}>
+                <ScrollArea axis="both" className="max-h-[300px]" dir="ltr"><pre dir="ltr" style={{ whiteSpace: "pre-wrap" }}>
                   {JSON.stringify(x.fields, null, 2)}
-                </pre>
+                </pre></ScrollArea>
               </details>
             ))}
           <p>

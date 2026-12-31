@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useState, useRef } from "react";
 import { Controls, Position, type Node, type Edge } from "@xyflow/react";
 import { Canvas } from "@/components/ai-elements/canvas";
@@ -489,7 +490,7 @@ export default function MapPanel({
               )}
             </small>
           </div>
-          <div className="nt-table" tabIndex={0}>
+          <ScrollArea axis="both" className="nt-table" tabIndex={0}>
             <table dir="ltr">
               <thead>
                 <tr>
@@ -534,7 +535,7 @@ export default function MapPanel({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
           <small>
             {t(
               "A running interface does not confirm delivery. — means no measurement.",
