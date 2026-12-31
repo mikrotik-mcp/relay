@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect } from "react";
 import { api, type State } from "./ui";
 import { normalized } from "../../../packages/core/search";
@@ -211,7 +212,7 @@ export function CommandPalette({
               <kbd>Esc</kbd>
             </DialogClose>
           </div>
-          <div
+          <ScrollArea axis="horizontal" className="rc-scopes-area"><div
             className="rc-scopes"
             role="group"
             aria-label={t("Filter results", "فیلتر نتایج")}
@@ -236,7 +237,7 @@ export function CommandPalette({
               </button>
             ))}
             <ResultCount />
-          </div>
+          </div></ScrollArea>
           <CommandList>
             <CommandEmpty>
               <SearchX size={28} aria-hidden />

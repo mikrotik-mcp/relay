@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import { Check, Download, HardDrive, Trash2, X } from "lucide-react";
 import {
@@ -214,7 +215,7 @@ export default function ModelLibrary({
           </B>
         </div>
         {error && <p role="alert">{error}</p>}
-        <div className="asr-list" key={query + only}>
+        <ScrollArea className="asr-list" key={query + only}>
           {!visible.length && <p>{t("No matching models", "مدلی پیدا نشد")}</p>}
           {visible.map(({ pack, choices }) => {
             const installed = models.includes(pack),
@@ -284,7 +285,7 @@ export default function ModelLibrary({
               </div>
             );
           })}
-        </div>
+        </ScrollArea>
       </section>
     </>
   );

@@ -1,3 +1,4 @@
+import { useUrlTab } from "./use-url-tab";
 import "./browser-validation";
 import { LiveCenter } from "./live-center";
 import { Radio as LiveIcon, Reply } from "lucide-react";
@@ -180,7 +181,10 @@ const Usage = lazy(() => import("./usage"));
 const Settings = lazy(async () => ({
   default: (await import("./settings")).Settings,
 }));
-const root = createRootRoute({ component: App });
+const root = createRootRoute({
+  component: App,
+  validateSearch: (search): Record<string, unknown> => search,
+});
 const page = createRoute({
   getParentRoute: () => root,
   path: "/$section/{-$id}/{-$branch}",
@@ -235,7 +239,8 @@ function Quote({ target, preview, label }: {
 function App() {
   const ask = useFieldPrompt();
   const navigate = useNavigate();
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const route = useRouterState({ select: (s) => s.location });
+  const path = route.pathname;
   const [, section = "chat", key = "", branch = ""] = path.split("/");
   const chat = section === "chat" ? key : "";
   const preferences = usePreferences();
@@ -259,11 +264,11 @@ function App() {
     resizeSidebar(next);
     localStorage.setItem("relay:sidebar-width", String(next));
   }
-  const previousPage = useRef("/chat");
+  const previousPage = useRef({ to: "/chat", search: {}, hash: "" });
   useEffect(() => {
-    if (!settings) previousPage.current = path;
-  }, [path, settings]);
-  const closeSettings = () => void navigate({ to: previousPage.current });
+    if (!settings) previousPage.current = { to: path, search: route.search, hash: route.hash };
+  }, [path, settings, route]);
+  const closeSettings = () => void navigate(previousPage.current);
   const t = (en: string, ir: string) => (fa ? ir : en);
   const date = (s: string) =>
     new Date(s).toLocaleString(fa ? "fa-IR" : "en-GB", {
@@ -274,7 +279,8 @@ function App() {
     [error, E] = useState(""),
     [side, Side] = useState(innerWidth > 760),
     [query, Q] = useState(""),
-    [arch, A] = useState(false);
+    [folder, setFolder] = useUrlTab("all", ["all", "archive"], "chats");
+  const arch = folder === "archive";
   const linked = !!(state?.subscription?.online && state.subscription.enabled);
   const plan = usePlan(linked);
   useEffect(() => {
@@ -335,11 +341,12 @@ function App() {
     [progress, G] = useState("");
   const draft = "relay:" + state?.login + ":" + chat;
   const [usageBar, setUsageBar] = useState<HTMLDivElement | null>(null);
-  const [compose, openCompose] = useState(false);
+  const [compose, openCompose] = useUrlTab("", ["", "open"], "compose", ["composeTab", "focusTab"]);
   const [memo, setMemo] = useState<Memo>();
   const allowNotes = state?.role === "admin" && state.policy.memory;
-  const [inspect, inspectRun] = useState("");
-  const [studio, showStudio] = useState("");
+  const runIds = rows.map((row) => row.key);
+  const [inspect, inspectRun] = useUrlTab("", runIds, "run", ["runTab", "reportFile", "callStatus"]);
+  const [studio, showStudio] = useUrlTab("", ["new", ...runIds], "studio", ["studioTab"]);
   const [palette, showPalette] = useState(false);
   const [routerJump, jump] = useState(0);
   useHotkey("Mod+Shift+P", () => showPalette(true), { ignoreInputs: false });
@@ -505,8 +512,6 @@ function App() {
     Files([]);
     R([]);
     setReplying(undefined);
-    inspectRun("");
-    showStudio("");
     Older(true);
     T(localStorage.getItem(draft) ?? "");
     setSkill(localStorage.getItem(draft + ":skill") ?? "");
@@ -925,7 +930,7 @@ function App() {
       role="navigation"
       aria-label={t("Workspace", "فضای کاری")}
     >
-      <div className="routes">
+      <ScrollArea className="routes-area"><div className="routes">
         <B
           variant="ghost"
           title={t("Commands · ⌘⇧P", "فرمان‌ها · ⌘⇧P")}
@@ -949,7 +954,7 @@ function App() {
         >
           <Sparkles />
         </B>
-      </div>
+      </div></ScrollArea>
       <div className="utilities">
         {linked && <PlanRail plan={plan} usage={() => go("usage")} />}
         {modes}
@@ -1019,7 +1024,7 @@ function App() {
       row.evidence.filter((e) => (e.mcp ?? row.config.mcp) === mcp),
     )
     .findLast((e) => e.device === device);
-  const studioPane = (studio || section === "board") && (
+  const studioPane = ((section === "chat" && studio) || section === "board") && (
     <Suspense fallback={null}>
       <Studio
         key={studio || "board/" + key}
@@ -1295,7 +1300,7 @@ function App() {
           {
             id: "args",
             label: t("Arguments", "پارامترها"),
-            value: <pre>{JSON.stringify(a.args, null, 2)}</pre>,
+            value: <ScrollArea axis="both" className="max-h-[300px]" dir="ltr"><pre>{JSON.stringify(a.args, null, 2)}</pre></ScrollArea>,
           },
           ...(a.status === "proposed"
             ? [
@@ -1580,7 +1585,7 @@ function App() {
                       title={t("New chat", "گفت‌وگوی جدید")}
                       onClick={() => {
                         Q("");
-                        A(false);
+                        setFolder("all");
                         go();
                       }}
                     >
@@ -1591,14 +1596,14 @@ function App() {
                     <B
                       variant="ghost"
                       aria-pressed={!arch}
-                      onClick={() => A(false)}
+                      onClick={() => setFolder("all")}
                     >
                       {t("All", "همه")}
                     </B>
                     <B
                       variant="ghost"
                       aria-pressed={arch}
-                      onClick={() => A(true)}
+                      onClick={() => setFolder("archive")}
                     >
                       <Archive />
                       {t("Archive", "بایگانی")}
@@ -2603,7 +2608,7 @@ function App() {
                                       {t("Use a skill", "استفاده از مهارت")}
                                     </DropdownMenu.Item>
                                     <DropdownMenu.Item
-                                      onSelect={() => openCompose(true)}
+                                      onSelect={() => openCompose("open")}
                                     >
                                       <ComposeIcon />
                                       {t("Compose options", "گزینه‌های پیام")}
@@ -2626,7 +2631,7 @@ function App() {
                                   "گزینه‌های پیام",
                                 )}
                                 title={t("Compose options", "گزینه‌های پیام")}
-                                onClick={() => openCompose(true)}
+                                onClick={() => openCompose("open")}
                               >
                                 <ComposeIcon />
                               </B>
@@ -3039,7 +3044,7 @@ function App() {
           <Compose
             value={text}
             update={draftText}
-            close={() => openCompose(false)}
+            close={() => openCompose("")}
             send={(v) => void send(v, branch === "root" ? "" : undefined)}
             rows={rows}
             models={models}
@@ -3079,6 +3084,7 @@ function App() {
           <Workspace
             {...{ rows, state, chat }}
             initial={inspect}
+            setKey={inspectRun}
             close={() => inspectRun("")}
             append={(v) => draftText((text ? text + "\n" : "") + v)}
           />

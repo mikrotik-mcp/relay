@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import type { Mention } from "../../../../packages/core/contracts";
 import type { Series } from "../history";
@@ -82,7 +83,7 @@ export function CallMonitor({
     };
   }, [groups, fa]);
   return (
-    <div className="call-monitor">
+    <ScrollArea className="call-monitor">
       {cards.map(({ device, key, series }) => {
         const s = series?.latest;
         const cpu = s?.values.cpu;
@@ -134,6 +135,6 @@ export function CallMonitor({
           </div>
         );
       })}
-    </div>
+    </ScrollArea>
   );
 }

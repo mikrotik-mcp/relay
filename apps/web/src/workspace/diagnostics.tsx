@@ -9,7 +9,7 @@ import {
   Settings2,
   Braces,
 } from "lucide-react";
-import { useState } from "react";
+import { useUrlTab } from "../use-url-tab";
 import { Terminal } from "@/components/ai-elements/terminal";
 import {
   StackTrace,
@@ -66,7 +66,7 @@ import { useLang } from "../ui";
 import { callsFor, type Run } from "./index";
 export default function Diagnostics({ row }: Run) {
   const t = useLang(),
-    [filter, set] = useState<FilterStatus | "all">("all");
+    [filter, set] = useUrlTab<FilterStatus | "all">("all", ["all", "todo", "progress", "done"], "callStatus");
   const calls = callsFor(row),
     live = row.status === "running",
     cfg = row.config;

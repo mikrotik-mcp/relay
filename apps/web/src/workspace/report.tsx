@@ -1,3 +1,5 @@
+import { useUrlTab } from "../use-url-tab";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Answer } from "../answer";
 import { readableDurations } from "../duration";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -197,7 +199,13 @@ export default function Report({ row, state, visit, draft }: Run) {
   };
   const [edit, set] = useState(initial),
     [style, apply] = useState(initial);
-  const [file, open] = useState("report.md"),
+  const files = [
+    ["report.md", FileText, t("Markdown", "مارک‌داون")],
+    ["observations.json", FileJson, t("Observations", "مشاهدات")],
+    ["summary.png", ImageIcon, t("Snapshot", "تصویر خلاصه")],
+    ["print.html", Printer, t("Print view", "نسخهٔ چاپی")],
+  ] as const;
+  const [file, open] = useUrlTab<string>("report.md", files.map(([name]) => name), "reportFile"),
     [selection, select] = useState(""),
     [confirm, ask] = useState(false);
   const fa = t("en", "fa") === "fa";
@@ -248,12 +256,6 @@ export default function Report({ row, state, visit, draft }: Run) {
     null,
     2,
   );
-  const files = [
-    ["report.md", FileText, t("Markdown", "مارک‌داون")],
-    ["observations.json", FileJson, t("Observations", "مشاهدات")],
-    ["summary.png", ImageIcon, t("Snapshot", "تصویر خلاصه")],
-    ["print.html", Printer, t("Print view", "نسخهٔ چاپی")],
-  ] as const;
   const body =
     file === "report.md" ? md : file === "observations.json" ? json : html;
   const captureSelection = () =>
@@ -410,9 +412,9 @@ export default function Report({ row, state, visit, draft }: Run) {
               type: "source-brief",
               title: style.title,
               summary: (
-                <div className="answer rw-brief" ref={brief}>
+                <ScrollArea className="rw-brief-area"><div className="answer rw-brief" ref={brief}>
                   <Answer breaks>{row.output || row.input}</Answer>
-                </div>
+                </div></ScrollArea>
               ),
               sources: row.evidence.map((e, i) => ({
                 id: String(i),

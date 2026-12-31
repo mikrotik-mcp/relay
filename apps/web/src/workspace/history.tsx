@@ -176,12 +176,12 @@ export default function History({
           ) : (
             <>
               <h3>{t("First observation", "اولین مشاهده")}</h3>
-              <p>
+              <ScrollArea className="rw-text-area"><p>
                 {t(
                   "Pin this turn to compare it with the next response.",
                   "این پیام را نشان‌گذاری کنید تا مبنای مقایسه با پاسخ بعدی باشد.",
                 )}
-              </p>
+              </p></ScrollArea>
             </>
           )}
         </section>
@@ -192,7 +192,7 @@ export default function History({
             {t("Current turn", "پیام فعلی")}
             <small>{localTime(row.created)}</small>
           </div>
-          <p dir="auto">{row.input}</p>
+          <ScrollArea className="rw-text-area"><p dir="auto">{row.input}</p></ScrollArea>
           <div className="rw-line">
             <bdi>{row.config.model ?? row.config.provider}</bdi>
             <small>
@@ -245,15 +245,13 @@ export default function History({
           </div>
           {diff.length ? (
             <>
-              <ScrollArea axis="horizontal">
-                <div className="kit-table">
-                  <DiffTable
-                    rows={diff}
-                    onAccept={(id) => change({ ...review, [id]: "accepted" })}
-                    onReject={(id) => change({ ...review, [id]: "rejected" })}
-                  />
-                </div>
-              </ScrollArea>
+              <div className="kit-table">
+                <DiffTable
+                  rows={diff}
+                  onAccept={(id) => change({ ...review, [id]: "accepted" })}
+                  onReject={(id) => change({ ...review, [id]: "rejected" })}
+                />
+              </div>
               <div>
                 <B
                   disabled={!accepted.length}
@@ -334,20 +332,18 @@ export default function History({
       {others.length > 0 && (
         <>
           <h3>{t("Choose a turn to inspect", "انتخاب پیام برای بررسی")}</h3>
-          <ScrollArea axis="horizontal">
-            <div className="kit-table">
-              <RecordsTable
-                records={records}
-                sortKey={sort}
-                sortDirection={asc ? "asc" : "desc"}
-                onSelect={select}
-                onSort={(k) => {
-                  order(k);
-                  direction(sort !== k || !asc);
-                }}
-              />
-            </div>
-          </ScrollArea>
+          <div className="kit-table">
+            <RecordsTable
+              records={records}
+              sortKey={sort}
+              sortDirection={asc ? "asc" : "desc"}
+              onSelect={select}
+              onSort={(k) => {
+                order(k);
+                direction(sort !== k || !asc);
+              }}
+            />
+          </div>
         </>
       )}
     </div>

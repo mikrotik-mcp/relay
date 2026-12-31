@@ -184,7 +184,6 @@
   line-height: 1.7;
 }
 .kit-answer {
-  overflow-x: auto;
   font-size: 15px;
   line-height: 1.85;
 }
@@ -207,9 +206,6 @@
   height: 290px;
   position: relative;
   padding-inline: 12px;
-}
-.kit-table {
-  min-width: 680px;
 }
 .kit-table td {
   white-space: normal;

@@ -1,3 +1,5 @@
+import { useUrlTab } from "./use-url-tab";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { Popover, Tooltip } from "radix-ui";
@@ -103,7 +105,8 @@ function PickerBody({
   close,
 }: Props & { close: () => void }) {
   const t = useLang();
-  const [tab, setTab] = useState(service(selected)[0]);
+  const services = new Map(providers.map((p) => [service(p)[0], service(p)]));
+  const [tab, setTab] = useUrlTab(service(selected)[0], [...services.keys()], "providerTab");
   const [query, search] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const searching = !!query.trim();
@@ -119,7 +122,6 @@ function PickerBody({
     });
     return () => cancelAnimationFrame(frame);
   }, [tab, searching]);
-  const services = new Map(providers.map((p) => [service(p)[0], service(p)]));
   const sources = providers.filter((p) => service(p)[0] === tab);
   const owns = sources.includes(selected);
   const target = owns ? selected : sources[0];
@@ -156,7 +158,7 @@ function PickerBody({
         aria-label={t("Model providers", "ارائه‌دهندگان مدل")}
       >
         <Tooltip.Provider delayDuration={260}>
-          <div>
+          <ScrollArea className="picker-services"><div>
             {Array.from(services.values()).map(([key, name, Icon]) => (
               <Tooltip.Root key={key}>
                 <Tooltip.Trigger asChild>
@@ -183,7 +185,7 @@ function PickerBody({
                 </Tooltip.Portal>
               </Tooltip.Root>
             ))}
-          </div>
+          </div></ScrollArea>
         </Tooltip.Provider>
         <button
           type="button"
@@ -197,7 +199,7 @@ function PickerBody({
           <Plus />
         </button>
       </div>
-      <div className="picker-panel">
+      <ScrollArea className="picker-panel-area"><div className="picker-panel">
         <div className="picker-heading">
           <strong>
             {searching ? t("Search results", "نتایج جست‌وجو") : heading}
@@ -271,8 +273,8 @@ function PickerBody({
                         ]}
                         onSelect={() => {
                           select(p.key, id);
+                          if (service(p)[0] !== tab) setTab(service(p)[0]);
                           if (spec?.plan && !current) {
-                            setTab(service(p)[0]);
                             search("");
                           } else close();
                         }}
@@ -308,7 +310,7 @@ function PickerBody({
             )}
           </div>
         )}
-      </div>
+      </div></ScrollArea>
     </>
   );
 }

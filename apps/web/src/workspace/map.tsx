@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useState, useEffect } from "react";
 import {
   MessageSquare,
@@ -284,7 +285,7 @@ export default function MapView({ row, visit }: Run) {
             </bdi>
           </small>
         )}
-        <p dir="auto">{detail}</p>
+        <ScrollArea className="rw-text-area"><p dir="auto">{detail}</p></ScrollArea>
       </section>
       <Steps defaultOpen={false}>
         <StepsTrigger>{t("Compact map", "نقشهٔ فشرده")}</StepsTrigger>

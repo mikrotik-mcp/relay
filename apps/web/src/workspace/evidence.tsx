@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { readableDurations } from "../duration";
 import { useState } from "react";
 import { useLang } from "../ui";
@@ -75,7 +76,7 @@ export default function Evidence({ row, chat, observation }: Run) {
             onSelect={show}
             placeholder={t("Filter routers and tools", "فیلتر روتر و ابزار")}
           >
-            <ContextCards
+            <ScrollArea className="rw-match-area"><ContextCards
               className="rw-matches"
               selectedId={active?.id}
               onSelect={show}
@@ -88,7 +89,7 @@ export default function Evidence({ row, chat, observation }: Run) {
                   content: humanize(result.value),
                 };
               })}
-            />
+            /></ScrollArea>
           </SearchList>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { neonCall } from "./neon";
@@ -661,7 +662,7 @@ export default function Live({
               <X />
             </Dialog.Close>
           </header>
-          <section className="live-stage" data-speaking={speaking}>
+          <ScrollArea className="live-stage-area"><section className="live-stage" data-speaking={speaking}>
             <div className="live-targets">
               {mentions.length || (pinned && pinned.length > 1) ? (
                 groups.map((g) => (
@@ -884,7 +885,7 @@ export default function Live({
                 </button>
               )}
             </div>
-          </section>
+          </section></ScrollArea>
           <footer>
             {docked && (
               <>
@@ -1040,7 +1041,7 @@ export default function Live({
                   <X />
                 </button>
               </header>
-              <div ref={transcript}>
+              <ScrollArea className="live-transcript" viewport={{ref:transcript}}>
                 {lines.map((l, i) => (
                   <div key={i}>
                     <small>
@@ -1049,7 +1050,7 @@ export default function Live({
                     <p dir="auto">{l.text}</p>
                   </div>
                 ))}
-              </div>
+              </ScrollArea>
               <div>
                 {neon && (
                   <EvidenceCharts

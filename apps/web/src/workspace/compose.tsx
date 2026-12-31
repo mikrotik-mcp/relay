@@ -1,3 +1,4 @@
+import { useUrlTab } from "../use-url-tab";
 import { ids } from "../provider-choice";
 import { Answer } from "../answer";
 import { useState, useRef } from "react";
@@ -62,7 +63,6 @@ type Props = {
 };
 export default function Compose(p: Props) {
   const t = useLang(),
-    [tab, show] = useState("compact"),
     [error, fail] = useState(""),
     [pending, uploading] = useState(false);
   const reduced = useReducedMotion(),
@@ -76,6 +76,7 @@ export default function Compose(p: Props) {
     ["focus", MessagesSquare, t("Focus", "تمرکز")],
     ["guide", ClipboardList, t("Guide", "راهنما")],
   ] as const;
+  const [tab, show] = useUrlTab<string>("compact", tabs.map(([id]) => id), "composeTab");
   const prompts = [
     t(
       "Summarize CPU, memory and uptime.",
@@ -178,7 +179,7 @@ export default function Compose(p: Props) {
       onClick={start}
     />
   );
-  const [focus, view] = useState("conversation");
+  const [focus, view] = useUrlTab<string>("conversation", ["conversation", "compact", "starter"], "focusTab");
   return (
     <Dialog.Root
       open

@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useEffect, useState } from "react";
 import { Dialog } from "radix-ui";
@@ -26,7 +27,7 @@ export function MemoryActions({
             {t("Suggested memory", "پیشنهاد برای حافظه")} ·{" "}
             <bdi>{row.config.devices[0]}</bdi>
           </strong>
-          <p dir="auto">{draft.content}</p>
+          <ScrollArea className="max-h-[12em]"><p dir="auto">{draft.content}</p></ScrollArea>
           <button onClick={() => open({ row, suggestion: true })}>
             {t("Review & save", "بازبینی و ذخیره")}
           </button>
@@ -149,6 +150,7 @@ export function MemoryDialog({
           className="provider-dialog memory-dialog"
           dir={t("ltr", "rtl")}
         >
+          <ScrollArea className="memory-area"><div className="memory-content">
           <header>
             <Dialog.Title>
               <BookMarked />
@@ -173,7 +175,7 @@ export function MemoryDialog({
                   {receipt.device} #{receipt.id}
                 </bdi>
               </strong>
-              <p dir="auto">{content}</p>
+              <ScrollArea className="max-h-[12em]"><p dir="auto">{content}</p></ScrollArea>
               <small>
                 {t("Archived", "بایگانی‌شده")} {receipt.retired} ·{" "}
                 {t("Possible conflicts", "تعارض احتمالی")} {receipt.conflicts}
@@ -243,7 +245,7 @@ export function MemoryDialog({
                 </div>
               ) : (
                 target && (
-                  <details open={!row}>
+                  <ScrollArea className="max-h-[21dvh]"><details open={!row}>
                     <summary>
                       {items
                         ? t("Recent notes", "یادداشت‌های اخیر") +
@@ -259,10 +261,10 @@ export function MemoryDialog({
                             t("en-GB", "fa-IR"),
                           )}
                         </small>
-                        <p dir="auto">{x.content}</p>
+                        <ScrollArea className="max-h-[12em]"><p dir="auto">{x.content}</p></ScrollArea>
                       </div>
                     ))}
-                  </details>
+                  </details></ScrollArea>
                 )
               )}
               <footer>
@@ -288,6 +290,7 @@ export function MemoryDialog({
               </footer>
             </>
           )}
+          </div></ScrollArea>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

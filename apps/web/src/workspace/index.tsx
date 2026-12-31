@@ -1,3 +1,4 @@
+import { useUrlTab } from "../use-url-tab";
 import { lazy, Suspense, useState } from "react";
 import { Dialog, Tabs } from "radix-ui";
 import {
@@ -84,23 +85,24 @@ export default function Workspace({
   rows,
   state,
   chat,
-  initial,
+  initial: key,
+  setKey,
   close,
   append,
 }: Pick<Run, "rows" | "state" | "chat"> & {
   initial: string;
+  setKey: (id: string) => void;
   close: () => void;
   append: (s: string) => void;
 }) {
   const t = useLang();
   const dir = t("en", "fa") === "fa" ? "rtl" : "ltr";
-  const [page, setPage] = useState<Page>("overview");
+  const [page, setPage] = useUrlTab<Page>("overview", Object.keys(pages) as Page[], "runTab");
   const [observation, inspect] = useState(0);
   const visit = (target: Page, index = 0) => {
     inspect(index);
     setPage(target);
   };
-  const [key, setKey] = useState(initial);
   const select = (id: string) => {
     inspect(0);
     setKey(id);

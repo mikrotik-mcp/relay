@@ -18,10 +18,8 @@
 .asr-tools{display:grid;grid-template-columns:minmax(0,1fr) auto}
 .asr-list{
   max-height:clamp(225px,34dvh,385px);
-  overflow:auto;
   border:1px solid var(--edge);
   border-radius:12px;
-  scrollbar-width:thin;
 }
 .asr-pack,.asr-list>p{padding:13px}
 .asr-pack+.asr-pack{border-top:1px solid var(--edge)}

@@ -4,8 +4,8 @@
   --line: #ffffff2b;
   --shade:#242424;
   position:fixed;inset:0;z-index:500;
-  display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;
-  overflow:auto;overscroll-behavior:contain;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  overscroll-behavior:contain;
   color:#fafafa;
   background:#111;
   padding:clamp(12px,3vw,38px);
@@ -52,9 +52,9 @@
 .live-room .live-end:hover{background:#d24459}
 .live-room .live-connect{background:var(--signal);color:#121212}
 .live-room .live-connect:hover{background:#c4ddff}
-.live-history{position:absolute;z-index:3;inset-block:85px 112px;inset-inline-end:18px;width:min(410px,calc(100% - 36px));padding:16px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;background:#1a1a1af7;border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 70px #080808b0;overflow:auto;overflow-wrap:anywhere}
+.live-history{position:absolute;z-index:3;inset-block:85px 112px;inset-inline-end:18px;width:min(410px,calc(100% - 36px));padding:16px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;background:#1a1a1af7;border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 70px #080808b0;overflow-wrap:anywhere}
 .live-history header{justify-content:space-between}
-.live-history>div{overflow:auto;max-height:42dvh}
+.live-transcript{max-height:42dvh}
 .live-history details,.live-history p{margin-block:8px;white-space:pre-wrap}
 .live-history small,.live-history summary{color:var(--signal);cursor:pointer}
 .live-action{font-size:13px;overflow-wrap:anywhere}
@@ -82,7 +82,7 @@
  inset:var(--dock-top,40px) auto auto var(--center,50vw);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);
  padding:0;display:flex;flex-direction:column;align-items:center;background:transparent;overflow:visible;pointer-events:none;color-scheme:inherit;color:var(--ink)
 }
-.live-room[data-docked=true]>header,.live-room[data-docked=true]>.live-stage{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;visibility:hidden}
+.live-room[data-docked=true]>header,.live-room[data-docked=true]>.live-stage-area{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;visibility:hidden}
 .live-room[data-docked=true] footer{
  display:flex;align-items:center;gap:4px;padding:5px 6px;border-radius:28px;max-width:100%;
  background:var(--frame);box-shadow:0 6px 24px #0002,0 0 0 1px var(--edge);pointer-events:auto;
@@ -121,7 +121,7 @@
 .live-note button{min-height:32px;margin-top:8px}
 .live-stage:has(.live-preferences,.call-monitor) .live-signal{width:min(39dvh,75vw,560px)}
 .live-stage:has(.live-note[open]) .live-signal{width:min(20dvh,45vw);min-width:0}
-.call-monitor{max-height:120px;overflow:auto}
+.call-monitor{max-height:120px;}
 .call-monitor>div{display:grid;grid-template-columns:1fr auto;gap:3px 14px;text-align:start;padding:9px 14px;border:1px solid var(--line);border-radius:14px;font-size:12px;font-variant-numeric:tabular-nums;background:#1a1c20}
 .call-monitor svg{width:96px;height:20px;color:#7adac3}
 .call-monitor time{color:#bec6d1;font-size:11px;text-align:end;align-self:center}

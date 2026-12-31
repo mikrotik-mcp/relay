@@ -113,7 +113,6 @@
 }
 .display-formula {
   display: block;
-  overflow-x: auto;
   background: var(--wash);
   padding: 16px;
   margin-block: 12px 20px;

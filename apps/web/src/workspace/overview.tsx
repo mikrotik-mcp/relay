@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   FileDown,
   RotateCcw,
@@ -116,7 +117,7 @@ export default function Overview({ row, state, visit, draft }: Run) {
           </SystemMessage>
         )}
         {row.output ? (
-          <div className="kit-answer" dir="auto">
+          <div className="kit-answer" dir="auto"><ScrollArea axis="horizontal">
             {replay && !reduced ? (
               <ResponseStream
                 textStream={row.output}
@@ -130,7 +131,7 @@ export default function Overview({ row, state, visit, draft }: Run) {
                 {row.output}
               </Markdown>
             )}
-          </div>
+          </ScrollArea></div>
         ) : live ? (
           <AgentThinking label={t("Preparing a response", "آماده‌سازی پاسخ")} />
         ) : (
