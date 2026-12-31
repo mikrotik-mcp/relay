@@ -92,6 +92,16 @@ docker compose down
 
 Use `bun run test` for the unit suite alone. On fresh Linux runners, install Chromium system libraries as shown in [CI](../.github/workflows/check.yml). The restore rehearsal targets disposable data. Keep the same Compose project and file variables for the entire sequence.
 
+### Operations replay
+
+The standard browser run skips seven scenarios that need recorded measurements or disposable accounts. To run all 17 Operations tests, use an isolated demo database with a replay profile (`key=capture`, `revision=readonly`) as the owner's first MCP. Load samples for three distinct router aliases from the last 24 hours, including interface inventories, CPU and memory. Keep the built-in Lab MCP and Relay Demo provider available. The suite creates its own temporary user for each two-factor enrollment.
+
+```sh
+RELAY_REPLAY=1 bun run browser tests/browser/operations.spec.ts
+```
+
+The suite creates an organization and changes the test owner's workspace. Use a disposable instance with no production credentials. Keep captures and Playwright failure artifacts private.
+
 ## Troubleshooting
 
 - A 403 at login usually means the opened origin differs from the configured origin. Use localhost instead of changing the URL to the loopback IP.

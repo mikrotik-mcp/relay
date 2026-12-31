@@ -1,4 +1,5 @@
 import { test, expect, type BrowserContext } from "@playwright/test";
+import { frameTime, type Sample } from "../../packages/core/history";
 async function lab(page: import("@playwright/test").Page) {
   const select = page
     .locator(".ops")
@@ -9,11 +10,19 @@ async function lab(page: import("@playwright/test").Page) {
 // Reuse one sign-in per worker so fast runs stay within the production login limit.
 let cookies: Awaited<ReturnType<BrowserContext["cookies"]>>;
 test.beforeAll(async ({ request }) => {
+  if (process.env.RELAY_REPLAY)
+    expect((await (await request.get("/health")).json()).demo).toBe(true);
   const login = await request.post("/api/login", {
     headers: { Origin: process.env.ORIGIN!, "X-Relay": "1" },
     data: { login: "owner", password: process.env.OWNER_PASSWORD },
   });
   expect(login.status()).toBe(200);
+  if (process.env.RELAY_REPLAY) {
+    const state = await (await request.get("/api/state")).json();
+    expect(state.profiles).toContainEqual(
+      expect.objectContaining({ key: "capture", revision: "readonly" }),
+    );
+  }
   cookies = (await request.storageState()).cookies;
 });
 test.beforeEach(async ({ page }) => {
@@ -121,9 +130,12 @@ test("explorer matches recorded interfaces for each router", async ({
     await page.getByRole("option", { name: row.device, exact: true }).click();
     await expect(desk.locator("h3").first()).toHaveText(row.device);
     await desk.getByRole("button", { name: "Interfaces", exact: true }).click();
-    const ports = row.frames.at(-1).ports;
+    const latest: Sample = row.frames.at(-1);
+    const ports = latest.ports ?? [];
     expect(ports.length).toBeGreaterThan(0);
-    await expect(desk.locator(".op-facts dt")).toHaveCount(ports.length);
+    await expect(desk.locator(".op-facts dt bdi")).toHaveText(
+      ports.map((port) => port.name),
+    );
   }
 });
 test("topology presents the granted fleet and a selectable router", async ({
@@ -171,9 +183,7 @@ test("incident evidence to local demo provider", async ({ page }) => {
   test.skip(!process.env.RELAY_REPLAY, "isolated replay only");
   await page.goto("/operations/incident");
   const desk = page.locator(".ops");
-  await expect(
-    desk.locator(".op-kpis").getByText("S17", { exact: true }),
-  ).toBeVisible();
+  await expect(desk.locator(".op-kpis strong")).toHaveText(["S1", "S9", "S17"]);
   await expect(
     desk.getByText("Relay Demo", { exact: true }).first(),
   ).toBeVisible();
@@ -222,18 +232,22 @@ test("revoking another session blocks its next authenticated request", async ({
   await next.close();
 });
 test("disposable second factor enrollment and replay check", async ({
-  browser,
+  page,
 }) => {
-  test.skip(!process.env.RELAY_REPLAY, "disposable test login required");
+  test.skip(!process.env.RELAY_REPLAY, "disposable database only");
   const { TOTP } = await import("otpauth");
-  const ctx = await browser.newContext();
-  const login = "otp-test",
-    password = process.env.OWNER_PASSWORD!;
+  const ctx = page.context();
+  const login = "otp-" + crypto.randomUUID(),
+    password = crypto.randomUUID();
   const post = (path: string, data: object) =>
     ctx.request.post("/api/" + path, {
       headers: { Origin: process.env.ORIGIN!, "X-Relay": "1" },
       data: { password, ...data },
     });
+  expect((await post("admin/members", { login, role: "viewer" })).ok()).toBe(
+    true,
+  );
+  await ctx.clearCookies();
   expect((await post("login", { login })).ok()).toBeTruthy();
   const start = await post("factor", { action: "start", code: "" });
   expect(start.status()).toBe(200);
@@ -254,21 +268,48 @@ test("disposable second factor enrollment and replay check", async ({
   const code = otp.generate();
   expect((await post("login", { login, code })).ok()).toBeTruthy();
   expect((await post("login", { login, code })).status()).toBe(401);
-  await ctx.close();
 });
 test("mobile keeps only anonymous samples when offline", async ({ page }) => {
   test.skip(!process.env.RELAY_REPLAY, "recorded samples required");
+  const frames = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/ops/frames") &&
+      response.request().postDataJSON().key === "capture",
+  );
   await page.goto("/operations/mobile");
+  const fleet: { device: string; frames: Sample[] }[] = await (
+    await frames
+  ).json();
+  expect(fleet).toHaveLength(3);
   await page.getByRole("button", { name: "Save offline" }).click();
   await expect(page.getByText("Saved on this device")).toBeVisible();
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("relay.mobile")!),
+  );
+  expect(saved).toEqual({
+    fa: false,
+    rows: fleet.map(({ frames }, i) => {
+      const sample = frames.at(-1)!;
+      return {
+        n: i + 1,
+        at: frameTime(sample),
+        cpu: sample.values.cpu,
+        memory: sample.values.memory,
+      };
+    }),
+  });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.context().setOffline(true);
   try {
     await page.goto("/network");
-    await expect(page.locator("article")).toHaveCount(3);
-    await expect(page.locator("body")).not.toContainText("home-ax3");
+    await expect(page.locator("article")).toHaveCount(fleet.length);
+    for (const { device } of fleet)
+      await expect(page.locator("body")).not.toContainText(device);
     await page.getByRole("button", { name: "Erase copy" }).click();
     await expect(page.locator("article")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => localStorage.getItem("relay.mobile")),
+    ).toBeNull();
   } finally {
     await page.context().setOffline(false);
   }
@@ -416,7 +457,9 @@ test("operations stay within the mobile viewport in Persian", async ({
       await desk.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       id,
     ).toBe(true);
-    await desk.getByRole("button", { name: "همهٔ ابزارها", exact: true }).click();
+    await desk
+      .getByRole("button", { name: "همهٔ ابزارها", exact: true })
+      .click();
   }
   expect(errors).toEqual([]);
 });
