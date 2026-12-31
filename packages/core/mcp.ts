@@ -317,6 +317,8 @@ export async function openSession(
         "terse" in schema.properties
       )
         args.terse = true;
+      if (name === "list_interfaces" && "show_ids" in schema.properties)
+        args.show_ids = true;
       if (name === "list_wireguard_peers" && "key_free" in schema.properties)
         args.key_free = true;
       if (name === "config_check_drift") {

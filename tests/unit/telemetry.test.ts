@@ -8,6 +8,48 @@ import {
   TrafficUnavailable,
   describeMetric,
 } from "../../packages/core/telemetry";
+test("dynamic tunnels use RouterOS IDs and keep session names out of reports", async () => {
+  const raw = [
+    "*1 R name=ether1 type=ether",
+    "*A2 D R name=<ovpn-private user> type=ovpn-in",
+    "*F02D D R name=<l2tp-private> type=l2tp-in",
+    "*F03D D name=<ovpn-disconnected> type=ovpn-in",
+  ].join("\n");
+  const inventory = interfaces(raw);
+  expect(inventory.names).toEqual(["ether1", "ovpn-in #A2", "l2tp-in #F02D"]);
+  expect(inventory.ports.filter((p) => p.running).map((p) => p.name)).toEqual(
+    inventory.names,
+  );
+  const sample =
+    "name: ether1 <ovpn-private user> <l2tp-private>\n" +
+    "rx-bits-per-second: 0bps 2kbps 3bps\ntx-bits-per-second: 5bps 0bps 1Mbps";
+  const signal = new AbortController().signal;
+  const metric = await readTraffic(raw, async (targets) => {
+    expect(targets).toEqual(["ether1", "*A2", "*F02D"]);
+    return sample;
+  }, signal);
+  expect(metric.omitted).toBe(0);
+  expect(metric.rows).toEqual([
+    { name: "ether1", rx: 0, tx: 5 },
+    { name: "ovpn-in #A2", rx: 2000, tx: 0 },
+    { name: "l2tp-in #F02D", rx: 3, tx: 1000000 },
+  ]);
+  expect(JSON.stringify([inventory, metric, describeMetric(metric)])).not.toContain("private");
+  await expect(
+    readTraffic(raw, async () => sample.replace("private user", "other"), signal),
+  ).rejects.toThrow("interfaces");
+});
+test("legacy row numbers never act as dynamic interface IDs", async () => {
+  const metric = await readTraffic(
+    "0 R name=ether1 type=ether\n1 D R name=<vpn-user> type=ppp",
+    async (targets) => {
+      expect(targets).toEqual(["ether1"]);
+      return "name: ether1\nrx-bits-per-second: 0bps\ntx-bits-per-second: 0bps";
+    },
+    new AbortController().signal,
+  );
+  expect(metric.omitted).toBe(1);
+});
 test("traffic retries one interrupted group and keeps only verified interface rates", async () => {
   const inventory = Array.from(
     { length: 11 },

@@ -76,40 +76,49 @@ export type Port = {
   disabled: boolean;
   rtt?: number;
 };
-export function interfaces(raw: string) {
+function inventoryRows(raw: string) {
   const ports: Port[] = [];
+  const sessions = new Map<string, { id: string; expected: string }>();
   const flags: string[] = [],
     names: string[] = [];
   for (const line of raw.split(/\r?\n/)) {
-    const row = line.match(/^\s*\d+\s+([A-Z ]*?)\s*(?:comment|name)=/);
+    const row = line.match(
+      /^\s*(\*[\da-fA-F]{1,16}|\d+)\s+([A-Z ]*?)\s*(?:comment|name)=/,
+    );
     if (!row) continue;
-    flags.push(row[1]);
-    const name = line.match(/(?:^| )name=(.+?) (?:default-name|type)=/)?.[1];
+    const [, id, state] = row;
+    flags.push(state);
+    const original = line.match(/(?:^| )name=(.+?) (?:default-name|type)=/)?.[1];
+    if (!original) continue;
+    const type = line.match(/ type=([\w-]{1,32})(?: |$)/)?.[1] ?? "unknown";
+    let name = original;
+    // Dynamic tunnel names can include account names. Only the ID goes back
+    // to MCP. Keep the original in memory solely to verify response order.
     if (
-      name &&
-      validName.test(name) &&
-      ports.length < 128 &&
-      !ports.some((p) => p.name === name)
+      id.startsWith("*") &&
+      state.includes("D") &&
+      /^<[^<>\r\n]{1,254}>$/.test(original)
     ) {
-      const type = line.match(/ type=([\w-]{1,32})(?: |$)/)?.[1] ?? "unknown";
+      name = type + " #" + id.slice(1);
+      sessions.set(name, { id, expected: original });
+    } else if (!validName.test(name)) continue;
+    if (ports.length < 128 && !ports.some((p) => p.name === name)) {
       const ms = line.match(/ (?:last-)?rtt=(\d{1,6}(?:\.\d+)?)ms(?: |$)/)?.[1];
       ports.push({
         name,
         type,
-        running: row[1].includes("R"),
-        disabled: row[1].includes("X"),
+        running: state.includes("R"),
+        disabled: state.includes("X"),
         ...(ms ? { rtt: Number(ms) } : {}),
       });
     }
-    if (
-      row[1].includes("R") &&
-      name &&
-      validName.test(name) &&
-      !names.includes(name)
-    )
-      names.push(name);
+    if (state.includes("R") && !names.includes(name)) names.push(name);
   }
   if (!flags.length) throw Error("interfaces");
+  return { flags, names, ports, sessions };
+}
+export function interfaces(raw: string) {
+  const { flags, names, ports } = inventoryRows(raw);
   return { flags, names, ports };
 }
 export function rates(raw: string, names: string[]): Flow[] {
@@ -148,17 +157,20 @@ export async function readTraffic(
   read: (ports: string[]) => Promise<string>,
   signal: AbortSignal,
 ) {
-  const { flags, names } = interfaces(inventory);
+  const { flags, names, sessions } = inventoryRows(inventory);
   if (names.length > 80) throw Error("limit");
   const running = flags.filter((f) => f.includes("R")).length;
   const rows: Flow[] = [];
   let retried = false;
   for (let i = 0; i < names.length; i += 10) {
     const group = names.slice(i, i + 10);
+    const targets = group.map((name) => sessions.get(name)?.id ?? name);
+    const expected = group.map((name) => sessions.get(name)?.expected ?? name);
     for (;;) {
       signal.throwIfAborted();
       try {
-        rows.push(...rates(await read(group), group));
+        const verified = rates(await read(targets), expected);
+        rows.push(...verified.map((r, index) => ({ ...r, name: group[index] })));
         break;
       } catch (error) {
         if (!(error instanceof TrafficUnavailable)) throw error;

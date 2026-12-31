@@ -23,7 +23,9 @@ Select a server and device. The top strip uses the last recorded sample within 2
 
 MCP sessions allow up to 30 seconds for the handshake, inventory and each catalog page. Setup checks up to four read schemas at once. Setup and sampling can retry one transient HTTP connection failure before collecting device data. The eight sampled reads allow up to 45 seconds per tool call, within the 70-second collection deadline.
 
-Device explorer flags incomplete samples. When fewer interface names are available than the router reports, it shows both counts. For example, dynamic VPN names in angle brackets are excluded from the named inventory. Traffic arrives in groups of up to ten active interfaces. A temporary SSH timeout or reset can trigger one retry per traffic reading. Relay keeps validated rates from successful groups and hides totals when any interface is missing. A missing rate is distinct from a measured zero.
+Device explorer flags incomplete samples and shows both the reported and identified interface counts. When MCP supports RouterOS interface IDs, Relay samples dynamic VPN interfaces by ID. The inventory and traffic history display a session label such as `ovpn-in #AB12` to keep account names private. The ID can change on reconnect. Older servers without IDs may leave these interfaces unmeasured.
+
+Traffic arrives in groups of up to ten active interfaces. A temporary SSH timeout or reset can trigger one retry per traffic reading. Relay keeps validated rates from successful groups and hides totals when any interface is missing. A missing rate is distinct from a measured zero. The sum covers all interfaces, so traffic through a tunnel can also appear on its underlying link.
 
 ## 4. Live topology
 
