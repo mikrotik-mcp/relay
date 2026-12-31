@@ -21,10 +21,10 @@ Compare devices, trace answers to tool calls and build dashboards in English or 
 
 Relay is a self-hosted web app. It connects your chosen model to an external MikroTik server through the Model Context Protocol (MCP). Each diagnostic answer keeps its observations, timestamps and charts so you can check what the model saw.
 
-[![Relay Live network showing CPU, RAM, uptime and traffic in both directions for two lab routers](assets/gallery/live.png)](assets/gallery/live.png)
+[![Relay answers a Persian question about active IPv6 routes with two RouterOS references and a read-only command](assets/gallery/routeros-chat.png)](assets/gallery/routeros-chat.png)
 
 <p align="center">
-  <strong>Live network</strong> · Simulated traffic on two lab routers · <a href="#dashboard-gallery">Tour the dashboard ↓</a>
+  <strong>RouterOS in Persian</strong> · Two references checked, no router commands run · <a href="#dashboard-gallery">Tour the dashboard ↓</a>
 </p>
 
 Run the [built-in lab](#quickstart) without a router or API key. Live connections require your own credentials. Review the [deployment limits](docs/implementation.md) before using real infrastructure.
@@ -138,6 +138,10 @@ The demo uses scripted answers and synthetic observations. Run `docker compose s
     <td width="33%" align="center" valign="top"><a href="assets/gallery/evidence.png"><img src="assets/gallery/evidence.png" alt="Evidence panel with the original tool parameters, readings and timestamp"><br><strong>Evidence</strong></a></td>
   </tr>
 </table>
+
+**What’s happening right now?** The live view tracks CPU, RAM, uptime and traffic in both directions. The two lab routers below use simulated traffic.
+
+[![Live network showing resource usage and two-way traffic charts for two lab routers](assets/gallery/live.png)](assets/gallery/live.png)
 
 ## Connect your routers
 
