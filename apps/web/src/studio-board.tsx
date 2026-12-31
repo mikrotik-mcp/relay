@@ -20,6 +20,7 @@ import type { Tile } from "../../api/studio";
 import { hour, type Point } from "../../../packages/core/history";
 import { api, Button, useLang, type Row } from "./ui";
 import { Answer } from "./answer";
+import { InterfacePanel } from "./interface-panel";
 import { Chart } from "./metrics";
 import { Trace, names, type Series } from "./history";
 import { metricValue } from "./metric-value";
@@ -314,6 +315,14 @@ function StreamingTile({ tile }: { tile: Tile }) {
   );
 }
 export function TileBody({ tile }: { tile: Tile }) {
+  if (tile.kind === "interfaces")
+    return (
+      <InterfacePanel
+        key={JSON.stringify([tile.mcp, tile.revision])}
+        mcp={tile.mcp!}
+        revision={tile.revision!}
+      />
+    );
   return tile.live &&
     tile.mcp &&
     tile.device &&
@@ -455,12 +464,14 @@ type Actions = {
 };
 const BoardActions = createContext<Actions | null>(null);
 function Widget({ data, selected }: NodeProps) {
-  const t = useLang(),
-    tile = data.tile as Tile;
+  return <WidgetFrame tile={data.tile as Tile} selected={selected} />;
+}
+function WidgetFrame({ tile, selected }: { tile: Tile; selected?: boolean }) {
+  const t = useLang();
   const a = useContext(BoardActions)!;
   return (
     <div className="st-widget">
-      {!a.noc && (
+      {!a.noc && selected !== undefined && (
         <NodeResizer
           isVisible={selected}
           minWidth={250}
@@ -517,6 +528,16 @@ function Layout({
   const t = useLang(),
     flow = useReactFlow(),
     ref = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const compact =
+    narrow && board.tiles.length === 1 && board.tiles[0].kind === "interfaces";
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < 700),
+    );
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
   const [noc, setNoc] = useState(false),
     [popup, open] = useState<{ win: Window; tile: Tile }>(),
     [error, fail] = useState(false);
@@ -578,7 +599,7 @@ function Layout({
   return (
     <div ref={ref} className={"st-layout" + (noc ? " noc" : "")}>
       <div className="st-bar">
-        {!noc && (
+        {!noc && !compact && (
           <Button onClick={() => save(read())}>
             <Save size={14} />
             {t("Save layout", "ذخیرهٔ چیدمان")}
@@ -616,24 +637,30 @@ function Layout({
           noc,
         }}
       >
-        <div className="st-plane" dir="ltr">
-          <Canvas
-            nodeTypes={types}
-            defaultNodes={nodes}
-            nodesConnectable={false}
-            nodesDraggable={!noc}
-            deleteKeyCode={null}
-            attributionPosition="top-right"
-            fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
-            panOnScroll={false}
-            panOnDrag
-            selectionOnDrag={false}
-            minZoom={0.12}
-            maxZoom={1.6}
-          >
-            <Controls showInteractive={false} />
-          </Canvas>
-        </div>
+        {compact ? (
+          <div className="if-compact">
+            <WidgetFrame tile={board.tiles[0]} />
+          </div>
+        ) : (
+          <div className="st-plane" dir="ltr">
+            <Canvas
+              nodeTypes={types}
+              defaultNodes={nodes}
+              nodesConnectable={false}
+              nodesDraggable={!noc}
+              deleteKeyCode={null}
+              attributionPosition="top-right"
+              fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
+              panOnScroll={false}
+              panOnDrag
+              selectionOnDrag={false}
+              minZoom={0.12}
+              maxZoom={1.6}
+            >
+              <Controls showInteractive={false} />
+            </Canvas>
+          </div>
+        )}
       </BoardActions.Provider>
       {popup &&
         createPortal(

@@ -8,6 +8,8 @@ import { analyze } from "../../packages/core/analysis";
 import { generateDashboard } from "./dashboard";
 import { visuals } from "../../packages/core/dashboard";
 import { allowed } from "../../packages/core/collector";
+import { connectForRead } from "../../packages/core/mcp";
+import type { LinkReport } from "../../packages/core/interface-status";
 import { retention } from "../../packages/core/history";
 import { units, type Measure } from "../../packages/core/history";
 
@@ -18,7 +20,14 @@ const tile = z
   .strictObject({
     id,
     title: label,
-    kind: z.enum([...visuals, "snapshot", "note", "message", "evidence"]),
+    kind: z.enum([
+      ...visuals,
+      "snapshot",
+      "note",
+      "message",
+      "evidence",
+      "interfaces",
+    ]),
     x: z.number().min(-20000).max(20000),
     y: z.number().min(-20000).max(20000),
     w: z.number().min(250).max(2000),
@@ -45,7 +54,8 @@ const tile = z
       (r.kind === "snapshot" &&
         (!r.ref || !r.mcp || !r.revision || !r.device)) ||
       (r.kind === "message" && (!r.run || !r.side)) ||
-      (r.kind === "note" && !r.text?.trim())
+      (r.kind === "note" && !r.text?.trim()) ||
+      (r.kind === "interfaces" && (!r.mcp || !r.revision || r.live))
     )
       c.addIssue({ code: "custom", message: "Missing widget content" });
   });
@@ -54,6 +64,32 @@ const board = z
   .strictObject({ version: id, tiles: z.array(tile).max(48) })
   .refine((b) => new Set(b.tiles.map((t) => t.id)).size === b.tiles.length);
 studio.post("/generate", generateDashboard);
+// Share concurrent reads across Canvas, previews and pop-out windows.
+const probes = new Map<string, Promise<LinkReport>>();
+studio.post("/interfaces", async (c) => {
+  if (c.get("role") === "viewer") return c.body(null, 403);
+  const scope = c.get("scope");
+  const { mcp, revision, device } = z
+    .strictObject({ mcp: id, revision: id, device: alias })
+    .parse(await c.req.json());
+  const profile = await allowed(scope, mcp, revision, [device]);
+  const key = JSON.stringify([scope, mcp, revision, device]);
+  let probe = probes.get(key);
+  if (!probe) {
+    probe = (async () => {
+      const session = await connectForRead(profile, AbortSignal.timeout(45000));
+      try {
+        return await session.interfaceStatus(device);
+      } finally {
+        await session.close().catch(() => {});
+      }
+    })().finally(() => probes.delete(key));
+    probes.set(key, probe);
+  }
+  const report = await probe;
+  await allowed(scope, mcp, revision, [device]);
+  return c.json(report);
+});
 studio.get("/reading/:id", async (c) => {
   const scope = c.get("scope");
   const doc = await get(scope, "studio-reading", id.parse(c.req.param("id")));

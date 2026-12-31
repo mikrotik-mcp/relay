@@ -355,19 +355,21 @@ export default function Studio({
         kind,
         ...(kind === "note"
           ? { text }
-          : kind === "snapshot"
-            ? { mcp, revision, device, ref }
-            : kind === "message" || kind === "evidence"
-              ? { run, ref, side }
-              : {
-                  mcp,
-                  revision,
-                  device,
-                  field,
-                  hours,
-                  port,
-                  live: raw.live && !!liveChannel(field),
-                }),
+          : kind === "interfaces"
+            ? { mcp, revision }
+            : kind === "snapshot"
+              ? { mcp, revision, device, ref }
+              : kind === "message" || kind === "evidence"
+                ? { run, ref, side }
+                : {
+                    mcp,
+                    revision,
+                    device,
+                    field,
+                    hours,
+                    port,
+                    live: raw.live && !!liveChannel(field),
+                  }),
       };
       const found = tiles.findIndex((n) => n.id === id);
       if (found !== -1) tiles[found] = tile;
@@ -418,7 +420,9 @@ export default function Studio({
           (s) =>
             s.key === d.mcp &&
             s.revision === d.revision &&
-            s.devices.includes(d.device!),
+            (d.kind === "interfaces"
+              ? !!s.devices.length
+              : s.devices.includes(d.device!)),
         ));
   const total =
     (board?.tiles.length ?? 0) +
@@ -729,8 +733,33 @@ export default function Studio({
                       ["bars", t("Bars", "میله‌ای")],
                       ["table", t("Table", "جدول")],
                       ["note", t("Markdown note", "یادداشت مارک‌داون")],
+                      ...(!readonly
+                        ? [
+                            [
+                              "interfaces",
+                              t("Live interfaces", "وضعیت زندهٔ رابط‌ها"),
+                            ] as [string, string],
+                          ]
+                        : []),
                     ]}
-                    onChange={(v) => patch({ kind: v as Tile["kind"] })}
+                    onChange={(v) =>
+                      patch(
+                        v === "interfaces"
+                          ? {
+                              kind: v,
+                              live: false,
+                              title: t("Live interfaces", "وضعیت زندهٔ رابط‌ها"),
+                              w: 940,
+                              h: 740,
+                            }
+                          : {
+                              kind: v as Tile["kind"],
+                              field: item.field ?? "cpu",
+                              hours: item.hours ?? 24,
+                              device: item.device ?? selected?.devices[0],
+                            },
+                      )
+                    }
                   />
                 </>
               )}
@@ -762,87 +791,101 @@ export default function Studio({
                         });
                       }}
                     />
-                    <FieldSelect
-                      label={t("Router", "روتر")}
-                      value={item.device ?? ""}
-                      options={(selected?.devices ?? []).map((d) => [d, d])}
-                      onChange={(device) => patch({ device, port: "" })}
-                    />
-                    {liveChannel(item.field) && (
-                      <FieldCheckbox
-                        checked={!!item.live}
-                        onChange={(e) => patch({ live: e.target.checked })}
-                        label={t("Live while viewing", "پخش زنده هنگام مشاهده")}
-                      />
-                    )}
-                    <small>
-                      {t("Metric and time window", "شاخص و بازهٔ زمانی")}
-                    </small>
-                    <div className="st-bar">
-                      <FieldSelect
-                        label={t("Metric", "شاخص")}
-                        value={item.field ?? "cpu"}
-                        options={Object.keys(units).map((k) => [
-                          k,
-                          t(...names[k as Measure]),
-                        ])}
-                        onChange={(v) =>
-                          patch({ field: v as Measure, port: "" })
-                        }
-                      />
-                      <FieldSelect
-                        label={t("Window", "بازه")}
-                        value={String(item.hours ?? 24)}
-                        options={[
-                          ...new Set([
-                            1,
-                            6,
-                            12,
-                            24,
-                            48,
-                            72,
-                            168,
-                            720,
-                            item.hours ?? 24,
-                          ]),
-                        ]
-                          .sort((a, b) => a - b)
-                          .map((h) => [
-                            String(h),
-                            h > 24 && h % 24 === 0 ? h / 24 + "d" : h + "h",
-                          ])}
-                        onChange={(v) => patch({ hours: +v })}
-                      />
-                    </div>
-                    {(item.field === "rx" || item.field === "tx") && (
-                      <input
-                        aria-label={t("Interface", "رابط")}
-                        placeholder={t(
-                          "Interface name · all by default",
-                          "نام رابط · پیش‌فرض همه",
+                    {item.kind === "interfaces" ? (
+                      <small>
+                        {t(
+                          "All routers on this connection · Read only · Refreshes every 30s while open",
+                          "همهٔ روترهای این اتصال · فقط خواندنی · به‌روزرسانی هر ۳۰ ثانیه هنگام مشاهده",
                         )}
-                        maxLength={63}
-                        value={item.port ?? ""}
-                        onChange={(e) => patch({ port: e.target.value })}
-                      />
-                    )}
-                    {!readonly && (
-                      <Button
-                        variant="outline"
-                        aria-busy={sample}
-                        disabled={sample || !selected || !item.device}
-                        onClick={sampleNow}
-                      >
-                        {sample
-                          ? t("Sampling…", "در حال نمونه‌گیری…")
-                          : t("Sample now", "نمونه‌گیری اکنون")}{" "}
-                        · <bdi>{item.device}</bdi>
-                      </Button>
-                    )}
-                    {status && (
-                      <small role="status" dir="auto">
-                        {status}
                       </small>
+                    ) : (
+                      <>
+                        <FieldSelect
+                          label={t("Router", "روتر")}
+                          value={item.device ?? ""}
+                          options={(selected?.devices ?? []).map((d) => [d, d])}
+                          onChange={(device) => patch({ device, port: "" })}
+                        />
+                        {liveChannel(item.field) && (
+                          <FieldCheckbox
+                            checked={!!item.live}
+                            onChange={(e) => patch({ live: e.target.checked })}
+                            label={t(
+                              "Live while viewing",
+                              "پخش زنده هنگام مشاهده",
+                            )}
+                          />
+                        )}
+                        <small>
+                          {t("Metric and time window", "شاخص و بازهٔ زمانی")}
+                        </small>
+                        <div className="st-bar">
+                          <FieldSelect
+                            label={t("Metric", "شاخص")}
+                            value={item.field ?? "cpu"}
+                            options={Object.keys(units).map((k) => [
+                              k,
+                              t(...names[k as Measure]),
+                            ])}
+                            onChange={(v) =>
+                              patch({ field: v as Measure, port: "" })
+                            }
+                          />
+                          <FieldSelect
+                            label={t("Window", "بازه")}
+                            value={String(item.hours ?? 24)}
+                            options={[
+                              ...new Set([
+                                1,
+                                6,
+                                12,
+                                24,
+                                48,
+                                72,
+                                168,
+                                720,
+                                item.hours ?? 24,
+                              ]),
+                            ]
+                              .sort((a, b) => a - b)
+                              .map((h) => [
+                                String(h),
+                                h > 24 && h % 24 === 0 ? h / 24 + "d" : h + "h",
+                              ])}
+                            onChange={(v) => patch({ hours: +v })}
+                          />
+                        </div>
+                        {(item.field === "rx" || item.field === "tx") && (
+                          <input
+                            aria-label={t("Interface", "رابط")}
+                            placeholder={t(
+                              "Interface name · all by default",
+                              "نام رابط · پیش‌فرض همه",
+                            )}
+                            maxLength={63}
+                            value={item.port ?? ""}
+                            onChange={(e) => patch({ port: e.target.value })}
+                          />
+                        )}
+                        {!readonly && (
+                          <Button
+                            variant="outline"
+                            aria-busy={sample}
+                            disabled={sample || !selected || !item.device}
+                            onClick={sampleNow}
+                          >
+                            {sample
+                              ? t("Sampling…", "در حال نمونه‌گیری…")
+                              : t("Sample now", "نمونه‌گیری اکنون")}{" "}
+                            · <bdi>{item.device}</bdi>
+                          </Button>
+                        )}
+                        {status && (
+                          <small role="status" dir="auto">
+                            {status}
+                          </small>
+                        )}
+                      </>
                     )}
                   </>
                 )

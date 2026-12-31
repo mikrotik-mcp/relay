@@ -52,6 +52,10 @@ Trends, UTC heatmaps, KPI cards, bars and timestamped tables use 15 measurements
 
 ### Arrange a Canvas
 
+In **Create**, choose **Live interfaces** as the widget type, select an MCP connection and save to Canvas. The widget reads all routers in that connection while visible. Click a router to filter, select **Inactive** to isolate down links, or search for a port, type or container. Pause freezes the view. Refresh requests new readings. The next automatic check starts 30 seconds after the last round finishes.
+
+The widget distinguishes disabled interfaces, Ethernet ports with no physical link and VETH interfaces attached to stopped containers. An unconfirmed cause stays unknown. Zero is a measured rate. A dash means no verified rate. Each router shows its own sample time. The inventory displays up to 128 identified ports per router and flags incomplete results. If the connection revision changes, reselect the source. Operators and administrators can request readings. The widget does not start a schedule, store samples in history or modify routers.
+
 Review individual widgets with **Edit chart** and save the group to **Canvas**. Canvas also supports Markdown notes, messages and tool results linked to accessible runs. Drag the title, select a widget for resize handles and use Save layout. NOC opens a full-screen display. A widget can open in document picture-in-picture or a popup where supported. Devices opens a split view with chat. Command-Shift-P or Control-Shift-P opens global search.
 
 ## 5. Replay

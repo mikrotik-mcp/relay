@@ -110,7 +110,7 @@ Append each path to its module prefix. A slash alone denotes the module root. Fo
 | [`/subscriptions`](../apps/api/subscriptions.ts) | `GET /:mcp?revision=…` (SSE) · `POST /:mcp/:session` ([controls and events](live.md#subscription-api)) |
 | [`/metrics`](../apps/api/history.ts) | `GET /:mcp` · `PUT /:mcp/watch` · `POST /:mcp/sample` · `GET /:mcp/series` · `GET /:mcp/frames` · `GET /:mcp/twin` · `PUT /:mcp/link` |
 | [`/metrics` health](../apps/api/history.ts) | `GET /:mcp/health` · `POST /:mcp/rule` · `PUT /:mcp/rule` · `POST /:mcp/diagnose` |
-| [`/studio`](../apps/api/studio.ts) | `POST /generate` · `GET /reading/:id` · `GET /board` · `PUT /board` · `GET /run/:id` · `POST /council` |
+| [`/studio`](../apps/api/studio.ts) | `POST /generate` · `POST /interfaces` · `GET /reading/:id` · `GET /board` · `PUT /board` · `GET /run/:id` · `POST /council` |
 | [`/reports`](../apps/api/reports.ts) | `GET /` · `POST /publish` · `POST /run/:id` · `POST /agent/:id` · `POST /preview` · `POST /schedules` · `POST /schedules/:id` |
 | [`/reports` workflows](../apps/api/reports.ts) | `POST /flows/preview` · `POST /flows` · `POST /flows/:id/run` · `DELETE /flows/:id` |
 | [`/intelligence`](../apps/api/intelligence.ts) | `GET /` · `PUT /` · `POST /documents` · `DELETE /documents/:key` · `POST /search` · `DELETE /cache` · `POST /benchmark` |
