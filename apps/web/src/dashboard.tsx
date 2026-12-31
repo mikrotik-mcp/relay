@@ -1,3 +1,4 @@
+import { useUrlTab } from "./use-url-tab";
 import { Elapsed } from "./elapsed";
 import { peerImage } from "./peers";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -104,7 +105,8 @@ export function Dashboard({
   const t = useLang(),
     still = useReducedMotion();
   const { values, busy, refresh, errors } = useReadings(mcp);
-  const [bytes, setBytes] = useState(false);
+  const [flow, setFlow] = useUrlTab("rates", ["rates", "counters"]);
+  const bytes = flow === "counters";
   const active = devices.includes(device) ? device : devices[0];
   const current = values.filter((x) => x.device === active);
   const lookup = (tool: string) => current.find((x) => x.tool === tool);
@@ -195,7 +197,7 @@ export function Dashboard({
               aria-pressed={d === active}
               onClick={() => {
                 select(d);
-                setBytes(false);
+                setFlow("rates");
               }}
             >
               {d === active && (
@@ -231,10 +233,10 @@ export function Dashboard({
           <div className="main-panel">
             <div className="flow-mode">
               <Cable />
-              <button aria-pressed={!bytes} onClick={() => setBytes(false)}>
+              <button aria-pressed={!bytes} onClick={() => setFlow("rates")}>
                 {t("Rates", "سرعت")}
               </button>
-              <button aria-pressed={bytes} onClick={() => setBytes(true)}>
+              <button aria-pressed={bytes} onClick={() => setFlow("counters")}>
                 {t("Counters", "حجم")}
               </button>
             </div>

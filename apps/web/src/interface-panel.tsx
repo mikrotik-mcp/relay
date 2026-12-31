@@ -1,3 +1,5 @@
+import { useUrlTab } from "./use-url-tab";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
@@ -39,9 +41,10 @@ export function InterfacePanel({
     [paused, pause] = useState(false),
     [tick, refresh] = useState(0),
     [filter, select] = useState(""),
-    [onlyDown, restrict] = useState(false),
+    [status, restrict] = useUrlTab("all", ["all", "inactive"], "interfaces"),
     [query, search] = useState(""),
     [error, fail] = useState(false);
+  const onlyDown = status === "inactive";
   const [hidden, hide] = useState(document.hidden);
   useEffect(() => {
     const visibility = () => hide(document.hidden);
@@ -174,7 +177,7 @@ export function InterfacePanel({
           )}
         </p>
       )}
-      <div className="if-devices">
+      <ScrollArea axis="both" className="if-devices-area"><div className="if-devices">
         {data.map(({ device, report, failed }) => {
           const ports = report?.rows ?? [],
             up = ports.filter((r) => r.running).length;
@@ -220,7 +223,7 @@ export function InterfacePanel({
             </button>
           );
         })}
-      </div>
+      </div></ScrollArea>
       {partial && (
         <small role="status">
           {t(
@@ -231,10 +234,10 @@ export function InterfacePanel({
         </small>
       )}
       <div className="if-filters">
-        <button aria-pressed={!onlyDown} onClick={() => restrict(false)}>
+        <button aria-pressed={!onlyDown} onClick={() => restrict("all")}>
           {t("All", "همه")} <b>{rows.length}</b>
         </button>
-        <button aria-pressed={onlyDown} onClick={() => restrict(true)}>
+        <button aria-pressed={onlyDown} onClick={() => restrict("inactive")}>
           {t("Inactive", "غیرفعال")} <b>{down}</b>
         </button>
         {filter && (
@@ -252,7 +255,7 @@ export function InterfacePanel({
           />
         </label>
       </div>
-      <div
+      <ScrollArea axis="both"
         className="if-scroller"
         tabIndex={0}
         role="region"
@@ -306,7 +309,7 @@ export function InterfacePanel({
                   : t("No matching interfaces", "رابطی با این مشخصات نیست")}
           </p>
         )}
-      </div>
+      </ScrollArea>
     </section>
   );
 }

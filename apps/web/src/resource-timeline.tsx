@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -175,7 +176,7 @@ export function ResourceTimeline({ data }: { data: Recording }) {
         </div>
       </div>
       {observed.length > 0 && (
-        <div className="mw-incidents">
+        <ScrollArea className="mw-incidents">
           <strong>
             {t("Incidents", "رخدادها")} · {observed.length}
           </strong>
@@ -217,9 +218,9 @@ export function ResourceTimeline({ data }: { data: Recording }) {
                 </article>
               );
             })}
-        </div>
+        </ScrollArea>
       )}
-      <div className="mw-events">
+      <ScrollArea className="mw-events">
         {events
           .slice()
           .reverse()
@@ -250,7 +251,7 @@ export function ResourceTimeline({ data }: { data: Recording }) {
               </span>
             </button>
           ))}
-      </div>
+      </ScrollArea>
     </>
   );
 }

@@ -84,8 +84,16 @@ test("inspect history without starting a schedule", async ({ page }) => {
   await panel.getByRole("button", { name: "Sample now" }).click();
   await expect(panel.locator("h2")).toHaveText("17%");
   await panel.getByText("7d", { exact: true }).click();
+  await expect(page).toHaveURL(/period=7d/);
+  await page.reload();
   await expect(panel.getByRole("slider")).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 360 });
   await panel.getByLabel("Metric", { exact: true }).click();
+  const options = page.locator(".picker-scroll [data-slot=scroll-area-viewport]");
+  await expect(options).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("option").last()).toBeFocused();
+  await expect(page.getByRole("option").last()).toBeInViewport();
   await page.getByRole("option", { name: "Memory", exact: true }).click();
   await expect(panel.locator("h2")).toHaveText("75%");
   await expect(panel.locator("summary")).toContainText("Off");

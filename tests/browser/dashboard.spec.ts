@@ -39,7 +39,11 @@ test("overview uses one router, retains real zeroes and restores the sample with
   await expect(page.locator(".sample")).toContainText("0 bit/s");
   await page.getByText("Counters", { exact: true }).click();
   await expect(page.locator(".sample")).toContainText("1000 B");
+  await expect(page).toHaveURL(/tab=counters/);
   await page.reload();
+  await expect(page.locator(".sample")).toContainText("1000 B");
+  await page.getByRole("button", { name: "Rates", exact: true }).click();
+  await expect(page).toHaveURL(/tab=rates/);
   await expect(page.locator(".sample")).toContainText("3.2 Mbit/s");
   expect(reads.length).toBe(9);
   const edgeRefs = await page

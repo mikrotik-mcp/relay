@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -177,7 +178,7 @@ function Snapshot({ frame: f }: { frame: ResourceFrame }) {
         </div>
       )}
       {f.state && (
-        <div className="mw-ports">
+        <ScrollArea className="mw-ports-area"><div className="mw-ports">
           <div className="pl-line">
             <strong>
               {f.state === "waiting"
@@ -209,7 +210,7 @@ function Snapshot({ frame: f }: { frame: ResourceFrame }) {
               </small>
             </div>
           ))}
-        </div>
+        </div></ScrollArea>
       )}
     </>
   );

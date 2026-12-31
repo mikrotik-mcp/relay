@@ -1,3 +1,5 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUrlTab } from "./use-url-tab";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import {
@@ -62,7 +64,7 @@ export function Trace({ series, field }: { series: Series; field: Measure }) {
   const t = useLang(),
     fa = t("en", "fa") === "fa";
   const { points, count, failed, latest } = series;
-  const [axis, setAxis] = useState<"samples" | "time" | "range">("samples");
+  const [axis, setAxis] = useUrlTab("samples", ["samples", "time", "range"], "axis");
   const fit = axis === "time" && points.length > 1;
   const [stamp, select] = useState<{ at: number; frame?: string }>();
   const current =
@@ -260,15 +262,16 @@ export default function Network({
   const [config, configure] = useState<Config>(),
     [device, pick] = useState(initial),
     [field, choose] = useState<Measure>("cpu"),
-    [hours, range] = useState(24),
+    [period, range] = useUrlTab("24h", ["1h", "24h", "7d", "30d"], "period"),
     [port, onPort] = useState("");
+  const hours = { "1h": 1, "24h": 24, "7d": 168, "30d": 720 }[period];
   const [series, show] = useState<Series>(),
     [error, fail] = useState(""),
     [busy, lock] = useState(false),
     [version, reload] = useState(0);
   const [minutes, setMinutes] = useState(0),
     [selected, setSelected] = useState<string[]>([]);
-  const [view, setView] = useState("history");
+  const [view, setView] = useUrlTab("history", ["history", "map", "health", "replay"]);
   // The palette can reselect the same router after a local change in History.
   useEffect(() => {
     pick(initial);
@@ -417,7 +420,7 @@ export default function Network({
       )}
       {config && device && (
         <>
-          <nav className="nt-range nt-nav">
+          <ScrollArea axis="horizontal" className="nt-nav-area"><nav className="nt-range nt-nav">
             <button
               aria-pressed={view === "history"}
               onClick={() => setView("history")}
@@ -442,7 +445,7 @@ export default function Network({
             >
               {t("Replay", "بازپخش")}
             </button>
-          </nav>
+          </nav></ScrollArea>
           {view === "replay" ? (
             <Replay
               key={[base, config.revision, device, version].join("/")}
@@ -522,13 +525,13 @@ export default function Network({
                   />
                 )}
                 <div className="nt-range" dir="ltr">
-                  {[1, 24, 168, 720].map((n, i) => (
+                  {(["1h", "24h", "7d", "30d"] as const).map((n) => (
                     <button
                       key={n}
-                      aria-pressed={hours === n}
+                      aria-pressed={period === n}
                       onClick={() => range(n)}
                     >
-                      {["1h", "24h", "7d", "30d"][i]}
+                      {n}
                     </button>
                   ))}
                 </div>
@@ -813,7 +816,7 @@ function Replay({
             }}
           />
           <MapPanel {...props} readonly until={current.at} />
-          <div className="nt-table" dir="ltr">
+          <ScrollArea axis="both" className="nt-table" dir="ltr">
             <table>
               <thead>
                 <tr>
@@ -853,7 +856,7 @@ function Replay({
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         </>
       )}
     </>

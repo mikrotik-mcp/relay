@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -163,7 +164,7 @@ export function OpenVpnUsage({
                     {t("Full report · ", "کل گزارش · ")}
                     <bdi dir="ltr">{snapshot.asOf}</bdi>
                   </div>
-                  <div className="ov-users">
+                  <ScrollArea className="ov-users-area"><div className="ov-users">
                     {matches.map(({ u, i }) => {
                       const s = u.total,
                         pct = sum ? (s.totalBytes / sum) * 100 : 0;
@@ -217,7 +218,7 @@ export function OpenVpnUsage({
                     {!matches.length && (
                       <p>{t("No matching users", "کاربری پیدا نشد")}</p>
                     )}
-                  </div>
+                  </div></ScrollArea>
                 </>
               ) : path ? (
                 <button
@@ -323,7 +324,7 @@ function Sessions({
         · <bdi dir="ltr">{page?.asOf ?? snapshot.asOf}</bdi>
       </div>
       {items.length > 0 && (
-        <div className="ov-session-list" key={page?.offset ?? "recent"}>
+        <ScrollArea className="ov-session-list-area" key={page?.offset ?? "recent"}><div className="ov-session-list" >
           <header>
             <span>{t("Start / End", "شروع و پایان")}</span>
             <span>{t("Download / Upload", "دانلود و آپلود")}</span>
@@ -369,7 +370,7 @@ function Sessions({
               </span>
             </div>
           ))}
-        </div>
+        </div></ScrollArea>
       )}
       {!items.length && (
         <p>
@@ -587,7 +588,7 @@ function UsageChart({
               {t("All days", "همهٔ روزها")}
             </button>
           </div>
-          <div
+          <ScrollArea axis="horizontal" className="ov-days-area"><div
             className="ov-days"
             dir="ltr"
             role="group"
@@ -633,7 +634,7 @@ function UsageChart({
                 </span>
               </button>
             ))}
-          </div>
+          </div></ScrollArea>
         </>
       ) : (
         <p className="ov-empty">

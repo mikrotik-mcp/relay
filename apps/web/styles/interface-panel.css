@@ -15,7 +15,8 @@
 .if-panel header button svg{width:16px;height:16px}
 .if-signal{color:var(--down);font-weight:600}
 .if-signal[data-active=true]{color:var(--up)}
-.if-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;max-height:36%;overflow:auto;flex:none}
+.if-devices-area{max-height:36%;flex:none}
+.if-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
 .if-devices button{display:grid;justify-content:stretch;gap:11px;min-width:0;background:var(--paper);border:1px solid var(--edge);padding:12px 14px;border-radius:13px}
 .if-devices strong bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .if-devices strong svg{color:var(--accent);flex:none}
@@ -34,7 +35,7 @@
 .if-filters label{margin-inline-start:auto;border-radius:10px;padding:0 10px;width:min(220px,100%);color:var(--sub)}
 .if-filters label:focus-within{box-shadow:inset 0 0 0 1px var(--accent)}
 .if-filters label input{font-size:13px;border:0;background:transparent;outline:0;box-shadow:none;padding:7px 0;color:var(--ink);width:100%;min-width:0}
-.if-scroller{min-height:90px;overflow:auto;overscroll-behavior:contain;border-radius:12px;border:1px solid var(--edge);flex:1}
+.if-scroller{min-height:90px;overscroll-behavior:contain;border-radius:12px;border:1px solid var(--edge);flex:1}
 .if-scroller table{width:100%;text-align:start;border-spacing:0;border-collapse:separate;white-space:nowrap;font-size:13px}
 .if-scroller :is(td,th){padding:8px 13px;text-align:start;border-bottom:1px solid var(--edge)}
 .if-scroller th{position:sticky;top:0;z-index:1;background:var(--paper);color:var(--sub);font-weight:500;font-size:12px}
@@ -55,7 +56,9 @@
 .if-panel header{padding:0;min-height:unset;height:auto;border:0}
 .if-panel:dir(rtl) .if-scroller td small{text-align:right}
 @container(max-width:600px){
-  .if-panel .if-devices{display:flex;overflow-x:auto;max-height:none;scroll-snap-type:x proximity}
+  .if-panel .if-devices-area{max-height:none}
+  .if-devices-area [data-slot=scroll-area-viewport]{scroll-snap-type:x proximity}
+  .if-panel .if-devices{display:flex}
   .if-devices button{flex:0 0 min(87%,220px);scroll-snap-align:start}
   .if-scroller :is(tbody,table){display:block}
   .if-scroller tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--edge)}
