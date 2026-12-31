@@ -1,6 +1,6 @@
 import "./browser-validation";
 import { LiveCenter } from "./live-center";
-import { Radio as LiveIcon } from "lucide-react";
+import { Radio as LiveIcon, Reply } from "lucide-react";
 import { ChatPulse } from "./pulse";
 import {Rating} from "./ops/learning"
 import {OperationsDesk,operationCatalog} from "./ops/desk";
@@ -211,6 +211,28 @@ function Interface({
   );
 }
 
+type ReplyTarget = NonNullable<Row["config"]["replyTo"]>;
+
+function Quote({ target, preview, label }: {
+  target: ReplyTarget; preview: string; label: string;
+}) {
+  const excerpt = preview
+    .replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, "")
+    .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|__|`+/g, "")
+    .replace(/\s+/g, " ").trim();
+  return (
+    <button className="chat-quote" type="button" title={excerpt} onClick={() => {
+      const source = document.getElementById(target.role + "-" + target.key);
+      source?.scrollIntoView({ block: "center" });
+      source?.focus({ preventScroll: true });
+    }}>
+      <Reply size={15} />
+      <span><strong>{label}</strong><bdi dir="auto">{excerpt}</bdi></span>
+    </button>
+  );
+}
+
 function App() {
   const ask = useFieldPrompt();
   const navigate = useNavigate();
@@ -303,6 +325,8 @@ function App() {
   }, [wide, panel, section, state?.login]);
   const [rows, R] = useState<Row[]>([]),
     [text, T] = useState(""),
+    [replying, setReplying] = useState<ReplyTarget>(),
+    [dismissed, dismiss] = useState(""),
     [provider, P] = useState(""),
     [choice, setChoice] = useState(""),
     [mcp, M] = useState(""),
@@ -424,6 +448,7 @@ function App() {
   const devices = servers.find((x) => x.key === mcp)?.devices ?? [];
   const running = rows.find((x) => x.status === "running");
   function go(section = "chat", id?: string, branch?: string) {
+    setReplying(undefined);
     if (innerWidth < 761) Side(false);
     if (!wide) setPanel(false);
     C(false);
@@ -480,6 +505,7 @@ function App() {
     let live = true;
     Files([]);
     R([]);
+    setReplying(undefined);
     inspectRun("");
     showStudio("");
     Older(true);
@@ -602,6 +628,7 @@ function App() {
     voiceSession?: string,
     groups = mentions,
     chosen = skill,
+    replyTo: ReplyTarget | null = voice ? null : replying ?? null,
   ) {
     if (busy || running || !input.trim() || !provider) return;
     if (!selected) {
@@ -704,6 +731,7 @@ function App() {
         skill: chosen || undefined,
         voiceSession,
         parent: chat ? parent : "",
+        replyTo: chat && replyTo ? replyTo : undefined,
         input,
         provider,
         model: activeModel || undefined,
@@ -716,6 +744,7 @@ function App() {
         change,
       });
       draftText("");
+      setReplying(undefined);
       chooseSkill("");
       updateMentions([]);
       Files([]);
@@ -977,6 +1006,17 @@ function App() {
     visible.unshift(node);
     const parent = node.parent;
     node = rows.find((x) => x.key === parent);
+  }
+  const last = visible.at(-1);
+  const source = replying && rows.find((r) => r.key === replying.key);
+  const hint = last && last.key === head && last.status === "done" &&
+    !last.interrupted && last.key !== dismissed && !replying && !change &&
+    !skill && !files.length && !mentions.length ? last.suggestion : undefined;
+  const replyLabel = (ref: ReplyTarget) => ref.role === "user"
+    ? t("Your question", "پرسش شما") : t("Relay’s answer", "پاسخ Relay");
+  function replyToMessage(key: string, role: ReplyTarget["role"]) {
+    setReplying({ key, role });
+    main.current?.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
   }
   const latest = visible
     .flatMap((row) =>
@@ -2011,6 +2051,7 @@ function App() {
                                 ]
                               : []),
                           r.config.skill?.id ?? "",
+                          r.config.replyTo ?? null,
                         );
                       const hasAnswer = !r.interrupted && !!r.output.trim();
                       const charts = display.hiddenCharts.length
@@ -2025,7 +2066,11 @@ function App() {
                           <time className="turn-time">{date(r.created)}</time>
                           <Message from="user">
                             <MessageContent>
-                              <div className="question" dir="auto">
+                              <div className="question" dir="auto" id={"user-" + r.key} tabIndex={-1}>
+                                {r.config.replyTo && r.config.quotePreview && (
+                                  <Quote target={r.config.replyTo} label={replyLabel(r.config.replyTo)}
+                                    preview={r.config.quotePreview} />
+                                )}
                                 {r.config.mentions && (
                                   <MentionTags
                                     groups={r.config.mentions}
@@ -2074,6 +2119,13 @@ function App() {
                                     {i + 1}
                                   </B>
                                 ))}
+                            <MessageActions
+                              label={t("Question actions", "عملیات پرسش")}
+                              copyLabel={t("Copy question", "کپی پرسش")}
+                              text={r.input}
+                              actions={["copy"]}
+                              onReply={() => replyToMessage(r.key, "user")}
+                            />
                             <B
                               variant="ghost"
                               aria-label={t(
@@ -2085,6 +2137,7 @@ function App() {
                                 chooseSkill(r.config.skill?.id ?? "");
                                 updateMentions(r.config.mentions ?? []);
                                 go("chat", chat, r.parent || "root");
+                                setReplying(r.config.replyTo);
                                 focus();
                               }}
                             >
@@ -2175,7 +2228,7 @@ function App() {
                                   }
                                   showActions={false}
                                 >
-                                  <div className="answer" dir="auto">
+                                  <div className="answer" dir="auto" id={"assistant-" + r.key} tabIndex={-1}>
                                     <Answer
                                       charts={r.status === "done" ? charts : undefined}
                                     >
@@ -2229,6 +2282,7 @@ function App() {
                                 (hasAnswer || canRetry) && (
                                   <MessageActions
                                     text={r.output}
+                                    onReply={hasAnswer ? () => replyToMessage(r.key, "assistant") : undefined}
                                     extraAction={
                                       canUseMemory && hasAnswer
                                         ? {
@@ -2356,6 +2410,20 @@ function App() {
                           </div>
                         )}
                         <PromptComposer
+                          suggestion={hint}
+                          dismissSuggestion={() => dismiss(last?.key ?? "")}
+                          cancelReply={replying ? () => setReplying(undefined) : undefined}
+                          quote={replying && source && (
+                            <div className="composer-quote">
+                              <Quote target={replying} label={replyLabel(replying)}
+                                preview={(replying.role === "user" ? source.input : source.output).slice(0, 160)} />
+                              <B type="button" size="icon" variant="ghost"
+                                aria-label={t("Cancel reply", "لغو پاسخ")} onClick={() => {
+                                  setReplying(undefined);
+                                  focus();
+                                }}><X /></B>
+                            </div>
+                          )}
                           modifierToSend={display.send === "modifier"}
                           mentions={{
                             servers,

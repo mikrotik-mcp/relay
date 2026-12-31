@@ -45,6 +45,14 @@ The list shows up to 100 characters of the latest prompt on each conversation’
 
 In chat, use **Network context** in the top bar to inspect the selected router. Finished replies keep charts visible. Expand **Run details** to inspect the tool calls and their results. In the message bar, **+** opens the attachment, mention and skill menu, **@** selects routers or tools, the waveform opens **Voice Agent**, and the microphone dictates text.
 
+### Replies and follow-ups
+
+Use **Copy question** beneath your message or **Reply** beneath either message. The preview shows what you are answering. Press Escape or use the close button to cancel without losing your draft. A reply continues the active branch. Select the quote in a sent message to jump to the original when it is loaded.
+
+Relay sends up to 4,000 characters from the selected message as quoted context to the model handling your new request. Check the provider before sending. Quoting a message does not repeat its tools, attachments or router selection.
+
+After a text response, the model can suggest a relevant next question in the empty composer. Press **Tab** or **→** to insert it, or tap the shortcut on a touchscreen. Edit it and use your usual send shortcut. **Escape** dismisses the suggestion. Suggestions use the same model response and never submit a message on their own.
+
 ### Account context
 
 Open **Settings → Profile** to check your username and role. In **Instructions**, review the workspace policy before saving **Personal defaults**. Use **Chat instructions** for a request that belongs to a single conversation. For example, set a personal preference for English labels and ask for a Persian summary in one chat. Instructions cannot grant access to new devices or operations.

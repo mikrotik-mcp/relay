@@ -65,6 +65,7 @@ export function general(t: Turn) {
   return (
     eligible(t) &&
     !t.parent &&
+    !t.replyTo &&
     !t.skill &&
     !t.mentions?.length &&
     /^(what is |explain |define |تعریف |توضیح |.{1,60} چیست)/i.test(

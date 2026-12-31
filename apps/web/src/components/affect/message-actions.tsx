@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { Reply } from "lucide-react";
 
 /*
  * Message Actions (Clean) – the small bar under an AI chat message, in one self-contained file.
@@ -23,6 +24,8 @@ export type MessageActionsProps = {
   text?: string;
   /** Which actions to show, in this order */
   actions?: MessageActionKey[];
+  onReply?: () => void;
+  copyLabel?: string;
   extraAction?: { label: string; icon: ReactNode; onClick: () => void };
   /** All versions of the message, or just how many there are. From 2 on the version switcher shows */
   versions?: number | string[];
@@ -154,6 +157,8 @@ const DEFAULT_REASONS = ["Not accurate", "Too long", "Didn't follow instructions
 export function MessageActions({
   text,
   actions: actionsProp = DEFAULT_ACTIONS,
+  onReply,
+  copyLabel,
   extraAction,
   versions,
   version,
@@ -239,15 +244,16 @@ export function MessageActions({
     const t = window.setTimeout(() => setCopied(0), 1600);
     return () => window.clearTimeout(t);
   }, [copied]);
-  const copy = () => {
+  const copy = async () => {
     try {
-      if (text !== undefined) navigator.clipboard?.writeText(text).catch(() => {});
+      if (text !== undefined) await navigator.clipboard.writeText(text);
     } catch {
-      // No clipboard here (insecure page, old browser) – the check still confirms the press
+      announce(fa ? "کپی انجام نشد" : "Copy failed");
+      return;
     }
     onCopy?.(text);
     setCopied(Date.now());
-    announce("Copied");
+    announce(fa ? "کپی شد" : "Copied");
   };
 
   /* ----- Regenerate ----- */
@@ -366,7 +372,7 @@ export function MessageActions({
       return button({
         key: "copy",
         tip: copied ? (fa?"کپی شد":"Copied") : (fa?"کپی":"Copy"),
-        labelText: copied ? (fa?"کپی شد":"Copied") : (fa?"کپی":"Copy message"),
+        labelText: copied ? (fa?"کپی شد":"Copied") : copyLabel ?? (fa?"کپی":"Copy message"),
         onClick: copy,
         flash: Boolean(copied),
         extra: { "data-done": copied ? "" : undefined },
@@ -505,6 +511,13 @@ export function MessageActions({
 
       <div className="ui-mac__bar" role="group" aria-label={label}>
         {parts}
+        {onReply && button({
+          key: "reply",
+          tip: fa ? "پاسخ" : "Reply",
+          labelText: fa ? "پاسخ" : "Reply",
+          onClick: onReply,
+          children: <span className="ui-mac__icon"><Reply size={16} /></span>,
+        })}
         {extraAction && button({
           key: "extra",
           tip: extraAction.label,

@@ -212,11 +212,14 @@ export type MemoryReceipt = {
   conflicts: number;
 };
 export type Row = {
+  suggestion?: string;
   interrupted?: boolean;
   suggestedQueries?: string[];
   cursor: string;
   timeline: RunEvent[];
   config: {
+    replyTo?: import("../../../packages/core/contracts").Turn["replyTo"];
+    quotePreview?: string;
     memoryDraft?: import("../../../packages/core/contracts").NoteDraft;
     memoryReceipts?: MemoryReceipt[];
     mcpRevision?: string;

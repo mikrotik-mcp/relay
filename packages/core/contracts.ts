@@ -96,6 +96,7 @@ export const turn = z.strictObject({
   key: id,
   input: z.string().trim().min(1).max(8000),
   parent: id.or(z.literal("")).default(""),
+  replyTo: z.strictObject({ key: id, role: z.enum(["user", "assistant"]) }).optional(),
   provider: id,
   model: label.optional(),
   plan: planOptions.optional(),

@@ -24,7 +24,7 @@ test("local chats survive long streams, stop stalled output and respect cancella
             }
             for (let i = 0; i < 6; i++) {
               if (req.signal.aborted) return;
-              const delta = { content: "ok" };
+              const delta = { content: i === 5 ? "ok\n[[next]] Which interface peaked?" : "ok" };
               c.enqueue(
                 new TextEncoder().encode(
                   "data: " +
@@ -107,6 +107,10 @@ test("local chats survive long streams, stop stalled output and respect cancella
     expect(complete?.config.timeout).toBeNull();
     expect(complete?.status).toBe("done");
     expect(complete?.output).toBe("ok".repeat(6));
+    expect(complete?.config.suggestion).toBe("Which interface peaked?");
+    expect(await events.countDocuments({
+      scope, run: normal, "data.type": "text", "data.output": /\[\[next\]\]/,
+    })).toBe(0);
     expect((await turns.findOne({ scope, key: silent }))?.status).toBe(
       "failed",
     );

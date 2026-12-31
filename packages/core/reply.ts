@@ -1,3 +1,19 @@
+// Only the final line is reserved. Hold back partial markers across token boundaries.
+const nextLine = "[[next]]";
+export function splitFollowUp(text: string, streaming = false) {
+  const end = text.trimEnd();
+  const start = end.lastIndexOf("\n") + 1;
+  const tail = end.slice(start).trimStart();
+  if (!tail.startsWith(nextLine) && !(streaming && tail && nextLine.startsWith(tail)))
+    return { output: text };
+  const output = text.slice(0, start).trimEnd();
+  const prompt = tail.slice(nextLine.length).trim();
+  if (!output || prompt.length < 5 || prompt.length > 200 ||
+      /[<>\p{Cc}\u202a-\u202e]|\[\[|\[redacted\]|https?:\/\//iu.test(prompt) ||
+      !/\p{L}/u.test(prompt)) return { output };
+  return { output, suggestion: prompt };
+}
+
 // Some templates serialize tool requests as prose. Never execute these frames.
 const frame = /<\|start\|>assistant\s+to=|<atem:(?:function_calls|invoke)\b/i;
 

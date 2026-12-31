@@ -1,5 +1,18 @@
 import { expect, test } from "bun:test";
-import { pendingFrame, presentReply } from "../../packages/core/reply";
+import { pendingFrame, presentReply, splitFollowUp } from "../../packages/core/reply";
+
+test("follow-up metadata stays out of the streamed and saved answer", () => {
+  const output = "Traffic was high.";
+  const suggestion = "مصرف کدام رابط بیشتر بود؟";
+  const line = "[[next]] " + suggestion;
+  for (let i = 1; i <= line.length; i++)
+    expect(splitFollowUp(output + "\n" + line.slice(0, i), true).output).toBe(output);
+  expect(splitFollowUp(output + "\r\n\n" + line + "\n")).toEqual({ output, suggestion });
+  for (const invalid of ["", "none", "<script>run()", "https://example.com", "x".repeat(201)])
+    expect(splitFollowUp(output + "\n[[next]] " + invalid)).toEqual({ output });
+  for (const normal of ["Hi!", "Answer [[next]] in prose", "~~~\n[[next]] a literal\n~~~"])
+    expect(splitFollowUp(normal)).toEqual({ output: normal });
+});
 
 const intro = "در حال بررسی مستندات هستم.";
 const invoke = (query: string) => `<atem:invoke name="memory_knowledge">

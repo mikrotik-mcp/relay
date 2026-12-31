@@ -87,6 +87,8 @@ html:root.dark{
 .shell .question{max-width:90%;margin:0}
 .shell .answer{width:fit-content;max-width:100%;margin-block:5px}
 .shell .meta{justify-content:flex-end;gap:4px;margin:0}
+.shell .meta .ui-mac{width:auto;container-type:normal;flex:none}
+.shell .meta .ui-mac__btn{padding:0}
 .shell .meta button,.shell .inspect-run,.shell .open-studio{color:var(--sub);font-size:12px}
 article .row:has(>.peer){position:relative;font-size:13px;color:var(--sender);gap:8px;padding-inline:12px}
 article .row>.peer{width:39px;height:39px;position:absolute;inset-inline-start:-45px;top:27px}
@@ -142,6 +144,26 @@ article[data-from=assistant]{padding-inline-start:45px}
 .composer-inset .draft-area{flex:1 1 100px;order:-1}
 .shell .draft-area textarea{min-height:28px;font-size:15px}
 .shell .draft-hint{font-size:15px;overflow:hidden;white-space:nowrap}
+.shell .composer-inset:has([data-suggested]) .draft-area{flex-basis:100%;order:-5}
+.shell .draft-area textarea[data-suggested]::placeholder{color:var(--sub)!important;opacity:.92}
+.shell .accept-hint{order:1;margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:7px;line-height:18px;font-size:12px;background:var(--wash);color:var(--sub)}
+.shell .accept-hint:hover,.shell .accept-hint:focus-visible{color:var(--ink);background:var(--edge)}
+.composer-quote{order:-6;flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:6px;padding:2px 3px 4px;color:var(--accent)}
+.shell .chat-quote{display:flex;flex:1;align-items:start;gap:8px;min-width:0;max-width:100%;text-align:start;border-inline-start:3px solid currentColor;border-radius:4px 10px 10px 4px;padding:7px 10px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:13px;line-height:1.55}
+.chat-quote:dir(rtl){border-radius:10px 4px 4px 10px}
+.chat-quote:dir(rtl) svg{transform:scaleX(-1)}
+.chat-quote svg{margin-top:3px;flex:none}
+.chat-quote span{display:grid;min-width:0;flex:1}
+.chat-quote strong{font-size:12px;font-weight:600}
+.chat-quote bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9}
+.composer-quote bdi{color:var(--ink)}
+.shell .question .chat-quote{width:100%;margin-bottom:6px;background:#0002}
+.shell .chat-quote:hover{background:color-mix(in srgb,currentColor 15%,transparent)}
+.thread :is(.answer,.question):focus{outline:2px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-reduce=true]) :is(.composer-quote,.accept-hint,textarea[data-suggested]){animation:reply-in .2s ease-out}
+ @keyframes reply-in{from{opacity:0;transform:translateY(3px)}}
+}
 .shell .composer-actions{display:contents}
 .shell .composer-inset>:is(.mention-count,.mention-tags){order:-4;flex-basis:100%}
 .shell .composer-actions>button{padding:0;width:32px;height:32px;min-height:32px;flex:none;border-radius:20px;color:var(--sub);background:none}

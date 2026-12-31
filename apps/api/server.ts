@@ -1372,6 +1372,8 @@ app.get("/api/chats/:id", async (c) => {
   return c.json(
     rows.reverse().map(({ _id, ...r }) => ({
       ...r,
+      suggestion: r.config.suggestion,
+      ...(r.config.interrupted ? { interrupted: true, suggestedQueries: r.config.suggestedQueries } : {}),
       ...presentReply(r.output),
       cursor: _id.toHexString(),
       evidence: evidence

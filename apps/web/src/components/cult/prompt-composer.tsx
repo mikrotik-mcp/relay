@@ -337,6 +337,10 @@ export function PromptComposer({
   mentions,
   value,
   placeholder,
+  suggestion,
+  dismissSuggestion,
+  quote,
+  cancelReply,
   loading,
   onValueChange,
   onSubmit,
@@ -350,6 +354,10 @@ export function PromptComposer({
   mentions: MentionProps;
   value: string;
   placeholder: string;
+  suggestion?: string;
+  dismissSuggestion: () => void;
+  quote?: ReactNode;
+  cancelReply?: () => void;
   loading: boolean;
   onValueChange: (v: string) => void;
   onSubmit: (v: string) => void;
@@ -365,6 +373,13 @@ export function PromptComposer({
   const [focused, focus] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null),
     view = useRef<HTMLDivElement>(null);
+  const hint = !loading && !value ? suggestion : undefined;
+  const accept = () => {
+    if (!hint) return;
+    onValueChange(hint);
+    dismissSuggestion();
+    textareaRef.current?.focus();
+  };
   const borderGlow = useMemo(
     () => composerBorderGlowConfig(loading, focused, "success"),
     [loading, focused],
@@ -380,7 +395,7 @@ export function PromptComposer({
     const el = textareaRef.current;
     if (view.current && el && el.selectionEnd === el.value.length)
       view.current.scrollTop = view.current.scrollHeight;
-  }, [adjustHeight, value]);
+  }, [adjustHeight, value, hint]);
   useLayoutEffect(() => {
     if (!view.current) return;
     let width = -1;
@@ -418,6 +433,7 @@ export function PromptComposer({
       )}
       {picker.popup}
       <div className="composer-inset">
+        {quote}
         <MentionTags {...mentions} />
         {mentions.groups.length > 0 && (
           <div
@@ -445,8 +461,10 @@ export function PromptComposer({
             value={value}
             aria-label={label}
             rows={minRows}
-            dir={dir}
-            placeholder={placeholder}
+            dir={hint ? (/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(hint) ? "rtl" : "ltr") : dir}
+            placeholder={hint || placeholder}
+            data-suggested={hint ? "" : undefined}
+            aria-keyshortcuts={hint ? "Tab ArrowRight" : undefined}
             aria-controls={picker.open ? "mention-list" : undefined}
             aria-activedescendant={
               picker.open && picker.active >= 0
@@ -475,6 +493,19 @@ export function PromptComposer({
             onBlur={() => focus(false)}
             onKeyDown={(e) => {
               if (picker.keyDown(e)) return;
+              if (!e.nativeEvent.isComposing && !e.shiftKey && !e.altKey &&
+                  !e.ctrlKey && !e.metaKey && !e.repeat) {
+                if (e.key === "Escape" && (cancelReply || hint)) {
+                  e.preventDefault();
+                  (cancelReply ?? dismissSuggestion)();
+                  return;
+                }
+                if (hint && (e.key === "Tab" || e.key === "ArrowRight")) {
+                  e.preventDefault();
+                  accept();
+                  return;
+                }
+              }
               if (
                 e.key === "Enter" &&
                 (!modifierToSend || e.ctrlKey || e.metaKey) && !e.shiftKey &&
@@ -485,7 +516,7 @@ export function PromptComposer({
               }
             }}
           />
-          {!value && (
+          {!value && !hint && (
             <div aria-hidden className="draft-hint">
               <AnimatedPlaceholder
                 text={placeholder}
@@ -496,6 +527,13 @@ export function PromptComposer({
             </div>
           )}
         </ScrollArea>
+        {hint && (
+          <button type="button" className="accept-hint" dir="ltr" onClick={accept}
+            aria-label={t("Use suggestion", "استفاده از پیشنهاد")}
+            title={t("Use suggestion · Tab or →", "استفاده از پیشنهاد با Tab یا →")}>
+            <kbd>Tab</kbd> <span aria-hidden>→</span>
+          </button>
+        )}
         <div className="composer-actions">
           {picker.button}
           {leadingAction}
