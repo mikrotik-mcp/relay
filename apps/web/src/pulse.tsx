@@ -11,6 +11,8 @@ import {
   Download,
   PanelTop,
   Router,
+  Search,
+  Activity,
   Square,
   X,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import {
   stats,
   type Channel,
   type Frame,
+  type Port,
   type RatePoint,
 } from "../../../packages/core/pulse";
 import "../styles/pulse.css";
@@ -150,6 +153,102 @@ export function strongest(f?: Frame) {
     ""
   );
 }
+function PortList({
+  ports,
+  port,
+  choose,
+}: {
+  ports: Port[];
+  port: string;
+  choose: (name: string) => void;
+}) {
+  const t = useLang();
+  const [filter, show] = useState("all");
+  const [query, search] = useState("");
+  const active = (p: Port) => p.running && !p.disabled;
+  const up = ports.filter(active).length;
+  const peak = ports.reduce(
+    (max, p) => Math.max(max, p.rxRate ?? 0, p.txRate ?? 0),
+    0,
+  );
+  const match = query.trim().toLowerCase();
+  const visible = ports.filter(
+    (p) =>
+      (filter === "all" || active(p) === (filter === "up")) &&
+      p.name.toLowerCase().includes(match),
+  );
+  return (
+    <div className="pl-ports">
+      <div className="pl-filters">
+        {[
+          ["all", t("All", "همه"), ports.length],
+          ["up", t("Up", "فعال"), up],
+          ["down", t("Down", "غیرفعال"), ports.length - up],
+        ].map(([key, label, count]) => (
+          <button
+            key={key}
+            aria-pressed={filter === key}
+            onClick={() => show(String(key))}
+          >
+            {label} <b>{count}</b>
+          </button>
+        ))}
+      </div>
+      <label className="pl-find">
+        <Search size={15} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder={t("Find an interface", "جست‌وجوی رابط")}
+          aria-label={t("Find an interface", "جست‌وجوی رابط")}
+        />
+      </label>
+      <div className="pl-rows" dir="ltr">
+        {!visible.length && (
+          <small dir="auto">
+            {t("No matching interfaces", "رابطی پیدا نشد")}
+          </small>
+        )}
+        {visible.map((p) => (
+          <button
+            key={p.name}
+            className="pl-link"
+            aria-pressed={port === p.name}
+            data-state={p.disabled ? "disabled" : active(p) ? "up" : "down"}
+            onClick={() => choose(p.name)}
+          >
+            <span className="pl-identity">
+              <bdi>{p.name}</bdi>
+              {port === p.name && <Activity aria-hidden />}
+              <small>
+                {p.disabled
+                  ? t("Disabled", "غیرفعال")
+                  : active(p)
+                    ? t("Up", "فعال")
+                    : t("Down", "قطع")}
+              </small>
+            </span>
+            {[p.rxRate, p.txRate].map((value, i) => (
+              <span className="pl-lane" key={i}>
+                <span>{i ? "↗ TX" : "↙ RX"}</span>
+                <b>{rate(value ?? undefined)}</b>
+                <i aria-hidden>
+                  <i
+                    style={{
+                      transform: `scaleX(${peak && value ? value / peak : 0})`,
+                    }}
+                  />
+                </i>
+              </span>
+            ))}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Meter({
   device,
   frame,
@@ -158,6 +257,7 @@ export function Meter({
   run,
   initial = "",
   compact = false,
+  showPorts = false,
   period,
   paused = false,
 }: {
@@ -168,6 +268,7 @@ export function Meter({
   run?: string;
   initial?: string;
   compact?: boolean;
+  showPorts?: boolean;
   period?: number;
   paused?: boolean;
 }) {
@@ -177,6 +278,12 @@ export function Meter({
     [history, set] = useState<RatePoint[]>([]),
     [message, say] = useState("");
   const port = selected || strongest(frame);
+  function choose(name: string) {
+    if (name === port) return;
+    select(name);
+    set([]);
+    say("");
+  }
   const saveKey = "pulse:" + JSON.stringify([run, mcp, revision, device]);
   const [snap, snapshot] = useState(() =>
     run ? localStorage.getItem(saveKey) : null,
@@ -242,11 +349,7 @@ export function Meter({
             label={t("Interface", "رابط")}
             value={port}
             options={(frame?.ports ?? []).map((p) => [p.name, p.name])}
-            onChange={(v) => {
-              select(v);
-              set([]);
-              say("");
-            }}
+            onChange={choose}
           />
         </div>
         <div className="pl-actions pl-tools">
@@ -326,6 +429,9 @@ export function Meter({
         {!period && <Period value={windowMs} choose={range} />}
       </div>
       {message && <small role="status">{message}</small>}
+      {showPorts && frame?.ports && (
+        <PortList ports={frame.ports} port={port} choose={choose} />
+      )}
       {snap && (
         <small className="pl-snap" dir="ltr">
           {snap}

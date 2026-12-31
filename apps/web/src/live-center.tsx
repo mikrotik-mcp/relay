@@ -185,22 +185,8 @@ export function LiveCenter({
                       {...{ mcp, device }}
                       revision={revision}
                       frame={traffic}
+                      showPorts={tab === "interfaces"}
                     />
-                  )}
-                  {tab === "interfaces" && traffic?.ports && (
-                    <div className="pl-list">
-                      {traffic.ports.map((p) => (
-                        <div key={p.name} className="pl-line" dir="ltr">
-                          <span>
-                            {p.running ? "●" : "○"} {p.name}
-                          </span>
-                          <small>
-                            ↓ {rate(p.rxRate ?? undefined)} ↑{" "}
-                            {rate(p.txRate ?? undefined)}
-                          </small>
-                        </div>
-                      ))}
-                    </div>
                   )}
                 </section>
               );
