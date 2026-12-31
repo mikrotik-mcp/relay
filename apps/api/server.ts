@@ -1,4 +1,5 @@
 import { pulse } from "./pulse";
+import { acceptPlanRun } from "../../packages/core/automation";
 import { subscriptions } from "./subscriptions";
 import type { Mention } from "../../packages/core/contracts";
 import { organizations, oidc } from "./organizations";
@@ -349,10 +350,14 @@ app.get(
     const scope = c.get("scope");
     let binding: ReturnType<typeof attach> | undefined;
     let expiry: ReturnType<typeof setTimeout>;
+    let reports: ReturnType<typeof setInterval>;
     return {
       onOpen(_, ws) {
         try {
           binding = attach(scope, { send: (text) => ws.send(text) });
+          reports = setInterval(() => {
+            void acceptPlanRun(scope).catch(() => console.error("Plan dispatch failed"));
+          }, 1000);
           expiry = setTimeout(() => ws.close(), 11 * 3600000);
         } catch {
           ws.close(1008);
@@ -366,10 +371,12 @@ app.get(
         }
       },
       onClose() {
+        clearInterval(reports);
         clearTimeout(expiry);
         binding?.detach();
       },
       onError() {
+        clearInterval(reports);
         clearTimeout(expiry);
         binding?.detach();
       },

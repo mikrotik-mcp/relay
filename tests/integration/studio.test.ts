@@ -1,7 +1,8 @@
 import { test, expect, afterAll, beforeAll, spyOn } from "bun:test";
 import { Hono } from "hono";
 import { studio } from "../../apps/api/studio";
-import { entries, accounts, uid, save } from "../../packages/db";
+import { entries, accounts, uid, save, turns, events } from "../../packages/db";
+import { acceptPlanRun, publish } from "../../packages/core/automation";
 import { stats } from "../fixture";
 import { history } from "../../packages/core/collector";
 import {
@@ -146,9 +147,33 @@ test("the interactive plan bridge receives the selected model and tuning", async
       suggest: false,
     });
     expect(r.dashboardInput).toBe('{"widgets":[]}');
+    const report = {
+      name: "Plan report", provider: planKey, model: "test-plan",
+      mcp: "lab", devices: ["lab-edge"], input: "Report CPU",
+      operations: ["get_system_resources" as const],
+    };
+    await expect(publish(owner, { ...report, model: "unknown" })).rejects.toThrow();
+    const version = await publish(owner, report);
+    const key = uid();
+    await save(owner, "plan-launch", key, { version });
+    await Promise.all([acceptPlanRun(owner), acceptPlanRun(owner)]);
+    for (let i = 0; i < 80 && !(await entries.findOne({ scope: owner, kind: "notification", key })); i++)
+      await Bun.sleep(50);
+    expect(await turns.findOne({ scope: owner, key })).toMatchObject({
+      status: "done", config: { agent: version, model: "test-plan", change: false },
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ model: "test-plan", inspect: false, suggest: false });
+    await save(owner, "subscription", planKey, { enabled: false });
+    const blocked = uid();
+    await save(owner, "plan-launch", blocked, { version });
+    await acceptPlanRun(owner);
+    expect(await turns.countDocuments({ scope: owner, key: blocked })).toBe(0);
   } finally {
     link.detach();
     lookup.mockRestore();
+    await turns.deleteMany({ scope: owner });
+    await events.deleteMany({ scope: owner });
     await entries.deleteMany({ scope: owner });
   }
 });

@@ -2731,7 +2731,7 @@ function App() {
             ) : (
               <Page className="page" key={section === "operations" ? section + key : section}>
                 <div className="workspace" data-page={section}>
-                  {!settings && section !== "usage" && section !== "devices" && section !== "operations" && (
+                  {!settings && section !== "agents" && section !== "usage" && section !== "devices" && section !== "operations" && (
                     <h1>
                       {links.find((x) => x[0] === section)?.[2] ??
                         t("Conversation", "گفت‌وگو")}
@@ -2970,6 +2970,9 @@ function App() {
                     )}
                     {section === "agents" && (
                       <Reports
+                        providers={models}
+                        initialModel={activeModel}
+                        manage={() => go("settings","providers")}
                         workflows={key === "workflows"}
                         initial={agentInput}
                         source={agentSource}

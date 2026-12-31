@@ -4,15 +4,18 @@ import { id, label, alias, reads } from "./contracts";
 import { entries, schedules, entry, get, turns, uid, client } from "../db";
 import { active, staleRunMs, start } from "./runner";
 import { connection } from "./security";
+import { reportLimits } from "./catalog";
+import { online, planKey, planSettings } from "./subscription";
 export const agent = z.strictObject({
   name: label,
   input: z.string().trim().min(1).max(4000),
-  provider: id.refine((k) => k !== "local-codex"),
+  provider: id,
+  model: label.optional(),
   mcp: id.or(z.literal("")),
   devices: z.array(alias).max(8),
   previous: id.optional(),
-  timeout: z.number().int().min(5).max(60).optional(),
-  tokens: z.number().int().min(32).max(1400).optional(),
+  timeout: z.number().int().min(5).max(reportLimits.local.timeout).optional(),
+  tokens: z.number().int().min(32).max(reportLimits.local.tokens).optional(),
   format: z.enum(["brief", "table", "changes"]).optional(),
   operations: z.array(z.enum(reads)).min(1).max(4).optional(),
 });
@@ -51,6 +54,20 @@ export async function publish(scope: string, args: z.infer<typeof agent>) {
   )
     throw Error("scope");
   const provider = await connection(scope, args.provider);
+  const plan = args.provider === planKey;
+  const model = args.model ?? provider.model;
+  if (plan) {
+    if (!scope.endsWith("/owner") || (await active(scope)).role !== "admin")
+      throw Error("owner");
+    planSettings(model);
+  } else if (args.model) throw Error("model");
+  const limits =
+    provider.runtime || plan ? reportLimits.local : reportLimits.standard;
+  if (
+    (args.timeout ?? 0) > limits.timeout ||
+    (args.tokens ?? 0) > limits.tokens
+  )
+    throw Error("limits");
   if (
     provider.adapter === "mcp" ||
     (args.devices.length && !args.operations && !provider.tools)
@@ -63,11 +80,10 @@ export async function publish(scope: string, args: z.infer<typeof agent>) {
     group = prev?.data.group ?? uid();
   await entries.insertOne(
     entry(scope, "version", key, {
-      timeout: 60,
-      tokens: 1400,
+      ...limits,
       format: "brief",
       ...args,
-      model: provider.model,
+      model,
       approvalPolicy: "read-only",
       attachments: [],
       group,
@@ -78,20 +94,68 @@ export async function publish(scope: string, args: z.infer<typeof agent>) {
   await entries.updateOne(
     { scope, kind: "agent", key: group },
     {
-      $set: { "data.current": key, "data.paused": false },
-      $setOnInsert: { created: new Date() },
+      $set: { "data.current": key },
+      $setOnInsert: { created: new Date(), "data.paused": false },
     },
     { upsert: true },
   );
   return key;
 }
-export async function launch(scope: string, version: string, key: string) {
+// The owner WebSocket lives in the web process. Hand off only the immutable
+// version and run ID. The web process rechecks all permissions before starting.
+async function handoff(scope: string, version: string, key: string) {
+  const { insertedId } = await entries.insertOne(
+    entry(scope, "plan-launch", key, { version }),
+  );
+  const where = { scope, _id: insertedId };
+  try {
+    for (let i = 0; i < 25; i++) {
+      await Bun.sleep(200);
+      const request = await entries.findOne(where);
+      if (request?.data.accepted === true) return key;
+      if (request?.data.accepted === false) break;
+    }
+    if (await turns.findOne({ scope, key })) return key;
+    throw Error("offline");
+  } finally {
+    await entries.deleteOne(where);
+  }
+}
+export async function acceptPlanRun(scope: string) {
+  if (!online(scope)) return;
+  const row = await entries.findOneAndUpdate(
+    {
+      scope,
+      kind: "plan-launch",
+      created: { $gt: new Date(Date.now() - 4000) },
+      "data.claimed": { $ne: true },
+    },
+    { $set: { "data.claimed": true } },
+  );
+  if (!row) return;
+  const accepted = await launch(scope, row.data.version, row.key).then(
+    () => true,
+    () => false,
+  );
+  await entries.updateOne(
+    { _id: row._id, scope },
+    { $set: { "data.accepted": accepted } },
+  );
+}
+export async function launch(
+  scope: string,
+  version: string,
+  key: string,
+  worker = false,
+) {
   await active(scope);
   if (await turns.findOne({ scope, key })) return key;
   const v = await get(scope, "version", version);
   if (!v) throw Error("version");
   const a = v.data,
     group = await get(scope, "agent", a.group);
+  if (worker && a.provider === planKey && !online(scope))
+    return handoff(scope, version, key);
   if (
     !group ||
     group.data.paused ||
@@ -114,7 +178,7 @@ export async function launch(scope: string, version: string, key: string) {
     {
       $set: {
         "data.running": key,
-        "data.lease": new Date(Date.now() + 120000),
+        "data.lease": new Date(Date.now() + ((a.timeout ?? 60) + 60) * 1000),
       },
     },
   );
@@ -137,6 +201,7 @@ export async function launch(scope: string, version: string, key: string) {
         key,
         input: a.input,
         provider: a.provider,
+        ...(a.provider === planKey ? { model: a.model } : {}),
         mcp: a.mcp,
         devices: a.devices,
         parent: "",
@@ -172,7 +237,7 @@ async function dispatch(
   if (await turns.findOne({ scope, key: run })) status = "started";
   else if (+now - Number(due) < 60000) {
     try {
-      await launch(scope, version, run);
+      await launch(scope, version, run, true);
       status = "started";
     } catch {
       status = "denied";

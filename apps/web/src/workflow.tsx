@@ -251,11 +251,25 @@ export default function WorkflowEditor({
   function summary(r: Result) {
     return (
       <div className="wf-result">
-        <b>{r.status}</b>
+        <b>{r.status === "missing" ? t("No measurement", "داده‌ای ثبت نشده") : r.status}</b>
         {r.at && <time>{new Date(r.at).toLocaleString()}</time>}
         {r.actions.map((a) => (
           <span key={a.key}>
             {kinds[a.kind]}{" "}
+            {a.missing && (
+              <span>
+                <bdi>{a.missing.toUpperCase()}</bdi>{" · "}
+                {a.omitted
+                  ? t(
+                      `Missing interfaces: ${a.omitted}. No total calculated.`,
+                      `دادهٔ ${a.omitted} رابط موجود نیست. مجموع محاسبه نشد.`,
+                    )
+                  : t(
+                      "No reading in the previous hour. Check Network history.",
+                      "در ساعت گذشته مقداری ثبت نشده است. تاریخچهٔ شبکه را بررسی کنید.",
+                    )}
+              </span>
+            )}
             {a.value != null && (
               <bdi>
                 {a.value} · {a.matches ? "✓" : "×"}
@@ -308,7 +322,9 @@ export default function WorkflowEditor({
               ["rx", 100000000],
             ] as const
           ).map(([m, v]) => (
-            <B key={m} onClick={() => reset(template(m, v))}>
+            <B key={m} onClick={() => reset({
+              ...template(m, v), mcp: f.mcp, revision: f.revision, device: f.device,
+            })}>
               {m.toUpperCase()}
             </B>
           ))}

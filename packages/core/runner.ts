@@ -41,7 +41,7 @@ import {
   transport,
   physicalKey,
 } from "./security";
-import { connect, openSession } from "./mcp";
+import { connect, connectForRead, openSession } from "./mcp";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { presentReply, pendingFrame, splitFollowUp } from "./reply";
@@ -186,13 +186,12 @@ export async function start(
     throw Error("privacy");
   if (
     t.provider === planKey &&
-    (agent ||
-      t.change ||
+    (t.change ||
       t.files.length ||
       !scope.endsWith("/owner") ||
       (await active(scope)).role !== "admin")
   )
-    throw Error("interactive text or reads only");
+    throw Error("owner text or reads only");
   if (t.provider === planKey) {
     const model = t.model ?? selectedProvider.model;
     t = { ...t, model, plan: planSettings(model, t.plan) };
@@ -248,7 +247,7 @@ export async function start(
   if (
     t.model &&
     t.model !== selectedProvider.model &&
-    (agent || !selectedProvider.models?.some((m) => m.id === t.model))
+    ((agent && t.provider !== planKey) || !selectedProvider.models?.some((m) => m.id === t.model))
   ) {
     const catalog = await get(scope, "discovery", t.provider);
     if (
@@ -597,12 +596,13 @@ async function generate(
         throw Error("revoked");
       const reader = readers.get(keyMcp);
       if (reader && reader.revision !== mcp.revision) throw Error("revoked");
+      const open = cfg.agent ? connectForRead : connect;
       const c =
         reader?.client ??
-        (await connect(mcp, signal, (n) => {
+        (await open(mcp, signal, (n) => {
           void emit({ type: "progress", n }).catch(() => {});
         }));
-      if (!t.change && !cfg.agent) {
+      if (!t.change) {
         readers.set(keyMcp, { client: c, revision: mcp.revision });
       }
       try {
@@ -669,6 +669,9 @@ async function generate(
         await entries.insertOne(proposal);
         await emit({ type: "approval", key: proposal.key, modelCall });
         return { status: "proposed", device, name };
+      } catch (error) {
+        if (cfg.agent) readers.delete(keyMcp);
+        throw error;
       } finally {
         if (!readers.has(keyMcp)) await c.close();
       }

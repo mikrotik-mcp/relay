@@ -4,6 +4,7 @@ import { db, entries, events } from "../../packages/db";
 
 export const ops = new Hono<{ Variables: { scope: string; role: string } }>();
 const redis = new Bun.RedisClient(process.env.REDIS_URL!);
+export const reportHeartbeat = () => redis.get("relay:heartbeat");
 ops.get("/health", async (c) => {
   const scope = c.get("scope");
   if (c.get("role") !== "admin") return c.body(null, 403);
@@ -12,7 +13,7 @@ ops.get("/health", async (c) => {
     baseline = process.cpuUsage();
   const [tick, wait, active, failed, disk, usage, tools, ping] =
     await Promise.all([
-      redis.get("relay:heartbeat"),
+      reportHeartbeat(),
       redis.send("LLEN", ["bull:relay-reports:wait"]),
       redis.send("LLEN", ["bull:relay-reports:active"]),
       redis.send("ZCARD", ["bull:relay-reports:failed"]),

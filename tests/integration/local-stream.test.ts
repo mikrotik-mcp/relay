@@ -3,7 +3,7 @@ import { accounts, entries, events, save, turns, uid } from "../../packages/db";
 import { turn } from "../../packages/core/contracts";
 import { encrypt } from "../../packages/core/security";
 import { cancel, staleRunMs, start } from "../../packages/core/runner";
-import { tick } from "../../packages/core/automation";
+import { launch, publish, tick } from "../../packages/core/automation";
 
 test("local chats survive long streams, stop stalled output and respect cancellation", async () => {
   const workspace = uid(),
@@ -83,6 +83,13 @@ test("local chats survive long streams, stop stalled output and respect cancella
       tools: false,
       timeoutMs: 1000,
     });
+    const report = await publish(scope, {
+      name: "Local report", provider, input: "normal", mcp: "", devices: [],
+    });
+    const scheduled = await launch(scope, report, uid());
+    const lease = await entries.findOne({ scope, kind: "agent", "data.running": scheduled });
+    expect(lease?.data.lease.getTime()).toBeGreaterThan(Date.now() + 300_000);
+    expect((await turns.findOne({ scope, key: scheduled }))?.config.timeout).toBe(300);
     const [normal, stall, stop, silent] = await Promise.all([
       send("normal"),
       send("stall-stream"),
@@ -138,7 +145,7 @@ test("local chats survive long streams, stop stalled output and respect cancella
         (t) => t.key,
       ),
     ).toEqual([normal]);
-    expect(await turns.countDocuments({ scope, status: "unknown" })).toBe(3);
+    expect(await turns.countDocuments({ scope, status: "unknown" })).toBe(4);
   } finally {
     server.stop(true);
     await accounts.deleteMany({ workspace });

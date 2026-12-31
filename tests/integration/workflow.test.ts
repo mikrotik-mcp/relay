@@ -77,10 +77,17 @@ test("reject cycles, distinguish unavailable, coalesce concurrent alert dispatch
     id: uid(),
     source: "manual",
     values: { cpu: 17 },
+    omitted: 2,
     times: {},
     errors: [],
   });
   expect((await preview(scope, f)).actions[0].matches).toBe(true);
+  const partial = await preview(scope, {
+    ...f,
+    nodes: f.nodes.map(n => n.kind === "if" ? { ...n, field: "rx" } : n),
+  });
+  expect(partial.status).toBe("missing");
+  expect(partial.actions).toMatchObject([{ missing: "rx", omitted: 2 }]);
   const flow = await saveFlow(scope, { ...f, enabled: true, trigger: "open" });
   const now = new Date(Date.now() + 20);
   await entries.insertOne(

@@ -95,9 +95,9 @@ function validate(schema: Args, args: Args) {
     throw Error("schema");
 }
 // Retry only a failed HTTP handshake or inventory read, before any device call.
-export async function connectForRead(p: Profile, signal: AbortSignal) {
+export async function connectForRead(p: Profile, signal: AbortSignal, progress?: (value: number) => void) {
   try {
-    return await connect(p, signal);
+    return await connect(p, signal, progress);
   } catch (e) {
     if (p.launch || signal.aborted) throw e;
     if (
@@ -108,7 +108,7 @@ export async function connectForRead(p: Profile, signal: AbortSignal) {
         "code" in e &&
         ["ETIMEDOUT", "ECONNRESET"].includes(String(e.code)))
     )
-      return connect(p, signal);
+      return connect(p, signal, progress);
     throw e;
   }
 }

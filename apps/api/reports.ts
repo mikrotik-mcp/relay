@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { reportHeartbeat } from "./ops";
 import { z } from "zod";
 import { id } from "../../packages/core/contracts";
 import { saveFlow, preview, enqueue } from "../../packages/core/workflow";
@@ -9,7 +10,15 @@ import {
   next,
   agent,
 } from "../../packages/core/automation";
-import { entries, list, get, schedules, turns, uid } from "../../packages/db";
+import {
+  entries,
+  events,
+  list,
+  get,
+  schedules,
+  turns,
+  uid,
+} from "../../packages/db";
 export const reports = new Hono<{
   Variables: { scope: string; role: string };
 }>();
@@ -24,15 +33,24 @@ reports.get("/", async (c) => {
     paused: agents.find((a) => a.key === v.data.group)?.data.paused,
   }));
   const jobs = await schedules.find({ scope }).limit(150).toArray();
-  const history = await Promise.all(
-    (await list(scope, "occurrence")).map(async (o) => ({
-      key: o.key,
-      ...o.data,
-      status:
-        (await turns.findOne({ scope, key: o.key }))?.status ?? o.data.status,
-    })),
-  );
+  const occurrences = await list(scope, "occurrence");
+  const ids = { $in: occurrences.map((o) => o.key) };
+  const [results, incomplete, heartbeat] = await Promise.all([
+    turns
+      .find({ scope, key: ids }, { projection: { key: 1, status: 1 } })
+      .toArray(),
+    events.distinct("run", { scope, run: ids, "data.type": "unavailable" }),
+    reportHeartbeat().catch(() => null),
+  ]);
+  const statuses = new Map(results.map((r) => [r.key, r.status]));
+  const history = occurrences.map((o) => ({
+    key: o.key,
+    ...o.data,
+    status: statuses.get(o.key) ?? o.data.status,
+    incomplete: incomplete.includes(o.key),
+  }));
   return c.json({
+    workerOnline: Date.now() - Number(heartbeat) < 45000,
     versions,
     flows: (await list(scope, "workflow")).map(({ key, data }) => ({
       key,

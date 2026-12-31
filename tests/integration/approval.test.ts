@@ -189,6 +189,20 @@ test("monthly reservations are atomic", async () => {
   expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(2);
 });
 import { launch } from "../../packages/core/automation";
+test("revising a paused agent keeps every version stopped", async () => {
+  const spec = { name: "Paused", provider: "demo", mcp: "lab", devices: ["lab-edge"], input: "Health" };
+  const previous = await publish(scope, spec);
+  const group = (await get(scope, "version", previous))!.data.group;
+  await entries.updateOne(
+    { scope, kind: "agent", key: group },
+    { $set: { "data.paused": true } },
+  );
+  const current = await publish(scope, { ...spec, previous });
+  expect((await get(scope, "agent", group))?.data).toMatchObject({ current, paused: true });
+  for (const version of [previous, current])
+    await expect(launch(scope, version, uid())).rejects.toThrow("denied");
+  await expect(publish(scope, { ...spec, timeout: 300 })).rejects.toThrow("limits");
+});
 test("two-device playbook reports current results and capability gaps", async () => {
   const version = await publish(scope, {
     name: "Compare",

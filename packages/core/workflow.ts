@@ -65,6 +65,8 @@ export type Action = {
   kind: Step["kind"];
   value?: number;
   matches?: boolean;
+  missing?: Measure;
+  omitted?: number;
   text?: string;
   chats?: string[];
   retried?: string[][];
@@ -147,7 +149,12 @@ export function route(f: Workflow, s?: Sample) {
     if (n.kind === "notice") a.text = n.text;
     if (n.kind === "if") {
       const v = s?.values[n.field];
-      if (v === undefined) return { actions, status: "missing" };
+      if (v === undefined) {
+        a.missing = n.field;
+        if ((n.field === "rx" || n.field === "tx") && s?.omitted)
+          a.omitted = s.omitted;
+        return { actions, status: "missing" };
+      }
       a.value = v;
       a.matches =
         n.op === ">" ? v > n.value : n.op === "<" ? v < n.value : v === n.value;
@@ -305,7 +312,7 @@ async function advance(scope: string, key: string) {
         if (!a.chats) {
           a.chats = s.versions.map(() => uid());
           const result = await Promise.allSettled(
-            s.versions.map((v, j) => launch(scope, v, a.chats![j])),
+            s.versions.map((v, j) => launch(scope, v, a.chats![j], true)),
           );
           if (result.some((r) => r.status === "rejected"))
             return await finish("denied");
@@ -332,7 +339,7 @@ async function advance(scope: string, key: string) {
           (a.retried ??= []).push(retry.map((j) => a.chats![j]));
           for (const j of retry) a.chats[j] = uid();
           const results = await Promise.allSettled(
-            retry.map((j) => launch(scope, s.versions[j], a.chats![j])),
+            retry.map((j) => launch(scope, s.versions[j], a.chats![j], true)),
           );
           return await finish(
             results.some((r) => r.status === "rejected") ? "denied" : "waiting",
