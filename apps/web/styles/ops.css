@@ -11,8 +11,7 @@
 .dark [data-group=admin]{--tone:#ff93a8}
 .op-banner{position:relative;isolation:isolate;overflow:hidden;padding:clamp(22px,3cqw,36px);border:1px solid #6b9cdd4f;border-radius:22px;background:radial-gradient(ellipse at 75% 47%,#193e75,transparent 58%),linear-gradient(108deg,#101d32,#0d1930);color:#fff}
 .op-banner:dir(rtl){background:radial-gradient(ellipse at 25% 47%,#193e75,transparent 58%),linear-gradient(-108deg,#101d32,#0d1930)}
-.op-banner h1,.op-intro h1{font-size:clamp(29px,3.3cqw,38px);font-weight:620;letter-spacing:-.04em;line-height:1.24;margin:0}
-.ops:dir(rtl) h1{letter-spacing:normal}
+.op-banner h1,.op-intro h1{font-size:clamp(29px,3.3cqw,38px);font-weight:620;line-height:1.24;margin:0}
 .ops .op-banner p{color:#bdcee5;font-size:14px;margin:6px 0 24px;max-width:56%}
 .op-switch{position:absolute;height:100%;width:48%;top:0;inset-inline-end:-2%;z-index:-1;mask-image:linear-gradient(to right,transparent,#000 22%)}
 .op-banner:dir(rtl) .op-switch{transform:scaleX(-1)}
@@ -171,7 +170,7 @@
 .wf>summary.op-strip{padding:10px 14px}
 .wf summary.op-strip small{color:var(--tone)}
 .st.solo .op-board{background:linear-gradient(115deg,var(--surface),color-mix(in srgb,var(--surface) 88%,var(--tone)));padding:clamp(20px,4vw,48px);padding-inline-end:31%;gap:16px}
-.st.solo .op-board>b{font-size:clamp(19px,2.4vw,30px);letter-spacing:-.02em}
+.st.solo .op-board>b{font-size:clamp(19px,2.4vw,30px);}
 .st.solo .op-board button{justify-self:start}
 @container(min-width:701px){.ops[data-op=twin] .op-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @container(max-width:610px){
@@ -203,7 +202,7 @@
 .op-list{gap:4px;background:var(--surface);border:1px solid var(--edge);padding:8px;border-radius:14px}
 .op-list button{justify-content:start;white-space:normal;text-align:start;height:auto;padding:12px}
 .op-content .op-kpis>div{background:color-mix(in srgb,var(--tone) 5%,var(--surface));border:1px solid color-mix(in srgb,var(--tone) 16%,var(--edge));padding:16px;display:grid;align-content:space-between;gap:10px}
-.op-content .op-kpis strong{font-size:clamp(16px,2.1cqw,24px);font-weight:550;letter-spacing:-.02em}
+.op-content .op-kpis strong{font-size:clamp(16px,2.1cqw,24px);font-weight:550;}
 .op-content .op-kpis small{font-size:13px}
 .ops .op-controls{padding:12px;background:var(--surface);border:1px solid var(--edge);border-radius:14px;align-items:end}
 .op-panel .op-controls{padding:0;border:none}

@@ -325,7 +325,6 @@ const css = /* css */ `
   font-size: 10px;
   font-weight: 500;
   line-height: 16px;
-  letter-spacing: 0.5px;
   text-transform: uppercase;
   color: var(--ui-nsc-text);
   min-width: 0;

@@ -636,7 +636,6 @@ const css = /* css */ `
   font-family: var(--ui-tclc-mono);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -721,7 +720,6 @@ const css = /* css */ `
   font-size: 10px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.5px;
   text-transform: uppercase;
 }
 .ui-tclc__pending { margin: 0; color: var(--ui-tclc-muted); font-size: 12px; line-height: 16px; }

@@ -54,7 +54,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 :lang(fa) {
-  letter-spacing: normal;
 }
 button {
   cursor: pointer;

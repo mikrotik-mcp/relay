@@ -28,8 +28,8 @@ html.dark .metric.openvpn { --ov-in: #64b3ff; --ov-out: #ffad68; }
 .metric.openvpn .ov-mix>svg {width:100%;height:auto;aspect-ratio:1;fill:none;stroke-width:7; }
 .ov-mix bdi { position:absolute;display:flex;align-items:center;font-size:14px;font-weight:600; }
 .ov-mix .lucide {color:var(--ov-in)}
-.ov-summary strong { display:block; font-size:clamp(29px,6.6cqi,44px); font-weight:600; letter-spacing:-.04em; line-height:1.25; width:fit-content; }
-.ov-summary small { font-size:.55em; font-weight:500; color:var(--sub); letter-spacing:0; }
+.ov-summary strong { display:block; font-size:clamp(29px,6.6cqi,44px); font-weight:600; line-height:1.25; width:fit-content; }
+.ov-summary small { font-size:.55em; font-weight:500; color:var(--sub); }
 .ov-directions { display:grid; gap:8px; min-width:190px; }
 .ov-directions svg { color:var(--ov-in); }
 .ov-directions>div+div svg { color:var(--ov-out); }

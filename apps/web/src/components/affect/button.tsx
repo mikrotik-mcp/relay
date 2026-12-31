@@ -224,7 +224,6 @@ const css = /* css */ `
   font-size: var(--fs);
   font-weight: 500;
   line-height: var(--lh);
-  letter-spacing: 0;
   max-width: 100%;
   min-width: 0;
   white-space: nowrap;

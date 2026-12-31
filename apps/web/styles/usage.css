@@ -19,7 +19,7 @@
 .u-link:hover,.u-expand:hover svg,.u-link:focus-visible{color:var(--ink);background:var(--wash)}
 .u-plans{padding:24px 32px 32px;border-radius:20px;background:var(--surface);border:1px solid var(--edge)}
 .u-plans:has([aria-expanded=false]){padding-block:14px}
-.u-expand{width:100%;display:flex;align-items:center;text-transform:uppercase;letter-spacing:.065em;font:600 13px/1.6 var(--font-inter);color:color-mix(in srgb,var(--ink) 82%,var(--sub))}
+.u-expand{width:100%;display:flex;align-items:center;text-transform:uppercase;font:600 13px/1.6 var(--font-inter);color:color-mix(in srgb,var(--ink) 82%,var(--sub))}
 .u-expand svg{box-sizing:content-box;padding:8px;border-radius:7px;transition:transform .24s}
 .u-expand[aria-expanded=false] svg{transform:rotate(180deg)}
 .u-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:16px;margin-top:26px}
@@ -33,7 +33,7 @@
 .u-quota progress::-webkit-progress-value{background:var(--accent);border-radius:4px}
 .u-quota em{font-size:13px;color:var(--tx)}
 .usage-overview{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,15fr);gap:clamp(28px,4cqw,48px)}
-.u-overview>strong{display:block;width:fit-content;max-width:100%;font:600 clamp(32px,4cqw,44px)/1.14 var(--font-inter);letter-spacing:-.03em;text-align:start}
+.u-overview>strong{display:block;width:fit-content;max-width:100%;font:600 clamp(32px,4cqw,44px)/1.14 var(--font-inter);text-align:start}
 .u-caption{margin-top:16px;line-height:1.55}
 .u-overview ul{margin:30px 0 0;padding:0;display:grid;gap:24px;list-style:none}
 .u-overview li div{font-weight:500}

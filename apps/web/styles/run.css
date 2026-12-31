@@ -21,7 +21,7 @@ html.dark .run-workspace {
   --sub:#a4aebb; --ink:#edf2f8; --rw-blue:#80baff; --rw-green:#63d8b5;
   --rw-gold:#ffc276; --rw-red:#ff8e88;
 }
-.run-workspace :is(h2,h3){font-weight:620;letter-spacing:-.015em}
+.run-workspace :is(h2,h3){font-weight:620;}
 .run-workspace :is(h2,.kit-line h2,.kit-stack>h2){font-size:16px}
 .run-workspace small{font-size:12px;color:var(--sub)}
 .run-workspace button{cursor:pointer}

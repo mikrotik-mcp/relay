@@ -318,7 +318,6 @@ const css = /* css */ `
   font-size: var(--fs);
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 0;
   white-space: nowrap;
 }
 .ui-avtc__anon {

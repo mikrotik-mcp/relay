@@ -623,7 +623,7 @@ const css = /* css */ `
 /* The month: weekday heads and six weeks of days that touch */
 .ui-dpkc__grid { display: grid; }
 .ui-dpkc__weekdays, .ui-dpkc__week { display: grid; grid-template-columns: repeat(7, minmax(0, var(--cell))); justify-content: center; }
-.ui-dpkc__weekday { height: 24px; overflow: hidden; font-size: 10px; font-weight: 500; line-height: 24px; letter-spacing: 0.5px; text-transform: uppercase; text-align: center; white-space: nowrap; color: var(--ui-dpkc-subtle); }
+.ui-dpkc__weekday { height: 24px; overflow: hidden; font-size: 10px; font-weight: 500; line-height: 24px; text-transform: uppercase; text-align: center; white-space: nowrap; color: var(--ui-dpkc-subtle); }
 .ui-dpkc__weekday abbr { text-decoration: none; cursor: default; }
 .ui-dpkc__weeks { animation: ui-dpkc-slide 260ms var(--ui-dpkc-ease) both; }
 .ui-dpkc__weeks[data-dir="-1"] { animation-name: ui-dpkc-slide-back; }

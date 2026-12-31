@@ -8,7 +8,7 @@
 .dv-top,.dv-nav,.dv-title,.dv-source,.dv-bar,.dv-pages,.dv-progress,.dv-notice,.dv-stream{
   display:flex;align-items:center;gap:10px;flex-wrap:wrap
 }
-.dv-top h1{font-size:clamp(23px,3cqw,30px);letter-spacing:-.03em;line-height:1.35;font-weight:620;margin-inline-end:auto}
+.dv-top h1{font-size:clamp(23px,3cqw,30px);line-height:1.35;font-weight:620;margin-inline-end:auto}
 .dv-top button,.dv-bar button{border-radius:11px;gap:9px}
 .dv-top button[aria-pressed=true]{color:var(--accent);background:var(--tint)}
 .dv-nav{margin:24px 0 18px;border-bottom:1px solid var(--line);gap:22px}

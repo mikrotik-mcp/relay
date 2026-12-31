@@ -155,7 +155,6 @@ const css = /* css */ `
   font-weight: 500;
   font-style: normal;
   line-height: 1;
-  letter-spacing: 0.02em;
   white-space: nowrap;
   vertical-align: middle;
   font-variant-numeric: tabular-nums;

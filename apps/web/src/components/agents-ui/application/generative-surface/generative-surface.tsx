@@ -132,7 +132,7 @@ const clamp = (value: number, max = 100) =>
 const clock = (seconds: number) =>
   `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.floor(Math.max(0, seconds) % 60)).padStart(2, "0")}`
 const caption = "text-[13px] leading-[1.55] text-text-secondary"
-const heading = "text-sm font-medium tracking-tight"
+const heading = "text-sm font-medium"
 function Header({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="mb-4 flex items-center justify-between gap-3">
@@ -267,7 +267,7 @@ function Content({
               ))}
             </svg>
             <p
-              className="absolute inset-0 flex items-center justify-center text-4xl font-normal tracking-tight tabular-nums"
+              className="absolute inset-0 flex items-center justify-center text-4xl font-normal tabular-nums"
               aria-live="off"
             >
               {clock(c.remaining)}
@@ -304,11 +304,11 @@ function Content({
           </Header>
           <div className="flex justify-between gap-4">
             <div>
-              <p className="text-3xl tracking-tight">{c.origin}</p>
+              <p className="text-3xl">{c.origin}</p>
               <p className={caption}>{c.originName}</p>
             </div>
             <div className="text-right">
-              <p className="text-3xl tracking-tight">{c.destination}</p>
+              <p className="text-3xl">{c.destination}</p>
               <p className={caption}>{c.destinationName}</p>
             </div>
           </div>
@@ -373,7 +373,7 @@ function Content({
             <Sun className="text-text-secondary size-5" aria-hidden="true" />
           </Header>
           <div className="mb-4 flex items-center justify-between">
-            <p className="text-5xl font-normal tracking-tight tabular-nums">
+            <p className="text-5xl font-normal tabular-nums">
               {c.temperature}°
               <span className="text-text-secondary ml-2 text-sm">{c.unit}</span>
             </p>
@@ -494,7 +494,7 @@ function Content({
       return (
         <>
           <Header title={c.title} />
-          <p className="mb-9 font-serif text-2xl leading-[1.3] tracking-tight">
+          <p className="mb-9 font-serif text-2xl leading-[1.3]">
             {c.body}
           </p>
           <span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
@@ -537,7 +537,7 @@ function Content({
           <Header title="Up next">
             <Calendar className="text-text-secondary size-4" />
           </Header>
-          <p className="text-4xl tracking-tight tabular-nums">
+          <p className="text-4xl tabular-nums">
             {c.time}
             <span className="text-text-secondary ml-2 text-[13px]">
               {c.timezone}
@@ -582,7 +582,7 @@ function Content({
           <Header title={c.title}>
             <Check className="text-text-secondary size-4" />
           </Header>
-          <p className="text-4xl tracking-tight tabular-nums">
+          <p className="text-4xl tabular-nums">
             {c.value}
             <span className="text-text-secondary ml-2 text-[13px]">
               {c.unit}

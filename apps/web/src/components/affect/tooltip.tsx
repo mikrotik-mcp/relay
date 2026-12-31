@@ -349,7 +349,6 @@ const css = /* css */ `
   margin: 0;
   font: inherit;
   font-feature-settings: "tnum";
-  letter-spacing: 0.02em;
   color: var(--ui-tipc-muted);
   white-space: nowrap;
 }

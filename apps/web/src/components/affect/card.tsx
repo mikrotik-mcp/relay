@@ -131,7 +131,7 @@ const css = /* css */ `
 /* A larger icon tile sits beside both lines; a 16px icon on the title's line */
 .ui-crdc__icon > svg { display: block; width: 16px; height: 16px; }
 .ui-crdc__titles { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.ui-crdc__title { margin: 0; font-size: 13px; line-height: 20px; font-weight: 500; letter-spacing: 0; color: var(--ui-crdc-strong); overflow-wrap: anywhere; }
+.ui-crdc__title { margin: 0; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ui-crdc-strong); overflow-wrap: anywhere; }
 .ui-crdc__desc { margin: 0; font-size: 13px; line-height: 20px; color: var(--ui-crdc-muted); overflow-wrap: anywhere; }
 /* The action sits on the title's line, centred on it – a 28px button reaches 4px above and below */
 .ui-crdc__action { display: flex; flex: none; align-items: center; gap: 4px; height: 20px; }

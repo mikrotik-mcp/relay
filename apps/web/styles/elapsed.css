@@ -59,7 +59,6 @@
 .elapsed time {
   font: 550 0.97em/1.25 var(--font-inter);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.025em;
 }
 .elapsed-detail {
   z-index: 100;

@@ -166,7 +166,6 @@ const css = /* css */ `
   font-size: 11px;
   line-height: 1.4;
   color: var(--ui-gc-status);
-  letter-spacing: 0.01em;
   transition: color 0.3s ease;
 }
 .ui-gc-bubbles {

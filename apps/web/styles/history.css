@@ -24,7 +24,7 @@
 .nt-reading small{gap:6px}
 .nt-reading small svg{color:var(--signal)}
 .nt-reading>div{justify-content:start;gap:4px 14px}
-.nt-trace .nt-reading h2{font-size:clamp(23px,5cqw,38px);font-weight:620;line-height:1.26;letter-spacing:-.03em}
+.nt-trace .nt-reading h2{font-size:clamp(23px,5cqw,38px);font-weight:620;line-height:1.26;}
 .nt-controls{gap:8px;flex-wrap:wrap}
 .nt-controls [role=group]{padding:3px;gap:2px;background:var(--paper);border:1px solid var(--edge);border-radius:12px}
 .nt-controls button{gap:6px;cursor:pointer}

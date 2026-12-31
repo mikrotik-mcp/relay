@@ -206,7 +206,7 @@ export const PackageInfoDependencies = ({
   ...props
 }: PackageInfoDependenciesProps) => (
   <div className={cn("space-y-2", className)} {...props}>
-    <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+    <span className="text-muted-foreground text-xs font-medium uppercase">
       Dependencies
     </span>
     <div className="space-y-1">{children}</div>

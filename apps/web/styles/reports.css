@@ -6,8 +6,7 @@
  color:var(--ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere
 }
 .ag-head{display:grid;align-items:center;margin-bottom:22px;gap:15px}
-.ag-head h1{grid-area:1/1;font-size:clamp(23px,3cqw,30px);font-weight:620;letter-spacing:-.03em;line-height:1.4;margin:0;outline:none}
-.ag-head h1:lang(fa){letter-spacing:normal}
+.ag-head h1{grid-area:1/1;font-size:clamp(23px,3cqw,30px);font-weight:620;line-height:1.4;margin:0;outline:none}
 .ag-head .wf.sheet:not([open]){grid-area:1/2;width:fit-content;justify-self:end;padding:0;border:0;background:none;container-type:normal}
 .ag-head .wf:not([open]) summary{padding:9px 14px;border:1px solid var(--ag-line);border-radius:11px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:500;gap:9px;white-space:nowrap;transition:background .18s}
 .ag-head .wf:not([open]) summary:hover{background:var(--wash)}

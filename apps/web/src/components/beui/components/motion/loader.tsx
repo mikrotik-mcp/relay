@@ -341,7 +341,7 @@ function Scramble({ size, speed, reduce }: PartProps) {
 
   return (
     <span
-      className="font-mono font-medium tracking-[0.2em] tabular-nums"
+      className="font-mono font-medium tabular-nums"
       style={{ fontSize: size * 0.42 }}
     >
       {text}

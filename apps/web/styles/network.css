@@ -198,7 +198,7 @@
 .read-count .headline-num,.sensor-list strong{color:var(--ink);font-variant-numeric:tabular-nums}
 .sensor-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
 .sensor-list svg{color:var(--tx)}
-.sensor-list small{display:block;text-transform:uppercase;letter-spacing:.06em;overflow-wrap:anywhere;font-size:11px}
+.sensor-list small{display:block;text-transform:uppercase;overflow-wrap:anywhere;font-size:11px}
 .sensor-list strong{font-size:28px;line-height:1.25}
 .sensor-list span{font-size:17px}
 .evidence-charts .diff{--rx:light-dark(#087b59,#72dbac);--tx:light-dark(#bd3748,#ff9199)}

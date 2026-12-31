@@ -94,7 +94,7 @@ function ComparisonContent({
   return (
     <div>
       <header className="mb-5">
-        <h3 className="text-sm font-medium tracking-tight">
+        <h3 className="text-sm font-medium">
           {content.title}
         </h3>
         {content.description && (
@@ -171,7 +171,7 @@ function RecommendationContent({
           <p className="text-text-secondary text-xs font-medium">
             Recommendation
           </p>
-          <h3 className="mt-1 text-sm font-medium tracking-tight">
+          <h3 className="mt-1 text-sm font-medium">
             {content.title}
           </h3>
         </div>
@@ -239,7 +239,7 @@ function DocumentContent({
           className="text-text-secondary mt-0.5 size-5 shrink-0"
         />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-medium tracking-tight break-words">
+          <h3 className="text-sm font-medium break-words">
             {content.title}
           </h3>
           <p className="text-text-secondary mt-1 text-xs leading-5">
@@ -289,7 +289,7 @@ function ChecklistContent({
     <div>
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium tracking-tight">
+          <h3 className="text-sm font-medium">
             {content.title}
           </h3>
           {content.description && (
@@ -357,7 +357,7 @@ function SourceBriefContent({
     <div>
       <header>
         <p className="text-text-secondary text-xs font-medium">{document.documentElement.lang==="fa"?"خلاصهٔ منابع":"Source brief"}</p>
-        <h3 dir="auto" className="mt-1 text-sm font-medium tracking-tight">
+        <h3 dir="auto" className="mt-1 text-sm font-medium">
           {content.title}
         </h3>
       </header>

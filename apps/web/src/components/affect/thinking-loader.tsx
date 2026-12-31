@@ -233,7 +233,6 @@ const css = /* css */ `
   font-size: var(--ui-tlc-font);
   font-weight: 500;
   line-height: var(--ui-tlc-lh);
-  letter-spacing: -0.003em;
   max-width: 100%;
   vertical-align: middle;
   -webkit-font-smoothing: antialiased;
