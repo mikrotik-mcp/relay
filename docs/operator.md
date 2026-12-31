@@ -6,7 +6,7 @@
 
 Keep this preview on a private host. The generated owner has an Argon2 password hash. The demo uses a loopback HTTP origin. Set the exact HTTPS origin behind a trusted reverse proxy for remote use. Preserve Host, Origin and WebSocket upgrade headers and disable proxy buffering for server-sent events. Keep the two database passwords and the random 32-byte MASTER_KEY in deployment secrets. Keep .env out of images, Git, screenshots and logs.
 
-The owner can create viewers and operators and disable accounts in Settings. Login names are unique. Each account has private history, files, usage and schedules. The owner shares individual connections with a restricted device list. The underlying upstream credential is copied into an authenticated, separately encrypted grant. Issue a dedicated least-privilege upstream identity for each operator. Revoking the grant removes that copy. Editing or removing the original connection revokes member grants. Regrant explicitly after rotating it. Logout invalidates the member's sessions. The master key must remain stable until every credential can be re-entered or re-encrypted. There is no automatic master key rollover.
+The owner can create viewers and operators and disable accounts in Settings. Login names are unique. Each account has private history, files, usage and schedules. The owner shares individual connections with a restricted device list. The underlying upstream credential is copied into an authenticated, separately encrypted grant. Issue a dedicated least-privilege upstream identity for each operator. Revoking the grant removes that copy. Editing or removing the original connection revokes member grants. Regrant explicitly after rotating it. The master key must remain stable until every credential can be re-entered or re-encrypted. There is no automatic master key rollover.
 
 ## Passkeys
 
@@ -25,7 +25,7 @@ Relay shows the provider name and logo next to your own key label when the regis
 
 The directory combines [FIDO Convenience Metadata](https://fidoalliance.org/metadata/) with the [community AAGUID list](https://github.com/passkeydeveloper/passkey-authenticator-aaguids). The dashboard makes no external lookups. Maintainers can run `bun scripts/passkey-providers.ts` to refresh the bundled data, or supply two local JSON paths in FIDO and community order. Review the generated file before rebuilding.
 
-Keep your password available for recovery. If you lose a device, remove its key and sign out to invalidate existing sessions. Removal alone prevents future sign-ins with that key. Relay stores a credential ID, public key, counter and metadata. Device PINs and biometric data stay with the authenticator.
+Keep your password available for recovery. If you lose a device, remove its key and confirm **Sign out of all devices** in **Operations → Security and privacy** to end existing sessions. Removal alone prevents future sign-ins with that key. Relay stores a credential ID, public key, counter and metadata. Device PINs and biometric data stay with the authenticator.
 
 ## Navigate the workspace
 

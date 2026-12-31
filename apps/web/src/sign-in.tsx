@@ -23,6 +23,16 @@ import type { Preferences } from "./preferences";
 import { Landscape } from "./landscape";
 import "../styles/sign-in.css";
 
+export async function signOut(scope: "current" | "all") {
+  rememberPicker(await api(scope === "all" ? "logout-all" : "logout", {}));
+  try {
+    localStorage.removeItem("relay.mobile");
+  } catch {
+    // Storage may be disabled even after the session has ended.
+  }
+  location.replace("/");
+}
+
 export function SignIn({
   preferences,
   onSignedIn,

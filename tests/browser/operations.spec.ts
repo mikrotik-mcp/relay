@@ -239,6 +239,67 @@ test("revoking another session blocks its next authenticated request", async ({
   expect((await next.request.get("/api/state")).status()).toBe(401);
   await next.close();
 });
+test("sign out ends only this session until all devices are confirmed", async ({
+  page,
+  browser,
+}) => {
+  expect((await (await page.request.get("/health")).json()).demo).toBe(true);
+  const headers = { Origin: process.env.ORIGIN!, "X-Relay": "1" };
+  const data = {
+    login: "sessions-" + crypto.randomUUID(),
+    password: crypto.randomUUID(),
+  };
+  const member = await page.request.post("/api/admin/members", {
+    headers,
+    data: { ...data, role: "viewer" },
+  });
+  expect(member.ok()).toBe(true);
+  const first = await browser.newContext(),
+    second = await browser.newContext();
+  const login = async (ctx: BrowserContext) => {
+    const r = await ctx.request.post("/api/login", { headers, data });
+    expect(r.status()).toBe(200);
+  };
+  const status = async (ctx: BrowserContext) =>
+    (await ctx.request.get("/api/state")).status();
+  try {
+    await login(first);
+    await login(second);
+    const tab = await first.newPage();
+    const button = (name: string) =>
+      tab.getByRole("button", { name, exact: true });
+    const original = await first.cookies();
+    await tab.goto("/operations/security");
+    await button("Sign out").click();
+    await expect(tab.getByLabel("Username", { exact: true })).toBeVisible();
+    expect((await first.cookies()).some((c) => c.name === "relay")).toBe(false);
+    await first.addCookies(original);
+    expect(await status(first)).toBe(401);
+    expect(await status(second)).toBe(200);
+
+    await login(first);
+    const fresh = await first.cookies();
+    await tab.goto("/operations/security");
+    await button("Sign out of all devices").click();
+    await button("Cancel").click();
+    expect(await status(first)).toBe(200);
+    expect(await status(second)).toBe(200);
+    await button("Sign out of all devices").click();
+    await button("Confirm sign out").click();
+    await expect(tab.getByLabel("Username", { exact: true })).toBeVisible();
+    await first.addCookies(fresh);
+    expect(await status(first)).toBe(401);
+    expect(await status(second)).toBe(401);
+    expect(await status(page.context())).toBe(200);
+  } finally {
+    await first.close();
+    await second.close();
+    await page.request.post("/api/admin/members/" + data.login, {
+      headers,
+      data: { action: "access", active: false },
+    });
+  }
+});
 test("disposable second factor enrollment and replay check", async ({
   page,
 }) => {

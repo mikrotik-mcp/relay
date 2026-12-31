@@ -6,7 +6,7 @@ Relay's web client uses a same-origin API. These routes describe this checkout. 
 
 ## Compare two demo routers
 
-Run this from the checkout with Bun and a fresh [demo](../README.md#quickstart). Bun reads the local `.env`. The example logs in as the disposable owner, reads the two fixture routers, saves observations in Relay and logs out. **Logout invalidates other sessions for that account**, so finish any browser checks first.
+Run this from the checkout with Bun and a fresh [demo](../README.md#quickstart). Bun reads the local `.env`. The example logs in as the disposable owner, reads the two fixture routers, saves observations in Relay and logs out.
 
 ```sh
 bun -e '
@@ -43,6 +43,7 @@ Look for `lab-edge CPU 17%` and `lab-west CPU 24%`. A response can contain both 
 
 - `GET /health` checks MongoDB and Redis and returns readiness and demo mode. Check MCP and provider connectivity separately.
 - `POST /api/login` accepts JSON with `login` and `password`. The HTTP-only `relay` cookie uses SameSite Strict and expires after 12 hours. Subsequent requests use the same session.
+- `POST /api/logout` revokes the session identified by the current cookie. `POST /api/logout-all` ends every active session for the signed-in account, including this one. Both clear the browser cookie.
 - Include the exact configured `Origin` and `X-Relay: 1` on every non-GET API request, including login. Send JSON unless the handler accepts an upload. The API body limit is 4,000,000 bytes.
 - For a 400, verify the schema and upstream availability. For a 401, check credentials or sign in again. For a 403, check origin, request headers and grants. Avoid logging cookies, secrets or raw device payloads.
 
@@ -77,7 +78,7 @@ Paths below are relative to **`/api`**. Replace colon-prefixed parameters with U
 
 | Task | Routes |
 | --- | --- |
-| Session | `POST /login` · `POST /logout` · `GET /state` |
+| Session | `POST /login` · `POST /logout` · `POST /logout-all` · `GET /state` |
 | Navigation | `GET /history` · `POST /folders` · `DELETE /folders/:id` |
 | Conversation | `POST /chats` · `GET /chats/:id` · `PATCH /chats/:id` · `DELETE /chats/:id` · `POST /chats/:id/title` |
 | Turn | `POST /chats/:id/runs` · `GET /runs/:id/events` (SSE) · `POST /runs/:id/cancel` |

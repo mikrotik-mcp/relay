@@ -417,7 +417,9 @@ pulse.get("/:key/feed", async (c) => {
               (await policyFor(scope)).privacy) ||
             (await load(scope, p.key)).cfg.version !== cfg.version ||
             !login ||
-            login.data.revoked
+            login.data.revoked ||
+            login.data.epoch !== user.epoch ||
+            login.data.expires <= Date.now()
           )
             break;
           checked = Date.now();

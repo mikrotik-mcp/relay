@@ -94,7 +94,7 @@ Use `bun run test` for the unit suite alone. On fresh Linux runners, install Chr
 
 ### Operations replay
 
-The standard browser run skips seven scenarios that need recorded measurements or disposable accounts. To run all 17 Operations tests, use an isolated demo database with a replay profile (`key=capture`, `revision=readonly`) as the owner's first MCP. Load samples for three distinct router aliases from the last 24 hours, including interface inventories, CPU and memory. Keep the built-in Lab MCP and Relay Demo provider available. The suite creates its own temporary user for each two-factor enrollment.
+The standard browser run skips seven scenarios that need recorded measurements or disposable accounts. To run the full Operations suite, use an isolated demo database with a replay profile (`key=capture`, `revision=readonly`) as the owner's first MCP. Load samples for three distinct router aliases from the last 24 hours, including interface inventories, CPU and memory. Keep the built-in Lab MCP and Relay Demo provider available. The suite creates separate test users for two-factor enrollment and multi-session sign-out.
 
 ```sh
 RELAY_REPLAY=1 bun run browser tests/browser/operations.spec.ts

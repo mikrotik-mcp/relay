@@ -315,9 +315,18 @@ app.post("/api/login", async (c) => {
   );
 });
 app.route("/api", passkeys(origin, redis));
-app.post("/api/logout", async (c) => {
-  const user = await active(c.get("scope"));
-  await accounts.updateOne({ _id: user._id }, { $inc: { epoch: 1 } });
+function revokeSession(scope: string, key: string) {
+  return entries.updateOne(
+    { scope, kind: "login-session", key },
+    { $set: { "data.revoked": true } },
+  );
+}
+app.on("POST", ["/api/logout", "/api/logout-all"], async (c) => {
+  const scope = c.get("scope"),
+    user = await active(scope);
+  if (c.req.path === "/api/logout-all")
+    await accounts.updateOne({ _id: user._id }, { $inc: { epoch: 1 } });
+  else await revokeSession(scope, c.get("sid")!);
   deleteCookie(c, "relay", { path: "/" });
   return c.json({ ok: true, passkeyHint: await pickerHint(user._id) });
 });
@@ -419,10 +428,7 @@ app.get("/api/sessions", async (c) => {
 app.delete("/api/sessions/:id", async (c) => {
   const key = z.uuid().parse(c.req.param("id"));
   if (key === c.get("sid")) return c.body(null, 400);
-  await entries.updateOne(
-    { scope: c.get("scope"), kind: "login-session", key },
-    { $set: { "data.revoked": true } },
-  );
+  await revokeSession(c.get("scope"), key);
   return c.json({ ok: true });
 });
 app.post("/api/factor", async (c) => {

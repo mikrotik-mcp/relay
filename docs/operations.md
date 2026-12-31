@@ -59,7 +59,9 @@ Run `status` from monitoring to alert on missing or stale snapshots (>36h). Sche
 
 ## 11. Security and privacy
 
-Sign in again after upgrading. Previous cookies have no session ID. View recent successful sign-ins, revoke a session, review passkeys and export audit history from Operations. Full logout still ends all sessions. Configure privacy controls in Devices → Changes.
+**Sign out** in the sidebar ends the current session, including tabs that share its cookie. Other devices stay signed in.
+
+Open **Operations → Security and privacy → Sign-in history**. Choose **Revoke** for a specific session or **Sign out of all devices** and confirm to end every session for your account, including this one. You can also review passkeys and export audit history on this page. Configure privacy controls in Devices → Changes.
 
 Enroll a backup passkey first. Start TOTP with your password and enter the key into an authenticator (six digits every 30 seconds). Confirm a new code within five minutes. Future password logins require an unused code. Passkeys remain independent. To disable, provide your password and a fresh code, or sign in with a passkey within five minutes and leave the code blank. Losing both factors may lock you out.
 

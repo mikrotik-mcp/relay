@@ -22,8 +22,7 @@ import { MessageActions } from "@/components/affect/message-actions";
 import { claims } from "./studio-model";
 import { EmptyState } from "@/components/affect/empty-state";
 import { GhostedChat } from "@/components/affect/ghosted-chat";
-import { SignIn } from "./sign-in";
-import { rememberPicker } from "./webauthn";
+import { SignIn, signOut } from "./sign-in";
 import { ShimmerText } from "@/components/affect/shimmer-loader";
 import { MentionTags, readCount } from "./mentions";
 import { neonModel } from "../../../packages/core/live";
@@ -960,11 +959,8 @@ function App() {
           <B
             variant="ghost"
             aria-label={t("Sign out", "خروج")}
-            onClick={async () => {
-              rememberPicker(await api("logout", {}));
-              try { localStorage.removeItem("relay.mobile"); } catch {}
-              location.assign("/");
-            }}
+            title={t("Sign out of this session", "خروج از این نشست")}
+            onClick={() => signOut("current").catch(fail)}
           >
             <LogOut />
           </B>

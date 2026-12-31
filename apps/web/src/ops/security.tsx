@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang, Input, download } from "../ui";
 import { Passkeys } from "../passkeys";
+import { signOut } from "../sign-in";
 import type { DeskProps } from "./desk";
 type Status = {
   enabled: boolean;
@@ -19,6 +20,8 @@ export function Security({ state, go }: DeskProps) {
     [password, passwordSet] = useState(""),
     [code, otp] = useState(""),
     [secret, show] = useState(""),
+    [confirmAll, setConfirmAll] = useState(false),
+    [logoutFailed, setLogoutFailed] = useState(false),
     [error, fail] = useState(false),
     [busy, lock] = useState(false);
   const reload = () => api("sessions").then(set);
@@ -106,6 +109,56 @@ export function Security({ state, go }: DeskProps) {
       <Passkeys login={state.login} />
       <section className="op-panel">
         <h3>{t("Sign-in history", "سوابق ورود")}</h3>
+        {confirmAll ? (
+          <div className="op-notice">
+            <p role="status">
+              {t(
+                "This will sign you out on every device, including this one.",
+                "از حساب خود در همهٔ دستگاه‌ها، از جمله همین دستگاه، خارج می‌شوید.",
+              )}
+            </p>
+            <div className="row">
+              <B
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirmAll(false)}
+              >
+                {t("Cancel", "لغو")}
+              </B>
+              <B
+                disabled={busy}
+                onClick={async () => {
+                  lock(true);
+                  setLogoutFailed(false);
+                  try {
+                    await signOut("all");
+                  } catch {
+                    setLogoutFailed(true);
+                    lock(false);
+                  }
+                }}
+              >
+                {t("Confirm sign out", "تأیید خروج")}
+              </B>
+            </div>
+            {logoutFailed && (
+              <output role="alert">
+                {t(
+                  "Could not sign out. Try again.",
+                  "خروج ناموفق بود. دوباره تلاش کنید.",
+                )}
+              </output>
+            )}
+          </div>
+        ) : (
+          <B
+            variant="outline"
+            disabled={busy}
+            onClick={() => setConfirmAll(true)}
+          >
+            {t("Sign out of all devices", "خروج از همهٔ دستگاه‌ها")}
+          </B>
+        )}
         {data?.sessions.map((s) => (
           <div key={s.key} className="op-session" data-ok={s.current}>
             <b>
