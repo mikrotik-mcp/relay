@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { PulseSettings } from "./pulse-settings";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -43,7 +44,7 @@ export function Apps({
   const app = state.apps.find((a) => a.key === id);
   return (
     <div className="market" data-detail={!!id}>
-      <nav aria-label={t("Marketplace", "بازار")}>
+      <ScrollArea axis="both" className="market-nav"><nav aria-label={t("Marketplace", "بازار")}>
         <h2>{t("Marketplace", "بازار")}</h2>
         <button aria-current={!app ? "page" : undefined} onClick={() => open()}>
           <LayoutGrid />
@@ -69,8 +70,8 @@ export function Apps({
             {a.disabled && <small>{t("Off", "خاموش")}</small>}
           </button>
         ))}
-      </nav>
-      <div className="market-scroll" key={id + branch}>
+      </nav></ScrollArea>
+      <ScrollArea className="market-scroll" key={id + branch}>
         <div className="app-content">
           {state.role === "admin" &&
           (id === "new" ||
@@ -84,7 +85,7 @@ export function Apps({
             <ServerList {...{ state, reload, open }} />
           )}
         </div>
-      </div>
+      </ScrollArea>
     </div>
   );
 }

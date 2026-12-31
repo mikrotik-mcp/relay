@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   browserSupportsWebAuthnAutofill,
   startAuthentication,
@@ -143,7 +144,7 @@ export function SignIn({
   }
 
   return (
-    <main className="signin" dir={fa ? "rtl" : "ltr"}>
+    <ScrollArea className="h-dvh" dir={fa ? "rtl" : "ltr"}><main className="signin" dir={fa ? "rtl" : "ltr"}>
       <Landscape />
       <div className="sign-tools">
         <strong dir="ltr">
@@ -331,6 +332,6 @@ export function SignIn({
           </form>
         </details>
       </div>
-    </main>
+    </main></ScrollArea>
   );
 }

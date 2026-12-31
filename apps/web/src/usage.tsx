@@ -1,3 +1,5 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUrlTab } from "./use-url-tab";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -222,7 +224,7 @@ function Chart({
         </button>
       </div>
       {details ? (
-        <div className="u-scroll u-daily">
+        <ScrollArea axis="both" className="u-scroll u-daily">
           <table>
             <thead>
               <tr>
@@ -247,7 +249,7 @@ function Chart({
                 ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       ) : (
         <div className="u-graph" dir="ltr">
           {[4, 3, 2, 1, 0].map((i) => (
@@ -387,12 +389,12 @@ function Summary({
   to: string;
 }) {
   const t = useLang();
-  const [group, select] = useState<Group>("agent");
   const rows = report.daily;
   const totals = rows.reduce(add, { ...empty });
   const providers = groupBy(rows, (r) => r._id.provider).sort(
     (a, b) => value(b, metric) - value(a, metric),
   );
+  const [group, select] = useUrlTab<Group>("agent", ["model", "agent", "day", "skill", "provider", "month"]);
   const groups: Record<Group, string> = {
     model: t("Model", "مدل"),
     agent: t("Agent", "عامل"),
@@ -598,7 +600,7 @@ function Summary({
             onChange={select}
           />
         </div>
-        <div className="u-scroll">
+        <ScrollArea axis="both" className="u-scroll">
           <table>
             <thead>
               <tr>
@@ -638,7 +640,7 @@ function Summary({
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </section>
     </>
   );
@@ -956,7 +958,7 @@ export default function Usage({
                 CSV
               </a>
             </div>
-            <div className="u-scroll">
+            <ScrollArea axis="both" className="u-scroll">
               <table>
                 <thead>
                   <tr>
@@ -998,7 +1000,7 @@ export default function Usage({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollArea>
             {history?.next && (
               <button
                 className="u-link"

@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useRef, useLayoutEffect, useState, type ReactNode } from "react";
 import {
@@ -402,7 +403,7 @@ export function PreferencesPanel({
     body.current?.scrollTo(0, 0);
   }, [tab]);
   useLayoutEffect(() => {
-    const current = body.current?.parentElement?.querySelector(
+    const current = body.current?.closest(".settings")?.querySelector(
       ".pref-list [aria-current]",
     );
     if (!current || query) return;
@@ -575,7 +576,7 @@ export function PreferencesPanel({
             </button>
           )}
         </div>
-        <div
+        <ScrollArea axis="both" className="pref-list-area"><div
           className="pref-list"
           role="navigation"
           aria-label={t("Settings sections", "بخش‌های تنظیمات")}
@@ -603,7 +604,7 @@ export function PreferencesPanel({
           {!found.length && (
             <p role="status">{t("No settings found", "تنظیمی پیدا نشد")}</p>
           )}
-        </div>
+        </div></ScrollArea>
         <button
           className="pref-server"
           onClick={() => choose(server ? "general" : "providers")}
@@ -615,7 +616,7 @@ export function PreferencesPanel({
           <ChevronRight />
         </button>
       </div>
-      <div className="pref-scroll" ref={body}>
+      <ScrollArea viewport={{ref:body}} className="pref-scroll">
         <div className="pref-content">
           <h2>{active[2]}</h2>
           {["general", "appearance", "keyboard", "visualizations"].includes(
@@ -633,7 +634,7 @@ export function PreferencesPanel({
           )}
           {children}
         </div>
-      </div>
+      </ScrollArea>
     </div>
   );
 }

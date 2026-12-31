@@ -1,3 +1,4 @@
+import { useUrlTab } from "./use-url-tab";
 import { localEmbeddings } from "../../../packages/core/local-providers";
 import { useEffect, useState } from "react";
 import { Switch, Tabs } from "radix-ui";
@@ -93,6 +94,7 @@ export default function Intelligence({ state }: { state: State }) {
     [prefs, setPrefs] = useState<Preferences>(),
     [busy, lock] = useState(false),
     [message, show] = useState("");
+  const [tab, selectTab] = useUrlTab<string>("routing", ["routing", "knowledge", "benchmark"]);
   const [category, C] = useState("RouterOS"),
     [title, T] = useState(""),
     [text, setText] = useState(""),
@@ -185,8 +187,8 @@ export default function Intelligence({ state }: { state: State }) {
   return (
     <Tabs.Root
       className="ai-settings"
-      defaultValue="routing"
-      onValueChange={() => show("")}
+      value={tab}
+      onValueChange={(id) => { selectTab(id); show(""); }}
     >
       <Tabs.List aria-label={t("AI & knowledge", "هوش مصنوعی و دانش")}>
         {tabs.map(([id, Icon, label, short]) => (

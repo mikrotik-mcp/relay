@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Popover } from "radix-ui";
 import { ChartArea, Eye, EyeOff, RefreshCw } from "lucide-react";
@@ -245,7 +246,7 @@ export function PlanRail({ plan, usage }: { plan: Plan; usage: () => void }) {
           onCloseAutoFocus={(e) => {
             if (!keyboard.current) e.preventDefault();
           }}
-        >
+        ><ScrollArea className="plan-scroll">
           <PlanCard
             plan={plan}
             usage={() => {
@@ -254,7 +255,7 @@ export function PlanRail({ plan, usage }: { plan: Plan; usage: () => void }) {
               usage();
             }}
           />
-        </Popover.Content>
+        </ScrollArea></Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );

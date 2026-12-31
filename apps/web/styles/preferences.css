@@ -18,8 +18,9 @@
 .pref-search input::placeholder{color:var(--sub)}
 .pref-menu svg{height:16px;width:16px;flex:none;color:var(--sub)}
 .pref-search svg{height:14px;width:14px}
-.pref-list,.pref-scroll{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--wash) transparent}
-.pref-list{flex:1;padding-block:16px}
+.pref-list,.pref-scroll{min-width:0;min-height:0;overscroll-behavior:contain;}
+.pref-list-area{flex:1}
+.pref-list{padding-block:16px}
 .pref-list small{display:block;color:var(--sub);margin:16px 8px 6px;font-size:12px}
 .shell .page .pref-menu button{display:flex;align-items:center;gap:8px;min-height:28px;padding:4px 8px;line-height:20px;text-align:start;width:100%;margin-bottom:2px;color:var(--ink);font-size:13px;border-radius:8px;transition:none}
 .shell .page .pref-search button{padding:0;width:20px;justify-content:center;margin:0}
@@ -94,11 +95,12 @@
  .settings{display:flex;flex-direction:column}
  .pref-menu{min-height:auto;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;padding:9px;border-inline-end:none;border-block-end:1px solid var(--edge)}
  .pref-menu h1{font-size:15px;margin:0 4px}
- .pref-list{grid-column:1/-1;display:flex;gap:4px;padding:0;scrollbar-width:none}
+ .pref-list-area{grid-column:1/-1}
+ .pref-list{display:flex;gap:4px;padding:0;scrollbar-width:none}
  .pref-list>div{display:flex;flex:none;gap:4px}
  .pref-list small,.shell .page button.pref-server{display:none}
  .shell .page .pref-list button{white-space:nowrap;min-height:34px;font-size:13px}
- .pref-scroll{padding:16px 12px 48px}
+ .pref-scroll{flex:1;padding:16px 12px 48px}
  .pref-content{gap:18px}
  .pref-search input{font-size:16px}
 }

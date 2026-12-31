@@ -6,7 +6,7 @@
   --ink:#142638; --sub:#506376; --accent:#1767aa; --hot:var(--accent);
   --card:#fffcf8f5; --field:#ffffffb8; --line:#2e536533; --chip:#fff;
   --cta:#12344b; --cta-text:white;
-  isolation:isolate; position:relative; height:100dvh; overflow:auto;
+  isolation:isolate; position:relative; min-height:100dvh;
   color:var(--ink); background:var(--sky);
 }
 .dark .signin {

@@ -33,7 +33,7 @@
 .providers .default-model .model-trigger small{margin:0}
 .providers form{margin-top:12px}
 .providers form button{white-space:nowrap}
-.registry-results,.model-switches{max-height:345px;overflow:auto}
+.registry-results,.model-switches{max-height:345px;}
 .providers .extra-urls{padding-block:16px;border-top:1px solid var(--rule)}
 .extra-urls>div{margin-top:8px}
 .providers .provider-back{justify-self:start;margin-block:-14px}
@@ -50,13 +50,13 @@
 .provider-dialog header>svg,.provider-choices button>svg:first-child{width:28px;height:28px;background:var(--tint);padding:6px;border-radius:8px;color:var(--accent)}
 .provider-dialog header button{margin-inline-start:auto;align-self:start;padding:4px}
 .provider-dialog.choose-provider{width:min(462px,94vw)}
-.provider-choices{padding:10px 16px 16px;overflow:auto}
+.provider-choices{padding:10px 16px 16px;}
 .provider-choices button{width:100%;min-height:64px;color:var(--ink);padding:10px 12px;justify-content:start;gap:12px;text-align:start;font-size:14px}
 .provider-choices button>svg:first-child{color:var(--sub);background:var(--raised);width:32px;height:32px;padding:8px}
 .provider-choices button>svg:last-child{margin-inline-start:auto;color:var(--sub)}
 .provider-choices>small,.provider-choices div>small{margin-block:5px}
 .provider-dialog form{min-height:0;display:flex;flex-direction:column}
-.provider-scroll{padding:14px 16px;overflow:auto;overscroll-behavior:contain}
+.provider-scroll{padding:14px 16px;overscroll-behavior:contain}
 .provider-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .provider-fields label:not(.ui-chkc__row),.provider-spec label{display:block;min-width:0}
 .provider-fields input:not([type=checkbox]),.provider-spec input{display:block;margin-top:6px}
@@ -71,7 +71,7 @@
 .provider-dialog footer button{background:var(--ink);color:var(--paper);width:100%;min-height:36px;font-size:14px}
 .provider-dialog footer button:enabled:hover{background:var(--ink);color:var(--paper);opacity:.86}
 .provider-dialog footer [role=alert]{color:light-dark(#b32235,#ff8989);margin-bottom:10px}
-.found-models{max-height:190px;overflow:auto}
+.found-models{max-height:190px;}
 .found-models button{display:flex;width:100%;justify-content:start;text-align:start;overflow-wrap:anywhere}
 :is(.provider-choices,.found-models) button{transition:none}
 @container(max-width:700px){.providers .pref-row{gap:6px;flex-wrap:wrap}.providers .default-model>div,.providers .endpoint>div{width:100%}.providers .default-model .model-trigger{max-width:100%}.providers .pref-row bdi{overflow-wrap:anywhere;min-width:0}}

@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useState, type ReactNode } from "react";
@@ -237,7 +238,7 @@ export function Editor({
             </Dialog.Close>
           </header>
           {pick ? (
-            <div className="provider-choices">
+            <ScrollArea className="provider-choices">
               <small>{t("Models", "مدل‌ها")}</small>
               {options.map(([name, engine, Icon], i) => (
                 <div key={name}>
@@ -276,7 +277,7 @@ export function Editor({
                   </button>
                 </div>
               ))}
-            </div>
+            </ScrollArea>
           ) : (
             <form
               autoComplete="off"
@@ -285,7 +286,7 @@ export function Editor({
                 void request(e.currentTarget, false);
               }}
             >
-              <div className="provider-scroll">
+              <ScrollArea className="provider-scroll">
                 <div className="provider-fields">
                   {field(
                     t("Provider ID", "شناسهٔ سرویس") + " *",
@@ -428,7 +429,7 @@ export function Editor({
                   </button>
                 </div>
                 {found.length > 0 && (
-                  <div className="found-models">
+                  <ScrollArea className="found-models">
                     <input
                       aria-label={t("Search models", "جست‌وجوی مدل")}
                       value={query}
@@ -458,7 +459,7 @@ export function Editor({
                           {id}
                         </button>
                       ))}
-                  </div>
+                  </ScrollArea>
                 )}
                 {models.map((m, i) => {
                   function patch(value: Partial<ModelSpec>) {
@@ -694,7 +695,7 @@ export function Editor({
                     )}
                   </div>
                 </details>
-              </div>
+              </ScrollArea>
               <footer>
                 {error && <p role="alert">{error}</p>}
                 <button disabled={busy} type="submit">

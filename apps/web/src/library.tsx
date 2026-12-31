@@ -1,3 +1,4 @@
+import { useUrlTab } from "./use-url-tab";
 import { useState } from "react";
 import {
   FileText,
@@ -27,8 +28,9 @@ export function FileLibrary({
 }) {
   const t = useLang();
   const [query, search] = useState(""),
-    [grid, view] = useState(true),
-    [filter, choose] = useState("all");
+    [layout, view] = useUrlTab("grid", ["grid", "list"], "layout"),
+    [filter, choose] = useUrlTab<string>("all", ["all", "image", "doc", "other"]);
+  const grid = layout === "grid";
   const files = state.files.filter((file) =>
     file.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -52,14 +54,14 @@ export function FileLibrary({
           <button
             aria-pressed={grid}
             aria-label={t("Grid", "شبکه‌ای")}
-            onClick={() => view(true)}
+            onClick={() => view("grid")}
           >
             <LayoutGrid />
           </button>
           <button
             aria-pressed={!grid}
             aria-label={t("List", "فهرست")}
-            onClick={() => view(false)}
+            onClick={() => view("list")}
           >
             <List />
           </button>

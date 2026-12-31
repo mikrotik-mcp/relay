@@ -1,3 +1,4 @@
+import { useUrlTab } from "./use-url-tab";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useState, useRef, useEffect } from "react";
@@ -89,8 +90,12 @@ export function AppEditor({
 }) {
   const t = useLang(),
     launch = app?.launch;
-  const [stdio, mode] = useState(app ? !!launch : branch !== "http"),
-    [url, setUrl] = useState(app && !launch ? app.url : "");
+  const [transport, mode] = useUrlTab(
+    (app ? !!launch : branch !== "http") ? "stdio" : "http",
+    ["stdio", "http"],
+  );
+  const stdio = transport === "stdio";
+  const [url, setUrl] = useState(app && !launch ? app.url : "");
   const [probe, test] = useState<Probe>(),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -273,7 +278,7 @@ export function AppEditor({
                 key={String(flag)}
                 aria-pressed={stdio === flag}
                 onClick={() => {
-                  mode(flag);
+                  mode(flag ? "stdio" : "http");
                   clear();
                 }}
               >

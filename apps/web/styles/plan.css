@@ -7,7 +7,8 @@
 .plan-ring circle+circle {stroke:var(--remaining);stroke-linecap:round}
 .plan-ring g+g circle+circle {stroke:var(--accent)}
 .shell .rail .plan-ring>svg:last-child {width:15px;height:15px;position:relative}
-.plan-pop {z-index:220;width:min(290px,calc(100vw - 60px));max-height:var(--radix-popover-content-available-height);overflow:auto;border-radius:10px;box-shadow:0 6px 24px #0001}
+.plan-scroll {max-height:inherit}
+.plan-pop {z-index:220;width:min(290px,calc(100vw - 60px));max-height:var(--radix-popover-content-available-height);border-radius:10px;box-shadow:0 6px 24px #0001}
 .plan-card {background:var(--paper);border:1px solid var(--quota-track);border-radius:10px;padding:10px 12px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;color:var(--ink);font:400 12px/1.4 var(--font-inter);font-variant-numeric:tabular-nums}
 .plan-top,.plan-window>div,.plan-account{display:flex;align-items:center;gap:5px}
 .plan-top {font-size:13px;margin-inline-end:-6px}

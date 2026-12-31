@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   localPrograms,
   modelRuntime,
@@ -113,7 +114,7 @@ function Local({
           <p role="alert">{t("Registry unavailable", "فهرست در دسترس نیست")}</p>
         )}
         {matches && (
-          <div className="registry-results">
+          <ScrollArea className="registry-results">
             {matches.length ? (
               matches.map((a) => (
                 <div className="pref-row" key={a.id}>
@@ -134,7 +135,7 @@ function Local({
             ) : (
               <p>{t("No matches", "نتیجه‌ای نیست")}</p>
             )}
-          </div>
+          </ScrollArea>
         )}
       </section>
       <section className="pref-group">
@@ -309,7 +310,7 @@ export function Providers({
   useEffect(() => {
     say("");
     add(undefined);
-    document.querySelector(".pref-scroll")?.scrollTo(0, 0);
+    document.querySelector(".pref-scroll > [data-slot=scroll-area-viewport]")?.scrollTo(0, 0);
   }, [detail]);
   async function action(p: Provider, remove = false) {
     if (
@@ -425,7 +426,7 @@ export function Providers({
                 : t("Hide all", "پنهان کردن همه")}
             </button>
           </div>
-          <div className="model-switches">
+          <ScrollArea className="model-switches">
             {allIds.map((m, i) => (
               <div className="pref-row" key={m}>
                 <bdi>{p.models?.find((x) => x.id === m)?.name || m}</bdi>
@@ -441,7 +442,7 @@ export function Providers({
                 />
               </div>
             ))}
-          </div>
+          </ScrollArea>
         </div>
       </section>
     );

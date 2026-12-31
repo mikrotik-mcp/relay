@@ -12,7 +12,7 @@
 .usage-bar .u-refresh{display:grid;place-content:center}
 .u-range{flex-wrap:wrap;align-items:end;margin-bottom:-20px}
 .u-range>div{flex:1 1 190px}
-.usage .ui-segc__scroller{overflow-x:auto;overflow-y:hidden}
+.usage .ui-segc__scroller{overflow-y:hidden}
 .u-heading,.u-expand{justify-content:space-between}
 .u-heading{min-height:32px;gap:14px;flex-wrap:wrap;margin-bottom:12px}
 .usage .u-link{font:400 14px/1.5 var(--font-inter);color:var(--sub);padding:5px 9px;border-radius:7px;text-decoration:none}
@@ -61,7 +61,7 @@
 .u-empty{padding-block:52px}
 .u-totals dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px 24px;margin-top:18px}
 .u-totals dd{margin-top:4px;font-size:16px}
-.u-scroll{overflow:auto;max-height:520px;scrollbar-width:thin;overscroll-behavior-inline:contain}
+.u-scroll{max-height:520px;overscroll-behavior-inline:contain}
 .u-daily{height:clamp(245px,24cqw,295px)}
 .usage table{width:100%;text-align:end;border-collapse:separate;border-spacing:0;font-size:14px;white-space:nowrap}
 .usage :is(th,td){text-align:end;padding:9px 12px;border-bottom:1px solid var(--edge)}
