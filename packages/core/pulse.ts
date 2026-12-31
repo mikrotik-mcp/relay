@@ -212,7 +212,7 @@ export function usageDelta(now: Usage, prev?: Usage) {
     active: now.total.activeConnections - prev.total.activeConnections,
   };
 }
-const logPacket = z.object({
+export const logPacket = z.object({
   type: z.enum(["append", "snapshot"]),
   rows: z
     .array(
@@ -232,6 +232,16 @@ export type LogEvent = {
   level: string;
   summary: string;
 };
+export function logEntry(row: z.infer<typeof logPacket>["rows"][number], sanitize: (message: string) => string): LogEvent {
+  const { level, topic } = classify(row.topics.join(" ") + " " + row.message);
+  return {
+    key: JSON.stringify([row.id, row.timestamp]),
+    at: row.timestamp,
+    topic,
+    level,
+    summary: sanitize(row.message).slice(0, 320),
+  };
+}
 export function logTail(
   previous: LogEvent[],
   payload: unknown,
@@ -242,15 +252,8 @@ export function logTail(
     (type === "snapshot" ? [] : previous).map((e) => [e.key, e]),
   );
   for (const row of rows.slice(-120)) {
-    const key = JSON.stringify([row.id, row.timestamp]);
-    const { level, topic } = classify(row.topics.join(" ") + " " + row.message);
-    tail.set(key, {
-      key,
-      at: row.timestamp,
-      topic,
-      level,
-      summary: sanitize(row.message).slice(0, 320),
-    });
+    const event = logEntry(row, sanitize);
+    tail.set(event.key, event);
   }
   return [...tail.values()]
     .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
