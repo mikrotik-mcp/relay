@@ -1,3 +1,4 @@
+import { McpSubscriptions } from "./mcp-subscriptions";
 import { useEffect, useId, useState } from "react";
 import {
   Activity,
@@ -185,6 +186,7 @@ export function Devices({
   const servers = state.profiles.filter((p) => p.adapter === "mcp");
   const server = servers.find((p) => p.key === mcp);
   const devices = server?.devices ?? [];
+  const [subscriptions, toggleSubscriptions] = useState(false);
   const [offset, setOffset] = useState(0);
   const start = offset < devices.length ? offset : 0;
   const visible = devices.slice(start, start + 8);
@@ -251,6 +253,14 @@ export function Devices({
                 ? t("Stop monitoring", "توقف پایش")
                 : t("Monitor Safe Mode", "پایش Safe Mode")}
             </Button>
+            <Button
+              variant="outline"
+              aria-pressed={subscriptions}
+              onClick={() => toggleSubscriptions(!subscriptions)}
+            >
+              <Radio />
+              {t("MCP subscriptions", "اشتراک‌های MCP")}
+            </Button>
             <Button variant="outline" disabled={busy} onClick={checkAccess}>
               {testing ? <LoaderCircle className="dv-spin" /> : <Plug />}
               {t("Check access", "بررسی دسترسی")}
@@ -280,6 +290,13 @@ export function Devices({
                 <bdi key={d}>{d}</bdi>
               ))}
             </div>
+          )}
+          {subscriptions && server && (
+            <McpSubscriptions
+              key={mcp + server.revision}
+              mcp={mcp}
+              revision={server.revision}
+            />
           )}
           {watch && <SafeMonitor mcp={mcp} />}
           {error && (

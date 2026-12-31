@@ -1,4 +1,5 @@
 import { pulse } from "./pulse";
+import { subscriptions } from "./subscriptions";
 import type { Mention } from "../../packages/core/contracts";
 import { organizations, oidc } from "./organizations";
 import { issueFactor, stepFor } from "./factors";
@@ -1632,6 +1633,7 @@ app.route("/api/metrics", metrics);
 app.route("/api/governance", governance);
 app.route("/api/intelligence", intelligence);
 app.route("/api/pulse", pulse);
+app.route("/api/subscriptions", subscriptions);
 app.route("/api/studio", studio);
 app.route("/api/reports", reports);
 app.route("/api/integrations", integrations);

@@ -1,5 +1,7 @@
 import { openVpnUsage, vpnSnapshot, vpnSessions, type VpnSnapshot } from "./openvpn";
 import { sampleTools } from "./history";
+import { resourceWatch } from "./resource-watch";
+import { proxySnapshot } from "./live-resources";
 import { decode } from "@toon-format/toon";
 import {
   describeMetric,
@@ -240,6 +242,7 @@ export async function openSession(
           ...controlled,
           "list_firewall_connections",
           "list_ipv6_firewall_connections",
+          "get_web_proxy",
           ...memoryTools,
           write,
           "get_access_scope",
@@ -543,6 +546,21 @@ export async function openSession(
     }
     return {
       devices,
+      resources: (admin: boolean) =>
+        resourceWatch(
+          client,
+          devices,
+          admin && names.every((d) => devices.includes(d)),
+          signal,
+        ),
+      async proxyCounters(device: string) {
+        const name = "get_web_proxy";
+        const { args } = await plan(name, device);
+        if (!("upload_counters" in (await resolve(name)).properties))
+          throw Error("unsupported");
+        const result = await invoke(name, { ...args, upload_counters: true });
+        return proxySnapshot.parse(result.structured);
+      },
       async connectionCount(device: string, ipv6: boolean) {
         const name = ipv6 ? "list_ipv6_firewall_connections" : "list_firewall_connections";
         const {args} = await plan(name,device);

@@ -1,3 +1,4 @@
+import { McpSubscriptions } from "./mcp-subscriptions";
 import { Replay } from "./live-replay";
 import { Watch, type WatchModel } from "./live-watch";
 import { LiveVpn } from "./live-vpn";
@@ -35,6 +36,7 @@ export function LiveCenter({
     [paused, pause] = useState(false);
   const tabs = [
     ["overview", t("Overview", "نمای کلی")],
+    ["subscriptions", t("MCP subscriptions", "اشتراک‌های MCP")],
     ["interfaces", t("Interfaces", "رابط‌ها")],
     ["clients", t("Clients", "کلاینت‌ها")],
     ["vpn", t("VPN", "وی‌پی‌ان")],
@@ -47,18 +49,20 @@ export function LiveCenter({
   ];
   const targets = selection ? [selection] : devices.slice(0, 16);
   const channels: Channel[] =
-    tab === "monitor"
-      ? ["overview", "interfaces"]
-      : tab === "overview"
+    tab === "subscriptions"
+      ? []
+      : tab === "monitor"
         ? ["overview", "interfaces"]
-        : tab === "events"
-          ? ["interfaces"]
-          : [tab as Channel];
+        : tab === "overview"
+          ? ["overview", "interfaces"]
+          : tab === "events"
+            ? ["interfaces"]
+            : [tab as Channel];
   const { frames, status, reconnect } = useFeed(
     mcp,
     targets,
     channels,
-    !paused && tab !== "replay",
+    !paused && tab !== "replay" && tab !== "subscriptions",
     revision,
   );
   return (
@@ -68,27 +72,29 @@ export function LiveCenter({
           <Radio />
           {t("Live network", "شبکهٔ زنده")}
         </h1>
-        <div className="pl-actions">
-          {tab !== "replay" && <FeedStatus {...{ status, reconnect }} />}
-          <FieldSelect
-            label={t("Routers", "روترها")}
-            value={selection}
-            onChange={select}
-            options={[
-              ...(devices.length <= 16
-                ? [["", t("All routers", "همه روترها")] as [string, string]]
-                : []),
-              ...devices.map((d) => [d, d] as [string, string]),
-            ]}
-          />
-          {tab !== "replay" && (
-            <button onClick={() => pause(!paused)}>
-              {paused ? <Play /> : <Pause />}
-              {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
-            </button>
-          )}
-          <button onClick={setup}>{t("Settings", "تنظیمات")}</button>
-        </div>
+        {tab !== "subscriptions" && (
+          <div className="pl-actions">
+            {tab !== "replay" && <FeedStatus {...{ status, reconnect }} />}
+            <FieldSelect
+              label={t("Routers", "روترها")}
+              value={selection}
+              onChange={select}
+              options={[
+                ...(devices.length <= 16
+                  ? [["", t("All routers", "همه روترها")] as [string, string]]
+                  : []),
+                ...devices.map((d) => [d, d] as [string, string]),
+              ]}
+            />
+            {tab !== "replay" && (
+              <button onClick={() => pause(!paused)}>
+                {paused ? <Play /> : <Pause />}
+                {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+              </button>
+            )}
+            <button onClick={setup}>{t("Settings", "تنظیمات")}</button>
+          </div>
+        )}
       </div>
       <nav className="pl-actions">
         {tabs.map(([id, label]) => (
@@ -108,7 +114,9 @@ export function LiveCenter({
           {...{ menu, model, mcp, revision, targets, frames, paused }}
         />
       )}
-      {tab === "replay" ? (
+      {tab === "subscriptions" ? (
+        <McpSubscriptions key={mcp + revision} {...{ mcp, revision }} />
+      ) : tab === "replay" ? (
         <Replay
           key={JSON.stringify([mcp, revision, targets])}
           {...{ mcp, revision, targets, draft, setup }}
