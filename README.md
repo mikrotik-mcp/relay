@@ -9,6 +9,7 @@
 Compare devices, trace answers to tool calls and build dashboards in English or Persian.</p>
 
 <p align="center">
+  <a href="#dashboard-gallery">Gallery</a> ·
   <a href="#docker-production">Docker</a> ·
   <a href="#install-with-an-ai-agent">AI install</a> ·
   <a href="#quickstart">Demo</a> ·
@@ -20,7 +21,13 @@ Compare devices, trace answers to tool calls and build dashboards in English or 
 
 Relay is a self-hosted web app. It connects your chosen model to an external MikroTik server through the Model Context Protocol (MCP). Each diagnostic answer keeps its observations, timestamps and charts so you can check what the model saw.
 
-**Preview** · Run the built-in lab without a router or API key. Live connections require your own credentials. Review the [deployment limits](docs/implementation.md) before using real infrastructure.
+[![Relay Live network showing CPU, RAM, uptime and traffic in both directions for two lab routers](assets/gallery/live.png)](assets/gallery/live.png)
+
+<p align="center">
+  <strong>Live network</strong> · Simulated traffic on two lab routers · <a href="#dashboard-gallery">Tour the dashboard ↓</a>
+</p>
+
+Run the [built-in lab](#quickstart) without a router or API key. Live connections require your own credentials. Review the [deployment limits](docs/implementation.md) before using real infrastructure.
 
 ## Docker production
 
@@ -108,14 +115,29 @@ Expect `{"ready":true,"demo":true}`. Open **[localhost:4391](http://localhost:43
 2. Start a **Chat** with `lab-edge`. Ask **CPU and uptime for lab-edge** or **مصرف CPU روتر lab-edge چقدره؟**
 3. Open **Inspect run → Evidence**. Find `get_system_resources` and compare the reading with the answer.
 
-<details>
-<summary>See the two-router comparison</summary>
-
-![Relay demo showing CPU, uptime and memory for lab-edge and lab-west](assets/devices.png)
-
-</details>
-
 The demo uses scripted answers and synthetic observations. Run `docker compose stop` to pause it and `docker compose start` to resume. [Troubleshooting](docs/development.md#troubleshooting) · [Try the same check with the API](docs/api.md#compare-two-demo-routers)
+
+## Dashboard gallery
+
+**Which router is busier?** Start with the network overview, compare both routers, then open Operations for a closer look. Select any screenshot to view it at full size.
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><a href="assets/gallery/overview.png"><img src="assets/gallery/overview.png" alt="Network overview with traffic, memory, VPN peers and active routes"><br><strong>Overview</strong></a></td>
+    <td width="33%" align="center" valign="top"><a href="assets/devices.png"><img src="assets/devices.png" alt="Side-by-side system readings show 17% CPU on lab-edge and 24% on lab-west"><br><strong>Devices</strong></a></td>
+    <td width="33%" align="center" valign="top"><a href="assets/gallery/operations.png"><img src="assets/gallery/operations.png" alt="Operations directory with device, investigation and reporting tools"><br><strong>Operations</strong></a></td>
+  </tr>
+</table>
+
+**Where did the 17% come from?** Follow one question about `lab-edge` from the chat to the `get_system_resources` call and its timestamped result.
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top"><a href="assets/gallery/chat.png"><img src="assets/gallery/chat.png" alt="Chat answer showing CPU, memory and uptime for lab-edge"><br><strong>Chat</strong></a></td>
+    <td width="33%" align="center" valign="top"><a href="assets/gallery/flow.png"><img src="assets/gallery/flow.png" alt="Run flow linking the question, MCP tool and model response"><br><strong>Flow</strong></a></td>
+    <td width="33%" align="center" valign="top"><a href="assets/gallery/evidence.png"><img src="assets/gallery/evidence.png" alt="Evidence panel with the original tool parameters, readings and timestamp"><br><strong>Evidence</strong></a></td>
+  </tr>
+</table>
 
 ## Connect your routers
 

@@ -12,7 +12,8 @@ The mark combines the **R** in Relay with the tail of a chat bubble. The cutout 
 | [Favicon](../assets/favicon.svg) | 32 × 32 | Standalone icon with a color scheme media query |
 | [Social preview SVG](../assets/social-preview.svg) | 1280 × 640 | Scalable source artwork |
 | [Social preview PNG](../assets/social-preview.png) | 1280 × 640 | Ready for a repository social preview or a service that accepts raster images |
-| [Device comparison](../assets/devices.png) | 1100 × 1136 | Screenshot from the synthetic lab |
+| [Device comparison](../assets/devices.png) | 2181 × 1797 | Side-by-side readings from the synthetic lab |
+| [Dashboard gallery](../assets/gallery/) | Various | English screenshots for the [README tour](../README.md#dashboard-gallery) using simulated data |
 
 ## Embed the logo
 
