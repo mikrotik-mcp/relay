@@ -12,8 +12,8 @@ The mark combines the **R** in Relay with the tail of a chat bubble. The cutout 
 | [Favicon](../assets/favicon.svg) | 32 × 32 | Standalone icon with a color scheme media query |
 | [Social preview SVG](../assets/social-preview.svg) | 1280 × 640 | Scalable source artwork |
 | [Social preview PNG](../assets/social-preview.png) | 1280 × 640 | Ready for a repository social preview or a service that accepts raster images |
-| [Device comparison](../assets/devices.png) | 2181 × 1797 | Side-by-side readings from the synthetic lab |
-| [README cover](../assets/gallery/routeros-chat.png) | 1712 × 1130 | Persian RouterOS conversation in the English chat interface |
+| [Device comparison](../assets/devices.png) | 2190 × 1860 | Side-by-side readings from the synthetic lab |
+| [README cover](../assets/gallery/routeros-dashboard.png) | 1920 × 1284 | Full dashboard with an English translation of the IPv6 conversation and sample chat history |
 | [Dashboard gallery](../assets/gallery/) | Various | English lab screenshots for the [README tour](../README.md#dashboard-gallery) |
 
 ## Embed the logo

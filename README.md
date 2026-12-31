@@ -21,10 +21,10 @@ Compare devices, trace answers to tool calls and build dashboards in English or 
 
 Relay is a self-hosted web app. It connects your chosen model to an external MikroTik server through the Model Context Protocol (MCP). Each diagnostic answer keeps its observations, timestamps and charts so you can check what the model saw.
 
-[![Relay answers a Persian question about active IPv6 routes with two RouterOS references and a read-only command](assets/gallery/routeros-chat.png)](assets/gallery/routeros-chat.png)
+[![Full Relay dashboard with the navigation rail, chat history and an English conversation about active IPv6 routes](assets/gallery/routeros-dashboard.png)](assets/gallery/routeros-dashboard.png)
 
 <p align="center">
-  <strong>RouterOS in Persian</strong> · Two references checked, no router commands run · <a href="#dashboard-gallery">Tour the dashboard ↓</a>
+  <strong>Active IPv6 routes</strong> · English translation of a read-only RouterOS chat · <a href="#dashboard-gallery">Tour the dashboard ↓</a>
 </p>
 
 Run the [built-in lab](#quickstart) without a router or API key. Live connections require your own credentials. Review the [deployment limits](docs/implementation.md) before using real infrastructure.
