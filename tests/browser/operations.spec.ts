@@ -169,6 +169,8 @@ test("local probe import keeps failed checks and zeroes separate", async ({
   await page.goto("/operations/quality");
   await lab(page);
   const desk = page.locator(".ops");
+  // The import deduplicates probes with the same label and timestamp.
+  const now = Date.now();
   await desk.locator("input[type=file]").setInputFiles({
     name: "local.ndjson",
     mimeType: "application/x-ndjson",
@@ -179,7 +181,7 @@ test("local probe import keeps failed checks and zeroes separate", async ({
             kind: "icmp",
             label: "loop",
             ms,
-            at: Date.now() - i - 10000,
+            at: now - i - 10000,
           }),
         )
         .join("\n"),
