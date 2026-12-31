@@ -18,16 +18,13 @@
 .pl-values>div{flex:auto;display:grid;gap:4px}
 .pl-values strong{font-size:clamp(16px,5cqw,26px);font-weight:550}
 .pl-values progress{width:100%;height:4px;accent-color:var(--rx)}
-.pl-list{display:grid;max-height:54vh;overflow:auto;align-content:start;overflow-wrap:anywhere;scrollbar-width:thin}
+.pl-list-area{max-height:54vh}
+.pl-list{display:grid;align-content:start;overflow-wrap:anywhere;}
 .pl-list>*{padding:10px 6px;border-bottom:1px solid var(--edge)}
 .pl small,.pl-meter small{color:var(--sub);font-size:12px}
 .pl .pl-list button{width:100%;justify-content:space-between}
 .pl .pl-line>button[role=combobox]{max-width:100%;width:auto}
-.pl-logs input{flex:1;min-width:8rem;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:.5rem}
-.pl-logs li{padding:.55rem .7rem;border-inline-start:2px solid var(--edge);overflow-wrap:anywhere;line-height:1.55;font-size:.81rem}
-.pl-logs li:is([data-level=critical],[data-level=error]){border-color:#ed6565}
-.pl-logs li:is([data-level=warn],[data-level=warning]){border-color:#f5ae56}
-.pl-logs .pl-actions,.pl-ov{margin-block:.65rem}
+.pl-ov{margin-block:.65rem}
 .pl-watch input{width:9rem;padding:8px 12px;border:1px solid var(--edge);background:var(--bg);border-radius:10px}.pl-watch a{color:var(--rx);text-decoration:underline}
 
 /* Chat messages align to start. Claim the content column before measuring lanes. */
@@ -37,7 +34,8 @@
 .pl-rack .pl-grid{grid-template-columns:minmax(0,1fr);gap:0}
 .pl-rack .pl-traffic{background:transparent;border-radius:0;border:0;border-block-start:1px solid var(--edge);padding:14px 18px;gap:9px}
 .pl-rack .pl-traffic:last-child{border-end-start-radius:20px;border-end-end-radius:20px}
-.pl-rack.pl-wide{position:fixed;inset:0;z-index:90;overflow:auto;background:var(--paper);border:0;border-radius:0;padding:0 clamp(12px,4vw,70px) 25px;overscroll-behavior:contain}
+.pl-wide .pl-console-area{height:100%}
+.pl-rack.pl-wide{position:fixed;inset:0;z-index:90;background:var(--paper);border:0;border-radius:0;padding:0 clamp(12px,4vw,70px) 25px;overscroll-behavior:contain}
 .pl-wide .pl-console{position:sticky;top:0;z-index:2;background:var(--paper);padding-block:20px}
 .pl-wide .pl-traffic{padding-block:22px}
 .pl-console,.pl-instrument,.pl-source,.pl-port,.pl-period,.pl-meta,.pl-summary,.pl-snap{display:flex;align-items:center;gap:10px;min-width:0}
@@ -149,7 +147,8 @@
 .pl-find:focus-within{border-color:var(--rx)}
 .pl-find input:focus-visible{outline:none}
 .pl-find input{width:100%;min-width:0;background:transparent;color:var(--ink);outline:none;font-size:13px}
-.pl-rows{max-height:54dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--track) transparent;margin-inline:-6px;padding:3px;display:grid;grid-auto-rows:max-content;align-content:start;gap:4px;grid-template-columns:minmax(0,1fr)}
+.pl-rows-area{max-height:54dvh}
+.pl-rows{padding:3px;display:grid;grid-auto-rows:max-content;align-content:start;gap:4px;grid-template-columns:minmax(0,1fr)}
 .pl-rows .pl-link{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;padding:10px 11px;background:color-mix(in srgb,var(--paper) 64%,transparent);border:1px solid transparent;border-radius:12px;text-align:left}
 .pl-rows .pl-link:hover{background:var(--wash);border-color:var(--edge);color:var(--ink)}
 .pl-rows .pl-link[aria-pressed=true]{background:var(--tint);border-color:color-mix(in srgb,var(--rx) 44%,transparent);color:var(--ink)}

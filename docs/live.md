@@ -1,5 +1,25 @@
 # Live network
 
+## Compare live logs
+
+Open **Live network → Logs** for a newest-first view of up to 120 events per router. The colored tracks use the same time range and height scale. Each bar counts matching events in one of 60 equal time intervals. A blank interval means there are no matching entries in the retained sample. Entries without timestamps appear at the end of the list and do not contribute to the chart.
+
+Search messages, topics or router names and choose a severity. Select a router track to focus the list while keeping the other tracks for comparison. Open an event to see the available message and mark its time interval across routers. Scrolling back or opening a row freezes the displayed sample. Choose **Follow** to return to the newest sample. **Pause** stops the feed.
+
+**Draft analysis** prepares counts by router, severity and topic for the visible results. Review the draft in chat before sending. Log messages are excluded from this draft. The dashboard respects the server’s message visibility settings.
+
+### Analyze selected logs or watch the next hour
+
+Open [Live → Logs](http://localhost:4391/live?tab=logs) on a local installation. **AI analysis** requires an administrator, a live MCP connection and a model. Workspace privacy mode disables it. The selected provider receives log text, which can still contain IP addresses, names and identifiers after secret redaction. Use the counts-only draft above if you prefer to keep message text local.
+
+- **Analyze selection** — Check up to 48 log rows across routers. The first selection freezes the timeline. Search and router tracks filter the view without clearing your selection. Review the selected messages, choose a model, optionally enter a question and start the analysis.
+- **Start watch** — Choose the routers and duration, which defaults to the next 60 minutes. The server collects new events for up to 16 routers independently of the visible filters. Leaving the page or pausing the display does not stop the watch. Cancel it in the report list to discard the collection before inference begins.
+- **Read the report** — Return to Logs and open the timestamped report. The model receives the focus question and is asked for an incident timeline, evidence by device, impact, confidence, alternative explanations and read-only checks. It has no tools to run commands. Times in the report prompt are UTC. The dashboard shows local times.
+
+Each user can have one watch and one selection analysis active per MCP connection. A nonempty report uses one metered model request. Watches send counts by router, topic and severity with representative examples (up to 48), not a full log archive. Messages are limited to 320 characters. Old snapshot entries and undated snapshot entries are excluded. Undated live arrivals use their arrival time. Incorrect router clocks, disconnects and restarts can affect coverage. An empty watch does not establish that the network was healthy.
+
+Collection checkpoints and completed report text are encrypted in MongoDB. Relay discards the checkpoint before inference, lists the ten most recent reports with active work first and expires records 24 hours after start. An interrupted collection can resume with a coverage warning. Interrupted inference is not automatically repeated. Changing the live connection, model revision or access policy may stop a watch.
+
 ## Find a client
 
 Open **Live network → Clients** and search by hostname, IP address or router. Choose a status or a router to narrow the results. The dial counts clients in the search and router scope before the status filter. The list count includes all filters. Each colored square represents a client on that router, with a count for any beyond the first 60. Status labels come from MCP. A bound lease alone does not confirm that a device is online.

@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Period, TrafficPlot, rate } from "./traffic-plot";
 export { rate } from "./traffic-plot";
 import { useEffect, useState } from "react";
@@ -204,7 +205,7 @@ function PortList({
           aria-label={t("Find an interface", "جست‌وجوی رابط")}
         />
       </label>
-      <div className="pl-rows" dir="ltr">
+      <ScrollArea className="pl-rows-area"><div className="pl-rows" dir="ltr">
         {!visible.length && (
           <small dir="auto">
             {t("No matching interfaces", "رابطی پیدا نشد")}
@@ -244,7 +245,7 @@ function PortList({
             ))}
           </button>
         ))}
-      </div>
+      </div></ScrollArea>
     </div>
   );
 }
@@ -482,6 +483,7 @@ export function LiveGroup({
         if (e.key === "Escape") expand(false);
       }}
     >
+      <ScrollArea className="pl-console-area">
       <div className="pl-console">
         <div className="pl-source">
           <FeedStatus {...{ status, reconnect }} />
@@ -523,6 +525,7 @@ export function LiveGroup({
           />
         ))}
       </div>
+      </ScrollArea>
     </section>
   );
 }

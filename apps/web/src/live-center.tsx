@@ -1,6 +1,9 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUrlTab } from "./use-url-tab";
 import { McpSubscriptions } from "./mcp-subscriptions";
 import { Replay } from "./live-replay";
 import { Watch, type WatchModel } from "./live-watch";
+import { LiveLogs } from "./live-logs";
 import { LiveClients } from "./live-clients";
 import { LiveVpn } from "./live-vpn";
 import { useEffect, useState } from "react";
@@ -15,6 +18,8 @@ export function LiveCenter({
   devices,
   model,
   menu,
+  canAnalyzeLogs,
+  canWatch,
   draft,
   initial,
   setup,
@@ -24,6 +29,8 @@ export function LiveCenter({
   revision: string;
   devices: string[];
   menu: React.ReactNode;
+  canAnalyzeLogs: boolean;
+  canWatch: boolean;
   model?: WatchModel;
   draft: (text: string) => void;
   initial: string;
@@ -33,7 +40,6 @@ export function LiveCenter({
     [selection, select] = useState(
       devices.length <= 16 ? "" : initial || devices[0],
     ),
-    [tab, show] = useState("overview"),
     [paused, pause] = useState(false);
   const tabs = [
     ["overview", t("Overview", "نمای کلی")],
@@ -48,6 +54,7 @@ export function LiveCenter({
     ["activity", t("Activity", "فعالیت ابزارها")],
     ["connections", t("Connections", "اتصال‌ها")],
   ];
+  const [tab, show] = useUrlTab("overview", tabs.map(([id]) => id));
   const targets = selection ? [selection] : devices.slice(0, 16);
   const channels: Channel[] =
     tab === "subscriptions"
@@ -112,7 +119,8 @@ export function LiveCenter({
       {tab === "monitor" && status !== "disabled" && (
         <Watch
           key={JSON.stringify([mcp, revision, targets, model])}
-          {...{ menu, model, mcp, revision, targets, frames, paused }}
+          model={canWatch ? model : undefined}
+          {...{ menu, mcp, revision, targets, frames, paused }}
         />
       )}
       {tab === "subscriptions" ? (
@@ -122,6 +130,13 @@ export function LiveCenter({
           key={JSON.stringify([mcp, revision, targets])}
           {...{ mcp, revision, targets, draft, setup }}
         />
+      ) : tab === "logs" ? (
+        status !== "disabled" && (
+          <LiveLogs
+            key={JSON.stringify([targets, status === "offline"])}
+            {...{ targets, frames, draft, mcp, revision, menu, model, canAnalyzeLogs, devices }}
+          />
+        )
       ) : tab === "clients" ? (
         status !== "disabled" && (
           <LiveClients key={JSON.stringify(targets)} {...{ targets, frames, mcp, paused }} />
@@ -149,16 +164,13 @@ export function LiveCenter({
                               : t("Waiting for data", "منتظر داده")}
                         </small>
                       </div>
-                      {tab === "logs" && frame?.logs && (
-                        <LiveLogs {...{ device, draft }} logs={frame.logs} />
-                      )}
                       {frame?.values && <Values values={frame.values} />}
                       {tab === "vpn" && (
                         <LiveVpn {...{ device, mcp, revision, paused }} />
                       )}
                       {tab === "events" && <LinkChanges frame={traffic} />}
                       {frame?.events && (
-                        <div className="pl-list">
+                        <ScrollArea className="pl-list-area"><div className="pl-list">
                           {!frame.events.length &&
                             t(
                               "Waiting for scoped tool activity",
@@ -175,7 +187,7 @@ export function LiveCenter({
                               </span>
                             </div>
                           ))}
-                        </div>
+                        </div></ScrollArea>
                       )}
                     </div>
                   )}
@@ -251,107 +263,10 @@ function LinkChanges({ frame }: { frame?: Frame }) {
     set(frame);
   }, [frame]);
   return (
-    <div className="pl-list">
+    <ScrollArea className="pl-list-area"><div className="pl-list">
       {items.length
         ? items.map((e, i) => <div key={i}>{e}</div>)
         : t("Watching for link changes", "در انتظار تغییر وضعیت لینک‌ها")}
-    </div>
-  );
-}
-function LiveLogs({
-  logs,
-  device,
-  draft,
-}: {
-  logs: LogEvent[];
-  device: string;
-  draft: (text: string) => void;
-}) {
-  const t = useLang(),
-    [q, search] = useState(""),
-    [level, filter] = useState(""),
-    [frozen, freeze] = useState<LogEvent[]>();
-  const list = frozen ?? logs;
-  const rows = list
-    .filter(
-      (e) =>
-        (!level || level === e.level) &&
-        (e.topic + " " + e.summary)
-          .toLowerCase()
-          .includes(q.trim().toLowerCase()),
-    )
-    .reverse();
-  const counts = new Map<string, number>();
-  for (const e of rows) {
-    const key = e.level + " · " + e.topic;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const brief = [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, n]) => k + " × " + n)
-    .join("\n");
-  return (
-    <div className="pl-logs" data-count={list.length}>
-      <div className="pl-actions">
-        <input
-          type="search"
-          aria-label={t("Search logs", "جست‌وجوی لاگ")}
-          placeholder={t("Search logs", "جست‌وجوی لاگ")}
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        <FieldSelect
-          label={t("Severity", "شدت")}
-          value={level}
-          onChange={filter}
-          options={[
-            ["", t("All levels", "همه سطوح")],
-            ...[
-              ...new Set([
-                ...list.map((e) => e.level),
-                ...(level ? [level] : []),
-              ]),
-            ].map((l) => [l, l] as [string, string]),
-          ]}
-        />
-      </div>
-      <div className="pl-actions">
-        <button onClick={() => freeze(frozen ? undefined : logs)}>
-          {frozen ? t("Follow", "دنبال کردن") : t("Freeze", "توقف نمایش")} ·{" "}
-          {rows.length}
-        </button>
-        <button
-          disabled={!rows.length}
-          onClick={() =>
-            draft(
-              t(
-                "Explain these log counts. Read only.",
-                "این تعداد رخداد را فقط به‌صورت خواندنی تحلیل کن.",
-              ) +
-                "\n" +
-                device +
-                "\n" +
-                brief,
-            )
-          }
-        >
-          {t("Draft analysis", "پیش‌نویس تحلیل")}
-        </button>
-      </div>
-      <ol className="pl-list">
-        {rows.map((e) => (
-          <li key={e.key} data-level={e.level}>
-            <small>
-              {e.at ? new Date(e.at).toLocaleTimeString() : "—"} · {e.level} ·{" "}
-              {e.topic}
-            </small>
-            <div dir="auto">{e.summary}</div>
-          </li>
-        ))}
-      </ol>
-      {!rows.length && (
-        <small>{t("No matching events", "رخداد منطبق وجود ندارد")}</small>
-      )}
-    </div>
+    </div></ScrollArea>
   );
 }
