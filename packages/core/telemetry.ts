@@ -76,7 +76,7 @@ export type Port = {
   disabled: boolean;
   rtt?: number;
 };
-function inventoryRows(raw: string) {
+export function inventoryRows(raw: string) {
   const ports: Port[] = [];
   const sessions = new Map<string, { id: string; expected: string }>();
   const flags: string[] = [],
@@ -88,7 +88,9 @@ function inventoryRows(raw: string) {
     if (!row) continue;
     const [, id, state] = row;
     flags.push(state);
-    const original = line.match(/(?:^| )name=(.+?) (?:default-name|type)=/)?.[1];
+    const original = line.match(
+      /(?:^| )name=(.+?) (?:default-name|type)=/,
+    )?.[1];
     if (!original) continue;
     const type = line.match(/ type=([\w-]{1,32})(?: |$)/)?.[1] ?? "unknown";
     let name = original;
@@ -150,6 +152,19 @@ export function rates(raw: string, names: string[]): Flow[] {
 }
 export class TrafficUnavailable extends Error {}
 
+export async function trafficGroup(
+  group: string[],
+  sessions: ReturnType<typeof inventoryRows>["sessions"],
+  read: (targets: string[]) => Promise<string>,
+) {
+  const targets = group.map((name) => sessions.get(name)?.id ?? name);
+  const expected = group.map((name) => sessions.get(name)?.expected ?? name);
+  return rates(await read(targets), expected).map((r, i) => ({
+    ...r,
+    name: group[i],
+  }));
+}
+
 // Each MCP read covers at most ten interfaces. A lost SSH connection
 // must not discard verified groups or turn missing interface rates into zero.
 export async function readTraffic(
@@ -164,13 +179,10 @@ export async function readTraffic(
   let retried = false;
   for (let i = 0; i < names.length; i += 10) {
     const group = names.slice(i, i + 10);
-    const targets = group.map((name) => sessions.get(name)?.id ?? name);
-    const expected = group.map((name) => sessions.get(name)?.expected ?? name);
     for (;;) {
       signal.throwIfAborted();
       try {
-        const verified = rates(await read(targets), expected);
-        rows.push(...verified.map((r, index) => ({ ...r, name: group[index] })));
+        rows.push(...(await trafficGroup(group, sessions, read)));
         break;
       } catch (error) {
         if (!(error instanceof TrafficUnavailable)) throw error;

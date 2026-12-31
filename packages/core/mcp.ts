@@ -1,5 +1,6 @@
 import { openVpnUsage, vpnSnapshot, vpnSessions, type VpnSnapshot } from "./openvpn";
 import { sampleTools } from "./history";
+import { confirmedInventory, inspectLinks } from "./interface-status";
 import { resourceWatch } from "./resource-watch";
 import { proxySnapshot } from "./live-resources";
 import { decode } from "@toon-format/toon";
@@ -243,6 +244,8 @@ export async function openSession(
           "list_firewall_connections",
           "list_ipv6_firewall_connections",
           "get_web_proxy",
+          "monitor_ethernet_interface",
+          "list_containers",
           ...memoryTools,
           write,
           "get_access_scope",
@@ -311,9 +314,13 @@ export async function openSession(
         }))
           if (field in schema.properties) args[field] = enabled;
       }
-      if (name === "monitor_interface_traffic") args.interfaces = ports;
+      if (name === "monitor_interface_traffic") {
+        args.interfaces = ports;
+        if ("once" in schema.properties) args.once = true;
+      }
+      if (name === "monitor_ethernet_interface") args.name = identity;
       if (
-        (name === "list_routes" || name === "list_interfaces") &&
+        (name === "list_routes" || name === "list_interfaces" || name === "list_containers") &&
         "terse" in schema.properties
       )
         args.terse = true;
@@ -548,6 +555,24 @@ export async function openSession(
     }
     return {
       devices,
+      async interfaceStatus(device: string) {
+        async function read(tool: string, port?: string, ports?: string[]) {
+          const { args } = await plan(tool, device, port, ports);
+          const { text } = await invoke(tool, args);
+          if (text.length > 256000) throw Error("limit");
+          return text;
+        }
+        return inspectLinks(
+          await confirmedInventory(() => read("list_interfaces")),
+          {
+            traffic: (ports) =>
+              read("monitor_interface_traffic", undefined, ports),
+            containers: () => read("list_containers"),
+            ethernet: (port) => read("monitor_ethernet_interface", port),
+          },
+          signal,
+        );
+      },
       resources: (admin: boolean) =>
         resourceWatch(
           client,
@@ -564,10 +589,14 @@ export async function openSession(
         return proxySnapshot.parse(result.structured);
       },
       async connectionCount(device: string, ipv6: boolean) {
-        const name = ipv6 ? "list_ipv6_firewall_connections" : "list_firewall_connections";
-        const {args} = await plan(name,device);
-        const result = await invoke(name,{...args,count_only:true});
-        const match = /^FIREWALL CONNECTIONS COUNT: (\d+)\s*$/m.exec(result.text);
+        const name = ipv6
+          ? "list_ipv6_firewall_connections"
+          : "list_firewall_connections";
+        const { args } = await plan(name, device);
+        const result = await invoke(name, { ...args, count_only: true });
+        const match = /^FIREWALL CONNECTIONS COUNT: (\d+)\s*$/m.exec(
+          result.text,
+        );
         if (!match) throw Error("count");
         return Number(match[1]);
       },
