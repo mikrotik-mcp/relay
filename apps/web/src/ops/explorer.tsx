@@ -69,6 +69,9 @@ function Device({
     [t("Firewall", "فایروال")],
   ];
   const latest = frames.at(-1),
+    listed = latest?.ports?.length ?? 0,
+    total = latest?.values.interfaces,
+    partialInventory = total != null && listed < total,
     report = health(frames);
   useEffect(() => {
     let valid = true;
@@ -142,28 +145,37 @@ function Device({
           </B>
         )}
       </div>
-      {latest && (latest.errors.length > 0 || !!latest.omitted) && (
-        <div role="status" className="op-partial">
-          <AlertTriangle size={17} aria-hidden />
-          <div>
-            <strong>{t("Incomplete sample", "نمونهٔ ناقص")}</strong>
-            {latest.errors.length > 0 && (
-              <p>
-                {t("Unavailable reads", "خواندن ناموفق")} ·{" "}
-                <bdi dir="ltr">{latest.errors.join(", ")}</bdi>
-              </p>
-            )}
-            {!!latest.omitted && (
-              <p>
-                {t(
-                  `Traffic missing for ${latest.omitted} active interfaces. Totals withheld.`,
-                  `ترافیک ${latest.omitted} رابط فعال ثبت نشد. مجموع ترافیک نمایش داده نمی‌شود.`,
-                )}
-              </p>
-            )}
+      {latest &&
+        (latest.errors.length > 0 || !!latest.omitted || partialInventory) && (
+          <div role="status" className="op-partial">
+            <AlertTriangle size={17} aria-hidden />
+            <div>
+              <strong>{t("Incomplete sample", "نمونهٔ ناقص")}</strong>
+              {latest.errors.length > 0 && (
+                <p>
+                  {t("Unavailable reads", "خواندن ناموفق")} ·{" "}
+                  <bdi dir="ltr">{latest.errors.join(", ")}</bdi>
+                </p>
+              )}
+              {partialInventory && (
+                <p>
+                  {t(
+                    `Details available for ${listed} of ${total} interfaces.`,
+                    `جزئیات ${listed} رابط از مجموع ${total} رابط در دسترس است.`,
+                  )}
+                </p>
+              )}
+              {!!latest.omitted && (
+                <p>
+                  {t(
+                    `Traffic missing for ${latest.omitted} active interfaces. Totals withheld.`,
+                    `ترافیک ${latest.omitted} رابط فعال ثبت نشد. مجموع ترافیک نمایش داده نمی‌شود.`,
+                  )}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
       <div className="op-kpis">
         {(["cpu", "memory", "portsUp", "recent", "routes4"] as const).map(
           (k, i) => (

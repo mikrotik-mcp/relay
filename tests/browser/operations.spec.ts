@@ -80,7 +80,7 @@ test("explorer flags missing measurements and replay never promises a live refre
             id: "partial",
             at: Date.now() - 10000,
             source: "manual",
-            values: { cpu: 0 },
+            values: { cpu: 0, interfaces: 3 },
             ports: [],
             times: {},
             errors: ["get_ppp_active"],
@@ -93,6 +93,7 @@ test("explorer flags missing measurements and replay never promises a live refre
   await page.goto("/operations/explorer");
   const status = page.locator(".op-partial");
   await expect(status).toContainText("get_ppp_active");
+  await expect(status).toContainText("Details available for 0 of 3 interfaces");
   await expect(status).toContainText("2 active interfaces");
   await expect(page.locator(".op-kpis strong").first()).toHaveText("0 %");
   await page.goto("/operations/timeline");
@@ -133,6 +134,13 @@ test("explorer matches recorded interfaces for each router", async ({
     const latest: Sample = row.frames.at(-1);
     const ports = latest.ports ?? [];
     expect(ports.length).toBeGreaterThan(0);
+    const total = latest.values.interfaces;
+    expect(total).toBeGreaterThanOrEqual(ports.length);
+    const coverage = desk.getByText(
+      `Details available for ${ports.length} of ${total} interfaces.`,
+    );
+    if (ports.length === total) await expect(coverage).toHaveCount(0);
+    else await expect(coverage).toBeVisible();
     await expect(desk.locator(".op-facts dt bdi")).toHaveText(
       ports.map((port) => port.name),
     );
