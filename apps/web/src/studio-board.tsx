@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFeed, FeedStatus } from "./pulse";
 import {
   liveChannel,
@@ -36,7 +37,7 @@ function Heatmap({ data, tile }: { data: Series; tile: Tile }) {
   const high = Math.max(1, ...data.points.map((p) => p.mean));
   const active = (selected && times.get(selected.at)) || data.points.at(-1);
   return (
-    <div dir="ltr" className="st-heat">
+    <ScrollArea axis="both" className="st-heat-area"><div dir="ltr" className="st-heat">
       <small>{t("Hourly average · UTC", "میانگین ساعتی · UTC")}</small>
       <div>
         {Array.from(
@@ -93,7 +94,7 @@ function Heatmap({ data, tile }: { data: Series; tile: Tile }) {
       ) : (
         <small>{t("No samples", "بدون نمونه")}</small>
       )}
-    </div>
+    </div></ScrollArea>
   );
 }
 function MetricView({ series, tile }: { series: Series; tile: Tile }) {
@@ -134,7 +135,7 @@ function MetricView({ series, tile }: { series: Series; tile: Tile }) {
         </small>
       )}
       {tile.kind === "table" ? (
-        <div className="st-data">
+        <ScrollArea className="st-data">
           <table>
             <thead>
               <tr>
@@ -155,7 +156,7 @@ function MetricView({ series, tile }: { series: Series; tile: Tile }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       ) : (
         <>
           <small>
@@ -169,7 +170,7 @@ function MetricView({ series, tile }: { series: Series; tile: Tile }) {
           <small>{time(last)}</small>
           {tile.kind === "bars" && (
             <>
-              <div className="st-bars" dir="ltr">
+              <ScrollArea axis="horizontal" className="st-bars-area"><div className="st-bars" dir="ltr">
                 {points.map((p) => (
                   <button
                     key={p.at}
@@ -182,7 +183,7 @@ function MetricView({ series, tile }: { series: Series; tile: Tile }) {
                     style={{ height: Math.max(1, (p.mean / high) * 100) + "%" }}
                   />
                 ))}
-              </div>
+              </div></ScrollArea>
               {current && (
                 <small>
                   <bdi>{time(current)}</bdi> · <bdi>{format(current)}</bdi> · ×{" "}
@@ -508,9 +509,9 @@ function WidgetFrame({ tile, selected }: { tile: Tile; selected?: boolean }) {
           </>
         )}
       </div>
-      <div className="nodrag nowheel nopan st-body">
+      <ScrollArea className="nodrag nowheel nopan st-body">
         <TileBody tile={tile} />
-      </div>
+      </ScrollArea>
     </div>
   );
 }
@@ -664,10 +665,10 @@ function Layout({
       </BoardActions.Provider>
       {popup &&
         createPortal(
-          <div className="st-monitor">
+          <div className="st-monitor"><ScrollArea className="h-full">
             <b>{popup.tile.title}</b>
             <TileBody tile={popup.tile} />
-          </div>,
+          </ScrollArea></div>,
           popup.win.document.body,
         )}
     </div>

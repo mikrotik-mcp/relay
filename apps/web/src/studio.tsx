@@ -1,3 +1,5 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useUrlTab } from "./use-url-tab";
 import { useEffect, useRef, useState } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { api, Button, useLang, type Row } from "./ui";
@@ -58,9 +60,24 @@ export default function Studio({
   fromDashboard?: boolean;
   readonly: boolean;
 }) {
-  const t = useLang(),
-    [view, tab] = useState<View>(
+  const t = useLang();
+  const buttons: [View, string][] = [
+    ["artifact", t("Create", "ساخت")],
+    ["board", t("Canvas", "بوم")],
+    ["devices", t("Devices", "روترها")],
+  ];
+  if (row)
+    buttons.push(
+      ["sources", t("Context", "زمینه")],
+      ["branch", t("Branches", "شاخه‌ها")],
+      ...(!readonly
+        ? [["council", t("Council", "شورا")] as [View, string]]
+        : []),
+    );
+  const [view, tab] = useUrlTab<View>(
       standalone && !fromDashboard ? "board" : row ? "sources" : "artifact",
+      buttons.map(([id]) => id),
+      standalone ? "tab" : "studioTab",
     ),
     [expanded, expand] = useState(false);
   const [board, load] = useState<Board>(),
@@ -394,19 +411,6 @@ export default function Studio({
     }
     void save(tiles);
   }
-  const buttons: [View, string][] = [
-    ["artifact", t("Create", "ساخت")],
-    ["board", t("Canvas", "بوم")],
-    ["devices", t("Devices", "روترها")],
-  ];
-  if (row)
-    buttons.push(
-      ["sources", t("Context", "زمینه")],
-      ["branch", t("Branches", "شاخه‌ها")],
-      ...(!readonly
-        ? [["council", t("Council", "شورا")] as [View, string]]
-        : []),
-    );
   function patch(v: Partial<Tile>) {
     explain("");
     setDrafts((old) => old.map((d, i) => (i === index ? { ...d, ...v } : d)));
@@ -446,7 +450,7 @@ export default function Studio({
           <X />
         </Button>
       </div>
-      <div className="st-tabs">
+      <ScrollArea axis="horizontal" className="st-tabs-area"><div className="st-tabs">
         {buttons.map(([v, title]) => (
           <button
             key={v}
@@ -467,7 +471,7 @@ export default function Studio({
             {title}
           </button>
         ))}
-      </div>
+      </div></ScrollArea>
       {error && (
         <p role="alert">
           {t(
@@ -492,7 +496,7 @@ export default function Studio({
           </Button>
         </p>
       )}
-      <div className="st-inside">
+      <ScrollArea className="st-inside-area"><div className="st-inside">
         {view === "board" && board && (
           <details className="st-box" open={!!token}>
             <summary>
@@ -980,6 +984,7 @@ export default function Studio({
                           </bdi>
                         </Button>
                       )}
+                      <ScrollArea>
                       {valid(d) ? (
                         <TileBody
                           key={[
@@ -1002,6 +1007,7 @@ export default function Studio({
                           )}
                         </small>
                       )}
+                      </ScrollArea>
                     </div>
                   ))}
                 </div>
@@ -1038,7 +1044,7 @@ export default function Studio({
             }}
           />
         )}
-      </div>
+      </div></ScrollArea>
     </section>
   );
 }

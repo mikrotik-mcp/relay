@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import { Controls } from "@xyflow/react";
@@ -320,7 +321,7 @@ export function Council({
           "این متن به دو یا سه مدل ارسال می‌شود. اولین مدل موفق پاسخ‌ها را برای جمع‌بندی دریافت می‌کند. ابزار روتر غیرفعال است.",
         )}
       </small>
-      <div className="st-options">
+      <ScrollArea className="st-options">
         {models.map((m) => (
           <FieldCheckbox
             key={m.id}
@@ -343,7 +344,7 @@ export function Council({
             }
           />
         ))}
-      </div>
+      </ScrollArea>
       {models.length < 2 && (
         <small>
           {t(

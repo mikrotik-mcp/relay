@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { memo, useLayoutEffect, useRef } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -26,11 +27,12 @@ export default memo(function Formula({
       root.textContent = tex;
     }
   }, [tex, display]);
-  return (
+  const formula = (
     <span
       className={display ? "formula display-formula" : "formula"}
       dir="ltr"
       ref={ref}
     />
   );
+  return display ? <ScrollArea axis="horizontal" dir="ltr">{formula}</ScrollArea> : formula;
 });
