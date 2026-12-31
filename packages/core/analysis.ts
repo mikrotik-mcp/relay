@@ -17,15 +17,22 @@ export async function analyze(
   system: string,
   prompt: string,
   modelId?: string,
-  dashboard?: { plan?: PlanOptions; signal: AbortSignal; devices: string[] },
+  context?: {
+    plan?: PlanOptions;
+    signal: AbortSignal;
+    devices: string[];
+    mode?: "logs";
+  },
 ) {
+  const dashboard = context?.mode === "logs" ? undefined : context;
   const user = await active(scope),
     p = await connection(scope, provider);
   if (
     p.adapter === "mcp" ||
-    (dashboard && (!p.tools || (dashboard.plan && p.key !== planKey))) ||
+    (dashboard && !p.tools) ||
+    (context?.plan && p.key !== planKey) ||
     (p.key === planKey &&
-      (!dashboard || user.role !== "admin" || !scope.endsWith("/owner"))) ||
+      (!context || user.role !== "admin" || !scope.endsWith("/owner"))) ||
     p.revision !== revision ||
     user.role === "viewer"
   )
@@ -41,10 +48,8 @@ export async function analyze(
   }
   const selected = selectModel(p, modelId);
   const plan =
-    p.key === planKey
-      ? planSettings(selected.model, dashboard?.plan)
-      : undefined;
-  const mask = await privacyFor(scope, dashboard?.devices);
+    p.key === planKey ? planSettings(selected.model, context?.plan) : undefined;
+  const mask = await privacyFor(scope, context?.devices);
   if (mask) {
     system = mask.hide(system);
     prompt = mask.hide(prompt);
@@ -102,7 +107,7 @@ export async function analyze(
         ...(inference
           ? []
           : [AbortSignal.timeout(p.key === planKey ? 180000 : p.timeoutMs)]),
-        ...(dashboard ? [dashboard.signal] : []),
+        ...(context ? [context.signal] : []),
       ]),
       system,
       prompt,

@@ -44,7 +44,7 @@ async function config(scope: string, p: Profile) {
   if (p.adapter !== "mcp") throw Error("profile");
   return data?.revision === p.revision ? (data as Config) : undefined;
 }
-async function load(scope: string, key: string) {
+export async function load(scope: string, key: string) {
   const p = await connection(scope, id.parse(key)),
     cfg = await config(scope, p);
   if (!cfg?.enabled) throw Error("disabled");
@@ -62,13 +62,13 @@ function request(cfg: StreamSettings, path: string, signal: AbortSignal) {
     cfg.token ? { Authorization: "Bearer " + cfg.token } : {},
   )(url, { signal });
 }
-async function clear(cfg: Config, scope: string, p: Profile) {
+export async function clear(cfg: Config, scope: string, p: Profile) {
   return {
     ...cfg,
     token: cfg.token ? await decrypt(cfg.token, scope + "/live/" + p.key) : "",
   };
 }
-async function allowed(p: Profile, signal: AbortSignal) {
+export async function allowed(p: Profile, signal: AbortSignal) {
   const session = await connectForRead(p, signal);
   try {
     return session.devices;
@@ -189,7 +189,13 @@ async function pump(
   send: (f: Frame) => void,
   signal: AbortSignal,
 ) {
-  if (channel === "logs") return followLogs(cfg, p, device, send, signal);
+  if (channel === "logs") {
+    let logs: LogEvent[] = [];
+    return followLogs(cfg, p, device, (packet) => {
+      logs = logTail(logs, packet, clean);
+      send({ at: Date.now(), device, channel: "logs", logs });
+    }, signal);
+  }
   if (channel === "activity") {
     const res = await request(cfg, "/api/sse", signal);
     if (!res.ok || !res.body) throw Error("events");
@@ -515,11 +521,11 @@ pulse.post("/:key/private/openvpn", async (c) => {
   }
 });
 
-async function followLogs(
+export async function followLogs(
   cfg: Config,
   p: Profile,
   device: string,
-  send: (frame: Frame) => void,
+  receive: (packet: unknown) => void,
   signal: AbortSignal,
 ) {
   const url = new URL(address(cfg, "/api/logs/live"));
@@ -540,7 +546,6 @@ async function followLogs(
       },
       tls: { serverName, rejectUnauthorized: true },
     });
-    let logs: LogEvent[] = [];
     const timer = setTimeout(() => finish(true), p.timeoutMs);
     const abort = () => finish(false);
     function finish(failed: boolean) {
@@ -558,9 +563,8 @@ async function followLogs(
       try {
         if (typeof e.data !== "string" || e.data.length > 8_000_000)
           throw Error();
-        logs = logTail(logs, JSON.parse(e.data), clean);
+        receive(JSON.parse(e.data));
         clearTimeout(timer);
-        send({ at: Date.now(), device, channel: "logs", logs });
       } catch {
         finish(true);
       }
