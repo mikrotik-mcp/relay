@@ -1,5 +1,11 @@
 # Live network
 
+## Find a client
+
+Open **Live network → Clients** and search by hostname, IP address or router. Choose a status or a router to narrow the results. The dial counts clients in the search and router scope before the status filter. The list count includes all filters. Each colored square represents a client on that router, with a count for any beyond the first 60. Status labels come from MCP. A bound lease alone does not confirm that a device is online.
+
+Expand a client to read its existing IPv4 simple queue every five seconds. You can compare one client per router, including the same address on different routers. Zero is a measured rate. When there is no queue rate, Relay says so. Collapse the row or pause the feed to stop polling.
+
 ## Compare interfaces
 
 Open **Live network → Interfaces**. Each router has its own search box and **All**, **Up** and **Inactive** filters. Select a row to start charting that interface. Changing the selection resets that chart's samples. Filtering leaves the chart running.

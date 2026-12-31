@@ -1,12 +1,13 @@
 import { McpSubscriptions } from "./mcp-subscriptions";
 import { Replay } from "./live-replay";
 import { Watch, type WatchModel } from "./live-watch";
+import { LiveClients } from "./live-clients";
 import { LiveVpn } from "./live-vpn";
 import { useEffect, useState } from "react";
 import { Radio, Pause, Play } from "lucide-react";
 import { FieldSelect } from "@/components/ui/field-select";
-import { api, useLang } from "./ui";
-import { Meter, FeedStatus, useFeed, rate } from "./pulse";
+import { useLang } from "./ui";
+import { Meter, FeedStatus, useFeed } from "./pulse";
 import type { Channel, Frame } from "../../../packages/core/pulse";
 import { units, type Measure } from "../../../packages/core/history";
 export function LiveCenter({
@@ -121,6 +122,10 @@ export function LiveCenter({
           key={JSON.stringify([mcp, revision, targets])}
           {...{ mcp, revision, targets, draft, setup }}
         />
+      ) : tab === "clients" ? (
+        status !== "disabled" && (
+          <LiveClients key={JSON.stringify(targets)} {...{ targets, frames, mcp, paused }} />
+        )
       ) : (
         status !== "disabled" && (
           <div className="pl-grid">
@@ -152,12 +157,6 @@ export function LiveCenter({
                         <LiveVpn {...{ device, mcp, revision, paused }} />
                       )}
                       {tab === "events" && <LinkChanges frame={traffic} />}
-                      {tab === "clients" && frame?.clients && (
-                        <Clients
-                          {...{ device, mcp, paused }}
-                          clients={frame.clients}
-                        />
-                      )}
                       {frame?.events && (
                         <div className="pl-list">
                           {!frame.events.length &&
@@ -259,86 +258,6 @@ function LinkChanges({ frame }: { frame?: Frame }) {
     </div>
   );
 }
-function Clients({
-  clients,
-  mcp,
-  device,
-  paused,
-}: {
-  clients: NonNullable<Frame["clients"]>;
-  mcp: string;
-  device: string;
-  paused: boolean;
-}) {
-  const t = useLang(),
-    [ip, choose] = useState(""),
-    [text, say] = useState("");
-  useEffect(() => {
-    if (!ip || paused) return;
-    let done = false,
-      timer: ReturnType<typeof setTimeout>;
-    async function read() {
-      if (document.hidden) {
-        timer = setTimeout(read, 5000);
-        return;
-      }
-      try {
-        const r = await api(
-          "pulse/" + mcp + "/client?" + new URLSearchParams({ device, ip }),
-        );
-        if (!done)
-          say(
-            r.source === "queue"
-              ? "↓ " + rate(r.rxBitsPerSec) + " ↑ " + rate(r.txBitsPerSec)
-              : t("No existing queue rate", "نرخ صف موجود نیست"),
-          );
-      } catch {
-        if (!done) say(t("Unavailable", "ناموجود"));
-      }
-      if (!done) timer = setTimeout(read, 5000);
-    }
-    void read();
-    return () => {
-      done = true;
-      clearTimeout(timer);
-    };
-  }, [mcp, ip, device, paused]);
-  return (
-    <>
-      <small>
-        {clients.length} ·{" "}
-        {t(
-          "Select a client to read its queue",
-          "برای مشاهدهٔ نرخ صف یک دستگاه انتخاب کنید",
-        )}
-      </small>
-      {ip && (
-        <bdi>
-          {ip} · {text}
-        </bdi>
-      )}
-      <div className="pl-list">
-        {clients.map((row, i) => (
-          <button
-            aria-pressed={ip === row.ip}
-            disabled={!row.ip}
-            key={i}
-            onClick={() => {
-              choose(row.ip === ip ? "" : row.ip);
-              say("");
-            }}
-          >
-            <bdi>{row.host || row.ip}</bdi>{" "}
-            <small>
-              {row.host && row.ip} {row.status}
-            </small>
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-import type { LogEvent } from "../../../packages/core/pulse";
 function LiveLogs({
   logs,
   device,
