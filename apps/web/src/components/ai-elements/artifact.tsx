@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ai-elements/_ui/button"
 import {
   Tooltip,
@@ -142,7 +143,8 @@ export type ArtifactContentProps = HTMLAttributes<HTMLDivElement>
 
 export const ArtifactContent = ({
   className,
+  children,
   ...props
 }: ArtifactContentProps) => (
-  <div className={cn("flex-1 overflow-auto p-4", className)} {...props} />
+  <ScrollArea className={cn("flex-1 p-4", className)} viewport={props}>{children}</ScrollArea>
 )

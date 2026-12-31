@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { ArrowDownIcon } from "lucide-react"
 import * as React from "react"
@@ -92,6 +93,7 @@ function MessageScroller({ className, ...props }: React.ComponentProps<"div">) {
 
 function MessageScrollerViewport({
   className,
+  children,
   preserveScrollOnPrepend = false,
   onScroll,
   style,
@@ -164,29 +166,29 @@ function MessageScrollerViewport({
   ])
 
   return (
-    <div
-      ref={viewportRef}
-      data-slot="message-scroller-viewport"
-      className={cn(
-        "size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain",
-        className
-      )}
-      style={{
-        scrollPaddingBlockStart: scrollPreviousItemPeek,
-        scrollPaddingBlockEnd: scrollMargin,
-        ...style,
+    <ScrollArea
+      className={cn("size-full min-h-0 min-w-0", className)}
+      viewport={{
+        ...props,
+        ref: viewportRef,
+        style: {
+          scrollPaddingBlockStart: scrollPreviousItemPeek,
+          scrollPaddingBlockEnd: scrollMargin,
+          ...style,
+        },
+        onScroll(event) {
+          const viewport = event.currentTarget
+          setAtEnd(
+            viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <=
+              scrollEdgeThreshold
+          )
+          setAtStart(viewport.scrollTop <= scrollEdgeThreshold)
+          onScroll?.(event)
+        },
       }}
-      onScroll={(event) => {
-        const viewport = event.currentTarget
-        setAtEnd(
-          viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <=
-            scrollEdgeThreshold
-        )
-        setAtStart(viewport.scrollTop <= scrollEdgeThreshold)
-        onScroll?.(event)
-      }}
-      {...props}
-    />
+    >
+      {children}
+    </ScrollArea>
   )
 }
 

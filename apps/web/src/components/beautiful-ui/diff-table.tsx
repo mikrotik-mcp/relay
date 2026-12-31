@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/boardui/base/buttons/button"
 import { cx } from "@/components/boardui/utils/cx"
 import { Check, X } from "lucide-react"
@@ -70,7 +71,7 @@ export function DiffTable({
           ))}
         </div>
       </header>
-      <div className="overflow-auto">
+      <ScrollArea axis="horizontal">
         <table className="w-full min-w-[720px] text-left text-[13px]">
           <thead className="bg-background-secondary-default text-text-secondary text-xs">
             <tr>
@@ -159,7 +160,7 @@ export function DiffTable({
             </AnimatePresence>
           </motion.tbody>
         </table>
-      </div>
+      </ScrollArea>
       <footer className="border-separator-border flex min-h-12 items-center justify-between gap-3 border-t px-4">
         <span className="text-text-secondary text-xs">
           Decisions apply only after confirmation.

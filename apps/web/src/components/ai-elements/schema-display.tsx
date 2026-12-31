@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ai-elements/_ui/badge"
 import {
   Collapsible,
@@ -461,13 +462,13 @@ export const SchemaDisplayExample = ({
   children,
   ...props
 }: SchemaDisplayExampleProps) => (
-  <pre
+  <ScrollArea axis="horizontal"><pre
     className={cn(
-      "bg-muted mx-4 mb-4 overflow-auto rounded-md p-4 font-mono text-sm",
+      "bg-muted mx-4 mb-4 rounded-md p-4 font-mono text-sm",
       className
     )}
     {...props}
   >
     {children}
-  </pre>
+  </pre></ScrollArea>
 )

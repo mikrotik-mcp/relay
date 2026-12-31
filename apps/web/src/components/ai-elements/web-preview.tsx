@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ai-elements/_ui/button"
 import {
   Collapsible,
@@ -252,7 +253,7 @@ export const WebPreviewConsole = ({
           "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=open]:animate-in outline-none"
         )}
       >
-        <div className="max-h-48 space-y-1 overflow-y-auto">
+        <ScrollArea className="max-h-48"><div className="space-y-1">
           {logs.length === 0 ? (
             <p className="text-muted-foreground">No console output</p>
           ) : (
@@ -274,7 +275,7 @@ export const WebPreviewConsole = ({
             ))
           )}
           {children}
-        </div>
+        </div></ScrollArea>
       </CollapsibleContent>
     </Collapsible>
   )

@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ai-elements/_ui/badge"
 import {
   Collapsible,
@@ -484,13 +485,13 @@ export const TestErrorStack = ({
   children,
   ...props
 }: TestErrorStackProps) => (
-  <pre
+  <ScrollArea axis="horizontal"><pre
     className={cn(
-      "mt-2 overflow-auto font-mono text-xs text-red-600 dark:text-red-400",
+      "mt-2 font-mono text-xs text-red-600 dark:text-red-400",
       className
     )}
     {...props}
   >
     {children}
-  </pre>
+  </pre></ScrollArea>
 )

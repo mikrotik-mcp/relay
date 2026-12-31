@@ -1,7 +1,8 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import { StickToBottom } from "use-stick-to-bottom"
+import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom"
 
 export type ChatContainerRootProps = {
   children: React.ReactNode
@@ -25,7 +26,7 @@ function ChatContainerRoot({
 }: ChatContainerRootProps) {
   return (
     <StickToBottom
-      className={cn("flex overflow-y-auto", className)}
+      className={cn("flex overflow-hidden", className)}
       resize="smooth"
       initial="instant"
       role="log"
@@ -41,13 +42,16 @@ function ChatContainerContent({
   className,
   ...props
 }: ChatContainerContentProps) {
+  const { scrollRef, contentRef } = useStickToBottomContext()
   return (
-    <StickToBottom.Content
+    <ScrollArea className="w-full" viewport={{ ref: scrollRef }}>
+    <div ref={contentRef}
       className={cn("flex w-full flex-col", className)}
       {...props}
     >
       {children}
-    </StickToBottom.Content>
+    </div>
+    </ScrollArea>
   )
 }
 

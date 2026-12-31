@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import * as React from "react";
 
 import {
@@ -211,11 +212,10 @@ export function FileDiff({
       >
         <div className="pl-6 pt-1.5">
           <div className="overflow-hidden rounded-lg bg-muted/80">
-            <div
-              ref={viewportRef}
+            <ScrollArea
+              viewport={{ ref: viewportRef }} axis="both"
               data-slot="file-diff-viewport"
               aria-live="polite"
-              className="scrollbar-hide overflow-auto"
               style={{ maxHeight }}
             >
               <div className="font-mono text-xs leading-5">
@@ -261,7 +261,7 @@ export function FileDiff({
                   );
                 })}
               </div>
-            </div>
+            </ScrollArea>
 
             {canCopy ? (
               <div className="flex justify-end px-2 pb-1.5 pt-1">

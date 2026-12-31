@@ -1,6 +1,7 @@
 "use client";
 
 // Adapted from Blocks ai-02 (MIT), pinned in components/blocks-so/SOURCE.json.
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   IconAlertTriangle,
   IconArrowUp,
@@ -64,7 +65,7 @@ export function BlocksAi02({
   };
   const composer = (
     <div className="flex min-h-[120px] cursor-text flex-col rounded-2xl border border-border bg-card shadow-lg transition-[border-color,box-shadow] duration-200 focus-within:border-foreground/20 focus-within:shadow-xl">
-      <div className="relative max-h-[258px] flex-1 overflow-y-auto">
+      <ScrollArea className="relative max-h-[258px] flex-1">
         <Textarea
           aria-label="Message"
           className="min-h-[72px] w-full resize-none whitespace-pre-wrap break-words border-0 bg-transparent p-3 text-base shadow-none outline-none transition-[padding] duration-200 focus-visible:ring-0 focus-visible:outline-none"
@@ -84,7 +85,7 @@ export function BlocksAi02({
           rows={1}
           value={message}
         />
-      </div>
+      </ScrollArea>
 
       <div className="flex min-h-10 items-center gap-2 p-2 pt-1">
         <div

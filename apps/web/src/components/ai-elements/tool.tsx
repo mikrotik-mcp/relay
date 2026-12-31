@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ai-elements/_ui/badge"
 import {
   Collapsible,
@@ -156,9 +157,9 @@ export const ToolOutput = ({
       <h4 className="text-muted-foreground text-xs font-medium uppercase">
         {errorText ? "Error" : "Result"}
       </h4>
-      <div
+      <ScrollArea axis="horizontal"
         className={cn(
-          "overflow-x-auto rounded-md text-xs [&_table]:w-full",
+          " rounded-md text-xs [&_table]:w-full",
           errorText
             ? "bg-destructive/10 text-destructive"
             : "bg-muted/50 text-foreground"
@@ -166,7 +167,7 @@ export const ToolOutput = ({
       >
         {errorText && <div>{errorText}</div>}
         {Output}
-      </div>
+      </ScrollArea>
     </div>
   )
 }

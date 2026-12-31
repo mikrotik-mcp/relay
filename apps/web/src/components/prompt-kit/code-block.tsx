@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import React, { useEffect, useState } from "react"
 import {createHighlighterCore} from "shiki/core"
@@ -52,12 +53,12 @@ function CodeBlockCode({
   }, [code, language, theme])
 
   const classNames = cn(
-    "w-full overflow-x-auto text-[13px] [&>pre]:px-4 [&>pre]:py-4",
+    "w-full text-[13px] [&>pre]:px-4 [&>pre]:py-4",
     className
   )
 
   // SSR fallback: render plain code if not hydrated yet
-  return highlightedHtml ? (
+  return <ScrollArea axis="horizontal" dir="ltr">{highlightedHtml ? (
     <div
       data-code-theme={theme}
       className={classNames}
@@ -70,7 +71,7 @@ function CodeBlockCode({
         <code>{code}</code>
       </pre>
     </div>
-  )
+  )}</ScrollArea>
 }
 
 export type CodeBlockGroupProps = React.HTMLAttributes<HTMLDivElement>

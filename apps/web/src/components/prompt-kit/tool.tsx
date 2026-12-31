@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
 import {
   Collapsible,
@@ -177,11 +178,11 @@ const Tool = ({ toolPart, defaultOpen = false, className }: ToolProps) => {
                 <h4 className="text-muted-foreground mb-2 text-sm font-medium">
                   Output
                 </h4>
-                <div className="bg-background max-h-60 overflow-auto rounded border p-2 font-mono text-sm">
+                <ScrollArea className="bg-background max-h-60 rounded border p-2 font-mono text-sm">
                   <pre className="whitespace-pre-wrap">
                     {formatValue(output)}
                   </pre>
-                </div>
+                </ScrollArea>
               </div>
             )}
 

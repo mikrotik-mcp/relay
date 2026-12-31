@@ -1,6 +1,7 @@
 "use client"
 
 // Blocks/shadcn Select primitive (MIT), scoped locally to keep the public host untouched.
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import type * as React from "react"
@@ -45,7 +46,7 @@ function SelectContent({
       <SelectPrimitive.Positioner align={align} alignItemWithTrigger={alignItemWithTrigger} alignOffset={alignOffset} className="isolate z-50" side={side} sideOffset={sideOffset}>
         <SelectPrimitive.Popup
           className={cn(
-            "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-closed:animate-out data-open:animate-in",
+            "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-closed:animate-out data-open:animate-in",
             className
           )}
           data-align-trigger={alignItemWithTrigger}
@@ -53,7 +54,7 @@ function SelectContent({
           {...props}
         >
           <SelectPrimitive.ScrollUpArrow className="top-0 z-10 flex w-full items-center justify-center bg-popover py-1"><ChevronUpIcon className="size-4" /></SelectPrimitive.ScrollUpArrow>
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <ScrollArea className="max-h-(--available-height)"><SelectPrimitive.List>{children}</SelectPrimitive.List></ScrollArea>
           <SelectPrimitive.ScrollDownArrow className="bottom-0 z-10 flex w-full items-center justify-center bg-popover py-1"><ChevronDownIcon className="size-4" /></SelectPrimitive.ScrollDownArrow>
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>

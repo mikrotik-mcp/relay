@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/boardui/base/buttons/button"
 import { cx } from "@/components/boardui/utils/cx"
 import { Send } from "lucide-react"
@@ -63,7 +64,7 @@ export function ChatComposer({
           ))}
         </div>
       )}
-      <div className="max-h-72 space-y-3 overflow-auto p-4">
+      <ScrollArea className="max-h-72"><div className="space-y-3 p-4">
         {messages.map((message) => (
           <div
             key={message.id}
@@ -87,7 +88,7 @@ export function ChatComposer({
             {message.content}
           </div>
         ))}
-      </div>
+      </div></ScrollArea>
       <div className="border-separator-border flex gap-2 border-t p-3">
         <textarea
           value={value}

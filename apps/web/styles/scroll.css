@@ -6,11 +6,19 @@
 }
 [data-slot="scroll-area-viewport"] {
   max-height: inherit;
+}
+:is(.page, .dialog-area, .run-scroll, .pref-scroll, .market-scroll) > [data-slot="scroll-area-viewport"] {
   overscroll-behavior: contain;
 }
 [data-axis="vertical"] > [data-slot="scroll-area-viewport"] > div {
   display: block !important;
   min-width: 0 !important;
+}
+/* Let the canvas and voice stage fill the viewport and grow with their content. */
+:is(.st-inside-area, .live-stage-area)[data-axis="vertical"] > [data-slot="scroll-area-viewport"] > div {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
 }
 [data-slot="scroll-area-scrollbar"] {
   z-index: 3;
@@ -86,10 +94,6 @@ aside {
 }
 .answer :is(table, pre) {
   max-width: none;
-}
-[data-slot="scroll-area"][data-axis="horizontal"]
-  [data-slot="scroll-area-viewport"] {
-  overscroll-behavior-y: auto;
 }
 @container (max-width:660px) {
   .selector-area {

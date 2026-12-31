@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cx } from "@/components/boardui/utils/cx"
 import { ChevronDown, ChevronUp } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
@@ -46,7 +47,7 @@ export function RecordsTable({
         className
       )}
     >
-      <div className="overflow-auto">
+      <ScrollArea axis="horizontal">
         <table className="w-full min-w-[680px] text-left text-[13px]">
           <thead className="bg-background-secondary-default text-text-secondary text-xs">
             <tr>
@@ -131,7 +132,7 @@ export function RecordsTable({
             </AnimatePresence>
           </motion.tbody>
         </table>
-      </div>
+      </ScrollArea>
       <footer className="border-separator-border text-text-secondary flex min-h-10 items-center justify-between border-t px-3 text-xs">
         <span>{records.length} records</span>
         <span>

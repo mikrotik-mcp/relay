@@ -1,6 +1,7 @@
 "use client";
 
 // Adapted from Blocks ai-01 (MIT), pinned in components/blocks-so/SOURCE.json.
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   IconMicrophone,
   IconPaperclip,
@@ -98,7 +99,7 @@ export function BlocksAi01({
             )}
             style={{ gridArea: "primary" }}
           >
-            <div className="max-h-52 flex-1 overflow-auto">
+            <ScrollArea className="max-h-52 flex-1">
               <Textarea
                 aria-label="Message"
                 className="min-h-0 resize-none rounded-none border-0 p-0 text-base shadow-none focus-visible:ring-0 focus-visible:outline-none md:text-base dark:bg-transparent"
@@ -124,7 +125,7 @@ export function BlocksAi01({
                 rows={1}
                 value={message}
               />
-            </div>
+            </ScrollArea>
           </div>
 
           <div

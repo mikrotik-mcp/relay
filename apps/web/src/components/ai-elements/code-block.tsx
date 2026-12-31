@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ai-elements/_ui/button"
 import {
   Select,
@@ -421,9 +422,9 @@ export const CodeBlockContent = ({
   const tokenized = asyncTokens ?? syncTokens
 
   return (
-    <div className="relative overflow-auto">
+    <ScrollArea axis="horizontal" className="relative">
       <CodeBlockBody showLineNumbers={showLineNumbers} tokenized={tokenized} />
-    </div>
+    </ScrollArea>
   )
 }
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cx } from "@/components/boardui/utils/cx"
 import {
   Check,
@@ -248,9 +249,9 @@ export function ThinkingState({
                           )}
                         </button>
                         {selected === tool.id && tool.detail && (
-                          <pre className="bg-background-secondary-default overflow-auto p-3 text-xs">
+                          <ScrollArea axis="horizontal"><pre className="bg-background-secondary-default p-3 text-xs">
                             {tool.detail}
-                          </pre>
+                          </pre></ScrollArea>
                         )}
                       </div>
                     )

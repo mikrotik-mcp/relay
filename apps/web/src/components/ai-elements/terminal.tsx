@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ai-elements/_ui/button"
 import { cn } from "@/lib/utils"
 
@@ -202,13 +203,12 @@ export const TerminalContent = ({
   }, [output, autoScroll])
 
   return (
-    <div
+    <ScrollArea
       className={cn(
-        "max-h-96 overflow-auto p-4 font-mono text-sm leading-relaxed",
+        "max-h-96 p-4 font-mono text-sm leading-relaxed",
         className
       )}
-      ref={containerRef}
-      {...props}
+      viewport={{ ...props, ref: containerRef }}
     >
       {children ?? (
         <pre className="break-words whitespace-pre-wrap">
@@ -218,7 +218,7 @@ export const TerminalContent = ({
           )}
         </pre>
       )}
-    </div>
+    </ScrollArea>
   )
 }
 

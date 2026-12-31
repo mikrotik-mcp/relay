@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ai-elements/_ui/button"
 import {
   Collapsible,
@@ -404,15 +405,15 @@ export const StackTraceContent = memo(
       <Collapsible open={isOpen}>
         <CollapsibleContent
           className={cn(
-            "bg-muted/30 overflow-auto border-t",
+            "bg-muted/30 border-t",
             "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=open]:animate-in",
             className
           )}
           style={{ maxHeight }}
           {...props}
-        >
+        ><ScrollArea style={{ maxHeight }}>
           {children}
-        </CollapsibleContent>
+        </ScrollArea></CollapsibleContent>
       </Collapsible>
     )
   }

@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cx } from "@/components/boardui/utils/cx"
 import { Check, ChevronDown, LoaderCircle, Wrench } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
@@ -119,9 +120,9 @@ export function ToolChips({
                   }
                   className="overflow-hidden"
                 >
-                  <pre className="bg-background-secondary-default overflow-auto p-3 text-xs">
+                  <ScrollArea axis="horizontal"><pre className="bg-background-secondary-default p-3 text-xs">
                     {step.detail}
-                  </pre>
+                  </pre></ScrollArea>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -156,16 +157,16 @@ export function ToolChips({
               </button>
               <AnimatePresence initial={false}>
                 {openDiff === diff.file && diff.lines?.length ? (
-                  <motion.pre
+                  <ScrollArea axis="horizontal"><motion.pre
                     initial={reduceMotion ? false : { height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={
                       reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }
                     }
-                    className="border-separator-border mt-2 max-w-sm overflow-auto border-t pt-2 leading-5"
+                    className="border-separator-border mt-2 max-w-sm border-t pt-2 leading-5"
                   >
                     {diff.lines.join("\n")}
-                  </motion.pre>
+                  </motion.pre></ScrollArea>
                 ) : null}
               </AnimatePresence>
             </motion.div>

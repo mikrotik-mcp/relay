@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   useEffect,
   useLayoutEffect,
@@ -321,7 +322,7 @@ export function SegmentedControl<T extends string = string>({
         {css}
       </style>
 
-      <div ref={scroller} className="ui-segc__scroller" onScroll={fades}>
+      <ScrollArea axis="horizontal" className="min-w-0 flex-1" viewport={{ ref: scroller, className: "ui-segc__scroller", onScroll: fades }}>
         <div
           ref={track}
           className="ui-segc__track"
@@ -382,7 +383,7 @@ export function SegmentedControl<T extends string = string>({
             );
           })}
         </div>
-      </div>
+      </ScrollArea>
     </div>
   );
 }
