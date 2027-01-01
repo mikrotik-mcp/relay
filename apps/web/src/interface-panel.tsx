@@ -75,12 +75,15 @@ export function InterfacePanel({
         async function worker() {
           while (active && queue.length) {
             const device = queue.shift()!;
+            let unavailable = false;
             const report: LinkReport | undefined = await api(
               "studio/interfaces",
               { mcp, revision, device },
               "POST",
               controller.signal,
-            ).catch(() => undefined);
+            ).catch((error) => {
+              unavailable = error instanceof Error && error.message === "503";
+            });
             if (active)
               set((prev) =>
                 prev.map((p) =>
@@ -88,7 +91,11 @@ export function InterfacePanel({
                     ? p
                     : report
                       ? { device, report }
-                      : { device, failed: true },
+                      : {
+                          device,
+                          failed: true,
+                          report: unavailable ? p.report : undefined,
+                        },
                 ),
               );
           }
@@ -208,16 +215,16 @@ export function InterfacePanel({
                 ))}
               </span>
               <small>
-                {failed ? (
-                  t("Read failed", "خطا در خواندن")
-                ) : report ? (
+                {report ? (
                   <>
-                    {t("Running", "فعال")} · {ports.length - up}{" "}
-                    {t("down", "قطع")}{" "}
+                    {failed ? t("Read failed · Last update", "خطا در خواندن · آخرین دریافت")
+                      : <>{t("Running", "فعال")} · {ports.length - up} {t("down", "قطع")}</>}{" "}
                     <time dir="ltr">
                       {new Date(report.at).toLocaleTimeString("en-GB")}
                     </time>
                   </>
+                ) : failed ? (
+                  t("Read failed", "خطا در خواندن")
                 ) : (
                   t("Reading…", "در حال خواندن…")
                 )}

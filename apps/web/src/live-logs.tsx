@@ -1,3 +1,4 @@
+import { FeedFailure } from "./pulse";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLiveState } from "./live-state";
 import { useRef, useState } from "react";
@@ -224,10 +225,10 @@ export function LiveLogs({
               <Router style={{ color }} />
               <bdi>{device}</bdi>
             </span>
-            {!frame?.logs ? (
+            {!frame?.logs || frame.fault ? (
               <small>
                 {frame?.fault
-                  ? t("Unavailable · retrying", "در دسترس نیست، تلاش دوباره")
+                  ? <FeedFailure frame={frame} />
                   : t("Waiting for data", "منتظر داده")}
               </small>
             ) : (

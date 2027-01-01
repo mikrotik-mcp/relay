@@ -86,8 +86,13 @@ studio.post("/interfaces", async (c) => {
     })().finally(() => probes.delete(key));
     probes.set(key, probe);
   }
-  const report = await probe;
+  const report = await probe.catch((error) => {
+    if (error instanceof Error && ["scope", "denied", "stale"].includes(error.message))
+      throw error;
+    return undefined;
+  });
   await allowed(scope, mcp, revision, [device]);
+  if (!report) return c.json({ error: "unavailable" }, 503);
   return c.json(report);
 });
 studio.get("/reading/:id", async (c) => {

@@ -1,6 +1,6 @@
 import { useLiveState, usePageVisible } from "./live-state";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useFeed, FeedStatus } from "./pulse";
+import { useFeed, FeedStatus, FeedFailure } from "./pulse";
 import {
   liveChannel,
   measurement,
@@ -294,6 +294,7 @@ function StreamingTile({ tile }: { tile: Tile }) {
     failed: 0,
     ports: [],
   };
+  const waiting = measurement(frame, tile.field!, tile.port) === undefined;
   const t = useLang();
   return (
     <div className="pl-live-tile nt st-chart">
@@ -302,11 +303,16 @@ function StreamingTile({ tile }: { tile: Tile }) {
         {tile.port && <bdi>{tile.port}</bdi>}
       </small>
       <FeedStatus {...feed} />
-      {measurement(frame, tile.field!, tile.port) === undefined ? (
+      {waiting && (
         <p role="status">
-          {t("Waiting for a measurement", "در انتظار اندازه‌گیری")}
+          {frame?.fault ? (
+            <FeedFailure frame={frame} />
+          ) : (
+            t("Waiting for a measurement", "در انتظار اندازه‌گیری")
+          )}
         </p>
-      ) : tile.kind === "heatmap" ? (
+      )}
+      {waiting && !(frame?.fault && points.length) ? null : tile.kind === "heatmap" ? (
         <Heatmap data={series} tile={tile} />
       ) : tile.kind === "chart" ? (
         <Trace series={series} field={tile.field!} />

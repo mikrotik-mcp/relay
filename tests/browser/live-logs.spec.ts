@@ -35,6 +35,21 @@ test.beforeEach(async ({ page }) => {
           );
         queueMicrotask(send);
         window.addEventListener(
+          "test-fault",
+          () => {
+            const { device, channel } = frames[0];
+            this.onmessage?.(
+              new MessageEvent("message", {
+                data: JSON.stringify([
+                  { device, channel, at: 5000, fault: true },
+                  frames[1],
+                ]),
+              }),
+            );
+          },
+          { once: true },
+        );
+        window.addEventListener(
           "test-log",
           (event) => {
             const count = event instanceof CustomEvent ? event.detail : 1;
@@ -65,6 +80,20 @@ test.beforeEach(async ({ page }) => {
   await password.fill(process.env.OWNER_PASSWORD!);
   await password.press("Enter");
   await page.getByRole("button", { name: "Logs", exact: true }).click();
+});
+
+test("a router fault keeps the last logs marked stale until recovery", async ({
+  page,
+}) => {
+  const events = page.locator(".log-feed button");
+  const tracks = page.locator(".log-tracks");
+  await expect(events).toHaveCount(4);
+  await page.evaluate(() => window.dispatchEvent(new Event("test-fault")));
+  await expect(tracks).toContainText("Last update");
+  await expect(events).toHaveCount(4);
+  await page.evaluate(() => window.dispatchEvent(new Event("test-log")));
+  await expect(events).toHaveCount(5);
+  await expect(tracks).not.toContainText("Last update");
 });
 
 test("manual pause survives reload while leaving a running view only suspends it", async ({

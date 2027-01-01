@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { Radio, Pause, Play } from "lucide-react";
 import { FieldSelect } from "@/components/ui/field-select";
 import { useLang } from "./ui";
-import { Meter, FeedStatus, useFeed } from "./pulse";
+import { Meter, FeedStatus, FeedFailure, useFeed } from "./pulse";
 import type { Channel, Frame } from "../../../packages/core/pulse";
 import { units, type Measure } from "../../../packages/core/history";
 export function LiveCenter({
@@ -160,10 +160,7 @@ export function LiveCenter({
                         <bdi>{device}</bdi>
                         <small>
                           {frame?.fault
-                            ? t(
-                                "Unavailable · retrying",
-                                "در دسترس نیست، تلاش دوباره",
-                              )
+                            ? <FeedFailure frame={frame} />
                             : frame
                               ? new Date(frame.at).toLocaleTimeString()
                               : t("Waiting for data", "منتظر داده")}

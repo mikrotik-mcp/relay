@@ -93,10 +93,15 @@ export function useFeed(
           const fresh = JSON.parse(e.data) as Frame[];
           if (fresh.length) {
             failures = 0;
-            mark(fresh.every((f) => f.fault) ? "retrying" : "live");
+            mark("live");
             set((prev) => {
               const next = { ...prev };
-              for (const f of fresh) next[f.device + "/" + f.channel] = f;
+              for (const f of fresh) {
+                const key = f.device + "/" + f.channel;
+                const last = next[key];
+                // A per-router fault is not an empty inventory or a new sample.
+                next[key] = f.fault && last ? { ...last, fault: true } : f;
+              }
               return next;
             });
           }
@@ -114,10 +119,24 @@ export function useFeed(
   }, [url, query, view, running, attempt]);
   return {
     frames,
-    status: running ? status : "paused",
+    status: !running ? "paused"
+      : status === "live" && Object.values(frames).some((f) => f.fault)
+        ? "retrying" : status,
     reconnect: () => retry((a) => a + 1),
   };
 }
+export function FeedFailure({ frame }: { frame: Frame }) {
+  const t = useLang();
+  if (!(frame.ports || frame.logs || frame.clients || frame.values || frame.events))
+    return t("Unavailable · retrying", "در دسترس نیست، تلاش دوباره");
+  return (
+    <>
+      {t("Feed interrupted · Last update", "ارتباط قطع شد · آخرین دریافت")}{" "}
+      <bdi>{new Date(frame.at).toLocaleTimeString()}</bdi>
+    </>
+  );
+}
+
 export function FeedStatus({
   status,
   reconnect,
@@ -315,7 +334,7 @@ export function Meter({
       (p) => p.at >= (last?.at ?? 0) - (period ?? windowMs),
     ),
     summary = stats(points);
-  const current = frame && ratePoint(frame, port);
+  const current = frame && !frame.fault ? ratePoint(frame, port) : undefined;
   async function pin() {
     try {
       const board = await api("studio/board");
@@ -419,7 +438,7 @@ export function Meter({
           {!current ? (
             <span role="status">
               {frame?.fault
-                ? t("Feed interrupted", "اتصال قطع شد")
+                ? <FeedFailure frame={frame} />
                 : t("Waiting for rate samples", "در انتظار نمونه‌های ترافیک")}
             </span>
           ) : (

@@ -1,3 +1,4 @@
+import { FeedFailure } from "./pulse";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useState } from "react";
 import {
@@ -220,7 +221,7 @@ export function LiveClients({
                 <b>{frame?.clients ? group.length : "—"}</b>
                 <small>
                   {frame?.fault ? (
-                    t("Unavailable · retrying", "در دسترس نیست، تلاش دوباره")
+                    <FeedFailure frame={frame} />
                   ) : frame ? (
                     <bdi dir="ltr">
                       {new Date(frame.at).toLocaleTimeString()}
