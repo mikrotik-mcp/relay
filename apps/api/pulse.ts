@@ -1,4 +1,5 @@
 import { policyFor } from "../../packages/core/governance";
+import { guardLogProgress } from "./log-progress";
 import type { VpnSnapshot } from "../../packages/core/openvpn";
 import { setTimeout as delay } from "node:timers/promises";
 import { hour, measure, type Sample } from "../../packages/core/history";
@@ -546,10 +547,23 @@ export async function followLogs(
       },
       tls: { serverName, rejectUnauthorized: true },
     });
-    const timer = setTimeout(() => finish(true), p.timeoutMs);
+    const guard = guardLogProgress(
+      p.timeoutMs,
+      async (signal) => {
+        const res = await request(
+          cfg,
+          "/api/logs?" + new URLSearchParams({ device }),
+          signal,
+        );
+        if (!res.ok) throw Error("logs");
+        return res.json();
+      },
+      receive,
+      () => finish(true),
+    );
     const abort = () => finish(false);
     function finish(failed: boolean) {
-      clearTimeout(timer);
+      guard.stop();
       signal.removeEventListener("abort", abort);
       socket.onmessage = null;
       socket.onerror = null;
@@ -563,8 +577,7 @@ export async function followLogs(
       try {
         if (typeof e.data !== "string" || e.data.length > 8_000_000)
           throw Error();
-        receive(JSON.parse(e.data));
-        clearTimeout(timer);
+        guard.accept(JSON.parse(e.data));
       } catch {
         finish(true);
       }

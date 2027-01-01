@@ -6,6 +6,8 @@ import { planOptions } from "../../packages/core/plan-models";
 import { analyze } from "../../packages/core/analysis";
 import { policyFor } from "../../packages/core/governance";
 import { active } from "../../packages/core/runner";
+import { temporaryReadError } from "../../packages/core/mcp";
+import { verifyWatchInventory } from "./log-progress";
 import {
   clean,
   connection,
@@ -74,6 +76,7 @@ async function access(
   mcp: string,
   devices: string[],
   revision: string,
+  completedWatch?: Job,
 ) {
   const { p, cfg } = await load(scope, mcp);
   if (
@@ -82,7 +85,22 @@ async function access(
     (await policyFor(scope)).privacy
   )
     throw Error("access");
-  const names = await allowed(p, AbortSignal.timeout(p.timeoutMs));
+  const names = completedWatch && !p.launch
+    ? await verifyWatchInventory(
+        p.timeoutMs,
+        cfg.retry * 1000,
+        async (signal) => {
+          // Keep the checkpoint owned until the final read settles. Cancellation
+          // removes the job, so a delayed retry cannot submit a model request.
+          const renewed = await reports.updateOne(owned(completedWatch), {
+            $set: { lease: Date.now() + p.timeoutMs + leaseMs },
+          });
+          if (!renewed.matchedCount) throw Error("cancelled");
+          return allowed(p, signal);
+        },
+        temporaryReadError,
+      )
+    : await allowed(p, AbortSignal.timeout(p.timeoutMs));
   if (!devices.every((d) => names.includes(d))) throw Error("device");
   return { p, cfg };
 }
@@ -290,8 +308,12 @@ async function processReport(j: Job) {
     );
     if (!j.counts.some(Boolean)) return finish(j, "empty");
   }
-  const { cfg } = await access(j.scope, j.mcp, j.devices, j.revision);
-  if (cfg.version !== j.version) throw Error("changed");
+  await access(j.scope, j.mcp, j.devices, j.revision, j.watch ? j : undefined);
+  if (
+    (await load(j.scope, j.mcp)).cfg.version !== j.version ||
+    (await active(j.scope)).role !== "admin" ||
+    (await policyFor(j.scope)).privacy
+  ) throw Error("changed");
   // Never replay an inference after a crash. It may have incurred a provider charge.
   const claim = await reports.updateOne(owned(j), {
     $set: {

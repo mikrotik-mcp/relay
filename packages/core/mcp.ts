@@ -95,20 +95,24 @@ function validate(schema: Args, args: Args) {
   )
     throw Error("schema");
 }
+export function temporaryReadError(e: unknown) {
+  return (
+    (e instanceof McpError && e.code === ErrorCode.RequestTimeout) ||
+    (e instanceof StreamableHTTPError &&
+      [408, 502, 503, 504].includes(e.code ?? 0)) ||
+    (e instanceof Error &&
+      "code" in e &&
+      ["ETIMEDOUT", "ECONNRESET"].includes(String(e.code)))
+  );
+}
+
 // Retry only a failed HTTP handshake or inventory read, before any device call.
 export async function connectForRead(p: Profile, signal: AbortSignal, progress?: (value: number) => void) {
   try {
     return await connect(p, signal, progress);
   } catch (e) {
     if (p.launch || signal.aborted) throw e;
-    if (
-      (e instanceof McpError && e.code === ErrorCode.RequestTimeout) ||
-      (e instanceof StreamableHTTPError &&
-        [408, 502, 503, 504].includes(e.code ?? 0)) ||
-      (e instanceof Error &&
-        "code" in e &&
-        ["ETIMEDOUT", "ECONNRESET"].includes(String(e.code)))
-    )
+    if (temporaryReadError(e))
       return connect(p, signal, progress);
     throw e;
   }
