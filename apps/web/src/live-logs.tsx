@@ -1,4 +1,5 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLiveState } from "./live-state";
 import { useRef, useState } from "react";
 import {
   Activity,
@@ -85,13 +86,21 @@ export function LiveLogs({
   canAnalyzeLogs: boolean;
 } & AnalysisProps) {
   const t = useLang();
-  const [query, search] = useState("");
-  const [level, severity] = useState("");
-  const [source, select] = useState("");
-  const [snapshot, freeze] = useState<typeof frames>();
+  const view = [analysis.mcp, analysis.revision, targets, canAnalyzeLogs];
+  const [query, search] = useLiveState(["log-query", ...view], "");
+  const [level, severity] = useLiveState(["log-level", ...view], "");
+  const [source, select] = useLiveState(["log-source", ...view], "");
+  const [snapshot, freeze] = useLiveState<typeof frames | undefined>(["log-hold", ...view], undefined);
   const [detail, inspect] = useState("");
-  const [picked, pick] = useState(new Map<string, Entry>());
-  const [open, show] = useState(false);
+  const [entries, save] = useLiveState<[string, Entry][]>(["log-picks", ...view], []);
+  const picked = new Map(entries);
+  const anchor = useRef("");
+  const [overLimit, setOverLimit] = useState(false);
+  function pick(items: Map<string, Entry>) {
+    setOverLimit(items.size > 48);
+    if (items.size <= 48) save([...items]);
+  }
+  const [open, show] = useLiveState(["log-analysis", ...view], false);
   const feed = useRef<HTMLDivElement>(null);
   const scope = snapshot ?? frames;
   const needle = query.trim().toLowerCase();
@@ -138,6 +147,19 @@ export function LiveLogs({
     ({ device, frame }) => (!source || source === device) && frame?.logs,
   );
   const filtered = !!(source || level || query);
+  function toggle(index: number, checked: boolean, shift: boolean) {
+    if (!snapshot) freeze(frames);
+    const start = shift ? rows.findIndex((row) => eventId(row) === anchor.current) : -1;
+    if (start < 0) anchor.current = eventId(rows[index]);
+    const from = start < 0 ? index : start;
+    const next = new Map(picked);
+    for (const row of rows.slice(Math.min(from, index), Math.max(from, index) + 1)) {
+      if (!row.summary) continue;
+      if (checked) next.set(eventId(row), row);
+      else next.delete(eventId(row));
+    }
+    pick(next);
+  }
   function top() {
     inspect("");
     if (feed.current) feed.current.scrollTop = 0;
@@ -298,8 +320,24 @@ export function LiveLogs({
               summary,
             }),
           )}
-          reset={() => pick(new Map())}
+          reset={() => {
+            anchor.current = "";
+            pick(new Map());
+          }}
+          unpick={(index) => {
+            const next = new Map(picked);
+            const key = [...next.keys()][index];
+            if (anchor.current === key) anchor.current = "";
+            next.delete(key);
+            pick(next);
+          }}
         />
+      )}
+      {overLimit && (
+        <p role="alert" className="px-4 py-2 text-sm">
+          {t("Select a smaller range. You can analyze up to 48 events at once.",
+            "بازهٔ کوچک‌تری انتخاب کنید. هر بار می‌توانید حداکثر ۴۸ رخداد را تحلیل کنید.")}
+        </p>
       )}
       <ScrollArea
         className="log-feed"
@@ -312,7 +350,7 @@ export function LiveLogs({
         }}
       >
         <ol>
-          {rows.map((e) => {
+          {rows.map((e, index) => {
             const key = eventId(e),
               expanded = key === detail,
               Icon = levels.get(e.level) ?? CircleHelp;
@@ -331,12 +369,9 @@ export function LiveLogs({
                     disabled={
                       !e.summary || (!picked.has(key) && picked.size >= 48)
                     }
-                    onChange={() => {
-                      if (!snapshot) freeze(frames);
-                      const next = new Map(picked);
-                      if (!next.delete(key)) next.set(key, e);
-                      pick(next);
-                    }}
+                    onChange={({ currentTarget, nativeEvent }) =>
+                      toggle(index, currentTarget.checked, nativeEvent instanceof MouseEvent && nativeEvent.shiftKey)
+                    }
                   />
                 )}
                 <button

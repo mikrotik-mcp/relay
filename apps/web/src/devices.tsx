@@ -1,4 +1,5 @@
 import { McpSubscriptions } from "./mcp-subscriptions";
+import { useLiveState, usePageVisible } from "./live-state";
 import { useEffect, useId, useState } from "react";
 import {
   Activity,
@@ -115,11 +116,13 @@ function RouterArt() {
   );
 }
 
-function SafeMonitor({ mcp }: { mcp: string }) {
+function SafeMonitor({ mcp, revision }: { mcp: string; revision:string }) {
   const t = useLang();
-  const [live, setLive] = useState<Monitor>();
+  const visible = usePageVisible();
+  const [live, setLive] = useLiveState<Monitor | undefined>(["safe", mcp, revision], undefined);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
+    if (!visible) return;
     const source = new EventSource("/api/devices/" + mcp + "/live");
     source.onmessage = (e) => {
       setLive(JSON.parse(e.data));
@@ -129,8 +132,11 @@ function SafeMonitor({ mcp }: { mcp: string }) {
       setLive(undefined);
       setOffline(true);
     };
-    return () => source.close();
-  }, [mcp]);
+    return () => {
+      source.onmessage = source.onerror = null;
+      source.close();
+    };
+  }, [mcp, revision, visible]);
   return (
     <section className="dv-notice" role="status">
       <Radio size={17} />
@@ -186,7 +192,7 @@ export function Devices({
   const servers = state.profiles.filter((p) => p.adapter === "mcp");
   const server = servers.find((p) => p.key === mcp);
   const devices = server?.devices ?? [];
-  const [subscriptions, toggleSubscriptions] = useState(false);
+  const [subscriptions, toggleSubscriptions] = useLiveState(["subscriptions", mcp, server?.revision], false);
   const [offset, setOffset] = useState(0);
   const start = offset < devices.length ? offset : 0;
   const visible = devices.slice(start, start + 8);
@@ -195,7 +201,7 @@ export function Devices({
   );
   const [results, setResults] = useState<Result[]>([]);
   const [running, run] = useState<string[]>([]);
-  const [watch, setWatch] = useState(false);
+  const [watch, setWatch] = useLiveState(["safe-watch", mcp, server?.revision], false);
   const [access, setAccess] = useState<Access>();
   const [testing, test] = useState(false);
   const [error, setError] = useState("");
@@ -293,12 +299,13 @@ export function Devices({
           )}
           {subscriptions && server && (
             <McpSubscriptions
+              view="devices"
               key={mcp + server.revision}
               mcp={mcp}
               revision={server.revision}
             />
           )}
-          {watch && <SafeMonitor mcp={mcp} />}
+          {watch && server && <SafeMonitor mcp={mcp} revision={server.revision} />}
           {error && (
             <div role="alert" className="dv-notice">
               <CircleAlert size={18} />

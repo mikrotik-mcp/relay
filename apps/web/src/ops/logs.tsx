@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePageVisible } from "../live-state";
 import { Button as B, Input, useLang, type State } from "../ui";
 import { Ask, facts, type Server } from "./incident";
 import type { DeskProps } from "./desk";
@@ -30,8 +31,9 @@ function LogView({
     [error, say] = useState(false);
   const picker = (window as Window & { showOpenFilePicker?: Picker })
     .showOpenFilePicker;
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!handle) return;
+    if (!handle || !visible) return;
     let valid = true;
     const load = async () => {
       try {
@@ -54,7 +56,7 @@ function LogView({
       valid = false;
       clearInterval(timer);
     };
-  }, [handle]);
+  }, [handle, visible]);
   const groups = cluster(lines, search);
   const peak = Math.max(1, ...groups.map(([, g]) => g.count));
   const records = groups.slice(0, 56).map(([pattern, count], i) => ({

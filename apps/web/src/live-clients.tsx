@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { Frame } from "../../../packages/core/pulse";
 import { api, useLang } from "./ui";
 import { rate } from "./traffic-plot";
+import { useLiveState } from "./live-state";
 import "../styles/live-clients.css";
 
 const address = z.ipv4();
@@ -26,6 +27,7 @@ const tones = new Map([
 const tone = (status: string) => tones.get(status) ?? "var(--quiet)";
 
 function Queue({
+  revision,
   device,
   ip,
   mcp,
@@ -33,16 +35,19 @@ function Queue({
 }: {
   device: string;
   ip: string;
+  revision: string;
   mcp: string;
   paused: boolean;
 }) {
   const t = useLang();
-  const [sample, setSample] = useState<
+  const [sample, setSample] = useLiveState<
     | { source: "queue" | "none"; rxBitsPerSec: number; txBitsPerSec: number }
     | "error"
-  >();
+    | undefined
+  >(["queue", mcp, revision, device, ip], undefined);
   useEffect(() => {
     if (paused) return;
+    const controller = new AbortController();
     let done = false,
       timer: ReturnType<typeof setTimeout>;
     async function read() {
@@ -50,6 +55,7 @@ function Queue({
         try {
           const result = await api(
             "pulse/" + mcp + "/client?" + new URLSearchParams({ device, ip }),
+            undefined, "GET", controller.signal,
           );
           if (!done) setSample(result);
         } catch {
@@ -61,6 +67,7 @@ function Queue({
     void read();
     return () => {
       done = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [mcp, ip, device, paused]);
@@ -88,6 +95,7 @@ function Queue({
 }
 
 export function LiveClients({
+  revision,
   targets,
   frames,
   mcp,
@@ -95,14 +103,17 @@ export function LiveClients({
 }: {
   targets: string[];
   frames: Record<string, Frame>;
+  revision: string;
   mcp: string;
   paused: boolean;
 }) {
   const t = useLang();
-  const [query, search] = useState("");
-  const [status, filter] = useState<string | null>(null);
-  const [router, focus] = useState("");
-  const [open, select] = useState(new Map<string, string>());
+  const scope = [mcp, revision, targets];
+  const [query, search] = useLiveState(["client-query", ...scope], "");
+  const [status, filter] = useLiveState<string | null>(["client-status", ...scope], null);
+  const [router, focus] = useLiveState(["client-router", ...scope], "");
+  const [expandedClients, select] = useLiveState<[string, string][]>(["clients", mcp, revision, targets], []);
+  const open = new Map(expandedClients);
   const [limit, show] = useState(50);
   const match = query.trim().toLowerCase();
   const routers = targets.map((device) => {
@@ -294,7 +305,7 @@ export function LiveClients({
                     const next = new Map(open);
                     if (expanded) next.delete(device);
                     else next.set(device, ip);
-                    select(next);
+                    select([...next]);
                   }}
                 >
                   <span
@@ -319,7 +330,7 @@ export function LiveClients({
                   {valid && <ChevronDown />}
                 </button>
                 {valid && expanded && (
-                  <Queue {...{ device, ip, mcp, paused }} />
+                  <Queue {...{ device, ip, mcp, revision, paused }} />
                 )}
               </div>
             );

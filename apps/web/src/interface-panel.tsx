@@ -1,4 +1,5 @@
 import { useUrlTab } from "./use-url-tab";
+import { useLivePause, useLiveState, usePageVisible } from "./live-state";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEffect, useState } from "react";
 import {
@@ -31,37 +32,35 @@ const reasons = {
 export function InterfacePanel({
   mcp,
   revision,
+  tile,
 }: {
   mcp: string;
   revision: string;
+  tile: string;
 }) {
   const t = useLang(),
-    [data, set] = useState<Result[]>([]),
+    [data, set] = useLiveState<Result[]>(["interfaces", tile, mcp, revision], []),
     [busy, load] = useState(true),
-    [paused, pause] = useState(false),
+    [paused, pause] = useLivePause("interfaces", tile, mcp),
     [tick, refresh] = useState(0),
-    [filter, select] = useState(""),
+    [filter, select] = useLiveState(["interfaces-filter", tile, mcp, revision], ""),
     [status, restrict] = useUrlTab("all", ["all", "inactive"], "interfaces"),
-    [query, search] = useState(""),
+    [query, search] = useLiveState(["interfaces-query", tile, mcp, revision], ""),
     [error, fail] = useState(false);
   const onlyDown = status === "inactive";
-  const [hidden, hide] = useState(document.hidden);
-  useEffect(() => {
-    const visibility = () => hide(document.hidden);
-    document.addEventListener("visibilitychange", visibility);
-    return () => document.removeEventListener("visibilitychange", visibility);
-  }, []);
+  const hidden = !usePageVisible();
   useEffect(() => {
     if (paused || hidden) {
       load(false);
       return;
     }
+    const controller = new AbortController();
     let active = true,
       timer: number;
     async function poll() {
       load(true);
       try {
-        const config = await api("metrics/" + mcp);
+        const config = await api("metrics/" + mcp, undefined, "GET", controller.signal);
         if (!active) return;
         if (config.revision !== revision) throw Error("stale");
         fail(false);
@@ -79,6 +78,8 @@ export function InterfacePanel({
             const report: LinkReport | undefined = await api(
               "studio/interfaces",
               { mcp, revision, device },
+              "POST",
+              controller.signal,
             ).catch(() => undefined);
             if (active)
               set((prev) =>
@@ -108,6 +109,7 @@ export function InterfacePanel({
     void poll();
     return () => {
       active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [mcp, revision, tick, paused, hidden]);

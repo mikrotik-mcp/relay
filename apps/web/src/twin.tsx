@@ -1,4 +1,5 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { usePageVisible } from "./live-state";
 import { useEffect, useState, useRef } from "react";
 import { Controls, Position, type Node, type Edge } from "@xyflow/react";
 import { Canvas } from "@/components/ai-elements/canvas";
@@ -221,6 +222,7 @@ export default function MapPanel({
 }: Props) {
   const t = useLang();
   const [showFleet, setShowFleet] = useState(!!fleet);
+  const visible = usePageVisible();
   const [twin, setTwin] = useState<Twin>(),
     [error, fail] = useState(false),
     [busy, lock] = useState(false);
@@ -231,6 +233,7 @@ export default function MapPanel({
     [port, onPort] = useState(""),
     [refresh, update] = useState(0);
   useEffect(() => {
+    if (!visible) return;
     let active = true;
     const read = () =>
       api(
@@ -258,7 +261,7 @@ export default function MapPanel({
       active = false;
       clearInterval(timer);
     };
-  }, [base, revision, version, refresh, until]);
+  }, [base, revision, version, refresh, until, visible]);
   const router = twin?.devices.find((d) => d.device === device);
   if (!router || !twin || (until && twin.at !== until))
     return (

@@ -148,9 +148,11 @@ export async function api(
   path: string,
   body?: object,
   method = body ? "POST" : "GET",
+  signal?: AbortSignal,
 ) {
   const r = await fetch("/api/" + path, {
     method,
+    signal,
     headers: { "X-Relay": "1", "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -271,6 +273,7 @@ export type Plan = {
   expires: number;
 };
 export type State = {
+  liveCacheKey?: string;
   organization?: { name: string; color: string; domain: string; limit: number };
   setup?: { step: number; dismissed: boolean };
   directLive: boolean;

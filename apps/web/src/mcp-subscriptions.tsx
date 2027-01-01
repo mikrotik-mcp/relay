@@ -1,4 +1,5 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLivePause, useLiveState, usePageVisible } from "./live-state";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -219,21 +220,37 @@ function Snapshot({ frame: f }: { frame: ResourceFrame }) {
 export function McpSubscriptions({
   mcp,
   revision,
+  view,
 }: {
   mcp: string;
   revision: string;
+  view: "live" | "devices";
 }) {
+  const visible = usePageVisible();
+  const [stopped, pause] = useLivePause("subscriptions", view, mcp);
+  const scope = [view, mcp, revision];
   const t = useLang(),
     [attempt, start] = useState(1),
-    [status, mark] = useState("opening");
+    [status, mark] = useState(stopped ? "stopped" : "opening");
   const [catalog, setCatalog] = useState<Catalog>(),
     [topic, choose] = useState<Topic>("timeline"),
     [device, pick] = useState(""),
     [slug, setSlug] = useState("");
-  const [timeline, save] = useState<Recording>(),
-    [detail, setDetail] = useState<ResourceFrame>(),
-    [active, setActive] = useState<Topic>(),
-    [target, setTarget] = useState("");
+  const [local, openFile] = useState<Recording>();
+  const [latest, save] = useLiveState<Recording | undefined>(
+      ["timeline", ...scope],
+      undefined,
+    ),
+    [detail, setDetail] = useLiveState<ResourceFrame | undefined>(
+      ["resource", ...scope],
+      undefined,
+    ),
+    [active, setActive] = useLiveState<Topic | undefined>(
+      ["topic", ...scope],
+      undefined,
+    ),
+    [target, setTarget] = useLiveState(["target", ...scope], "");
+  const timeline = local ?? latest;
   const [reading, show] = useState<Reading>(),
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false);
@@ -246,29 +263,53 @@ export function McpSubscriptions({
     setBusy(false);
   }
   useEffect(() => {
+    if (!visible || stopped || local) return;
     const s = new EventSource(
       "/api/subscriptions/" + mcp + "?revision=" + encodeURIComponent(revision),
     );
     stream.current = s;
+    let restoring = false;
     mark("opening");
     setCatalog(undefined);
-    save(undefined);
-    setDetail(undefined);
     show(undefined);
-    setActive(undefined);
+    setBusy(false);
     fail("");
     setSlug("");
-    setTarget("");
     s.addEventListener("catalog", (e) => {
+      if (stream.current !== s) return;
       const c: Catalog = JSON.parse(e.data);
       setCatalog(c);
-      pick(c.devices[0] ?? "");
       const first = c.topics.find((k) => !Object.hasOwn(templates, k))!;
-      choose(first);
-      setActive(first);
+      const restore =
+        active &&
+        c.topics.includes(active) &&
+        (!Object.hasOwn(templates, active) ||
+          (active === "tool" || active === "module"
+            ? /^[\w-]{1,128}$/.test(target)
+            : c.devices.includes(target)));
+      const next = restore ? active! : first;
+      pick(c.devices.includes(target) ? target : (c.devices[0] ?? ""));
+      choose(next);
+      if (next === "tool" || next === "module") setSlug(target);
+      if (next !== first) {
+        restoring = true;
+        void send(
+          {
+            action: "select",
+            topic: next,
+            key: target || undefined,
+          },
+          c,
+        );
+      } else {
+        setActive(first);
+        setTarget("");
+        if (!restore) setDetail(undefined);
+      }
       mark("live");
     });
     s.addEventListener("snapshot", (e) => {
+      if (stream.current !== s) return;
       const { topic, data }: { topic: Topic; data: ResourceFrame } = JSON.parse(
         e.data,
       );
@@ -276,48 +317,59 @@ export function McpSubscriptions({
       else setDetail(data);
     });
     s.addEventListener("selected", (e) => {
+      if (stream.current !== s) return;
       const { topic, key } = JSON.parse(e.data);
       setActive(topic);
       setTarget(key ?? "");
-      setDetail(undefined);
+      if (!restoring || topic !== active || (key ?? "") !== target)
+        setDetail(undefined);
+      restoring = false;
       setBusy(false);
     });
     s.addEventListener("reading", (e) => {
+      if (stream.current !== s) return;
       show(JSON.parse(e.data));
       setBusy(false);
     });
     s.addEventListener("unavailable", () => {
+      if (stream.current !== s) return;
       fail("request");
       setBusy(false);
     });
-    s.addEventListener("ended", (e) =>
-      stop(JSON.parse(e.data).unsupported ? "unsupported" : "lost"),
-    );
-    s.onerror = () => stop("lost");
+    s.addEventListener("ended", (e) => {
+      if (stream.current === s)
+        stop(JSON.parse(e.data).unsupported ? "unsupported" : "lost");
+    });
+    s.onerror = () => {
+      if (stream.current === s) stop("lost");
+    };
     return () => {
       s.close();
       stream.current = null;
     };
-  }, [mcp, revision, attempt]);
+  }, [mcp, revision, attempt, visible, stopped, local]);
   const live = status === "live",
     template = Object.hasOwn(templates, topic),
     text = topic === "tool" || topic === "module";
-  async function send(body: object) {
-    if (!live || !catalog || busy) return;
+  async function send(body: object, reconnect?: Catalog) {
+    const connection = reconnect ?? catalog;
     const source = stream.current;
+    if (!source || !connection || (!reconnect && (!live || busy))) return;
     fail("");
     setBusy(true);
     try {
-      await api("subscriptions/" + mcp + "/" + catalog.session, body);
+      await api("subscriptions/" + mcp + "/" + connection.session, body);
     } catch {
       if (stream.current === source) {
+        if (reconnect) stop("lost");
         fail("request");
         setBusy(false);
       }
     }
   }
-  const frame = active === "timeline" ? undefined : detail;
-  const data = active === "timeline" ? timeline : frame;
+  const current = local ? "timeline" : active;
+  const frame = current === "timeline" ? undefined : detail;
+  const data = current === "timeline" ? timeline : frame;
   const routerPicker = catalog && (
     <FieldSelect
       label={t("Router", "روتر")}
@@ -383,9 +435,7 @@ export function McpSubscriptions({
                 const data = recording.parse(JSON.parse(await f.text()));
                 stop("file");
                 setCatalog(undefined);
-                setActive("timeline");
-                setTarget("");
-                save(data);
+                openFile(data);
                 show(undefined);
                 fail("");
               } catch {
@@ -394,12 +444,23 @@ export function McpSubscriptions({
             }}
           />
           {live || status === "opening" ? (
-            <button onClick={() => stop("stopped")}>
+            <button
+              onClick={() => {
+                pause(true);
+                stop("stopped");
+              }}
+            >
               <Square />
               {t("Stop", "توقف")}
             </button>
           ) : (
-            <button onClick={() => start(attempt + 1)}>
+            <button
+              onClick={() => {
+                openFile(undefined);
+                pause(false);
+                start(attempt + 1);
+              }}
+            >
               <RefreshCw />
               {t("Reconnect", "اتصال مجدد")}
             </button>
@@ -470,11 +531,11 @@ export function McpSubscriptions({
               )}
         </p>
       )}
-      {active && (
+      {current && (
         <div className="pl-line">
           <h2 className="pl-actions">
             <Activity size={17} />
-            {t(...labels[active])} <bdi>{target}</bdi>
+            {t(...labels[current])} <bdi>{!local && target}</bdi>
           </h2>
           {data && (
             <span className="pl-meta">

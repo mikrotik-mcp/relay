@@ -1,4 +1,5 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLivePause, useLiveState, usePageVisible } from "./live-state";
 import { Period, TrafficPlot, rate } from "./traffic-plot";
 export { rate } from "./traffic-plot";
 import { useEffect, useState } from "react";
@@ -35,9 +36,10 @@ export function useFeed(
   channels: Channel[],
   enabled = true,
   revision?: string,
+  view = "canvas",
 ) {
-  const [frames, set] = useState<Record<string, Frame>>({}),
-    [status, mark] = useState("connecting"),
+  const visible = usePageVisible();
+  const [status, mark] = useState("connecting"),
     [attempt, retry] = useState(0);
   const q = new URLSearchParams();
   devices.forEach((device) => q.append("device", device));
@@ -45,11 +47,13 @@ export function useFeed(
   if (revision) q.set("revision", revision);
   const url = "pulse/" + mcp,
     query = q.toString();
+  const [frames, set] = useLiveState<Record<string, Frame>>(
+    ["feed", view, url, query], {},
+  );
+  const running = enabled && visible;
   useEffect(() => {
-    set({});
-  }, [url, query]);
-  useEffect(() => {
-    if (!enabled) return;
+    if (!running) return;
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined,
       failures = 0;
     let source: EventSource | undefined,
@@ -64,7 +68,7 @@ export function useFeed(
       if (disposed || document.hidden) return;
       mark("connecting");
       try {
-        const cfg = await api(url);
+        const cfg = await api(url, undefined, "GET", controller.signal);
         if (disposed || document.hidden || source) return;
         if (!cfg.enabled) {
           set({});
@@ -73,6 +77,7 @@ export function useFeed(
         }
         source = new EventSource("/api/" + url + "/feed?" + query);
         source.onerror = () => {
+          if (disposed || document.hidden) return;
           set({});
           mark("offline");
           // EventSource does not reconnect on a failed initial HTTP handshake.
@@ -84,6 +89,7 @@ export function useFeed(
             timer = setTimeout(open, cfg.retry * 1000);
         };
         source.onmessage = (e) => {
+          if (disposed || document.hidden) return;
           const fresh = JSON.parse(e.data) as Frame[];
           if (fresh.length) {
             failures = 0;
@@ -99,17 +105,16 @@ export function useFeed(
         if (!disposed) mark("offline");
       }
     }
-    document.addEventListener("visibilitychange", open);
     void open();
     return () => {
       disposed = true;
+      controller.abort();
       close();
-      document.removeEventListener("visibilitychange", open);
     };
-  }, [url, query, enabled, attempt]);
+  }, [url, query, view, running, attempt]);
   return {
     frames,
-    status: enabled ? status : "paused",
+    status: running ? status : "paused",
     reconnect: () => retry((a) => a + 1),
   };
 }
@@ -155,17 +160,19 @@ export function strongest(f?: Frame) {
   );
 }
 function PortList({
+  scope,
   ports,
   port,
   choose,
 }: {
+  scope: unknown[];
   ports: Port[];
   port: string;
   choose: (name: string) => void;
 }) {
   const t = useLang();
-  const [filter, show] = useState("all");
-  const [query, search] = useState("");
+  const [filter, show] = useLiveState(["ports-filter", ...scope], "all");
+  const [query, search] = useLiveState(["ports-query", ...scope], "");
   const active = (p: Port) => p.running && !p.disabled;
   const up = ports.filter(active).length;
   const peak = ports.reduce(
@@ -273,10 +280,11 @@ export function Meter({
   period?: number;
   paused?: boolean;
 }) {
+  const scope = [run, mcp, revision, device];
   const t = useLang(),
-    [selected, select] = useState(initial),
-    [windowMs, range] = useState(60000),
-    [history, set] = useState<RatePoint[]>([]),
+    [selected, select] = useLiveState(["port", ...scope], initial),
+    [windowMs, range] = useLiveState(["range", ...scope], 60000),
+    [history, set] = useLiveState<RatePoint[]>(["rates", ...scope], []),
     [message, say] = useState("");
   const port = selected || strongest(frame);
   function choose(name: string) {
@@ -431,7 +439,7 @@ export function Meter({
       </div>
       {message && <small role="status">{message}</small>}
       {showPorts && frame?.ports && (
-        <PortList ports={frame.ports} port={port} choose={choose} />
+        <PortList scope={scope} ports={frame.ports} port={port} choose={choose} />
       )}
       {snap && (
         <small className="pl-snap" dir="ltr">
@@ -466,15 +474,16 @@ export function LiveGroup({
   stop: () => void;
 }) {
   const t = useLang(),
-    [paused, pause] = useState(false),
+    [paused, pause] = useLivePause("chat", run, mcp),
     [wide, expand] = useState(false),
-    [period, range] = useState(60000);
+    [period, range] = useLiveState(["period", run, mcp], 60000);
   const { frames, status, reconnect } = useFeed(
     mcp,
     devices,
     ["interfaces"],
     !paused,
     revision,
+    "chat:" + run,
   );
   return (
     <section
@@ -520,7 +529,8 @@ export function LiveGroup({
         {devices.map((device) => (
           <Meter
             key={device}
-            {...{ device, mcp, revision, run, period, paused }}
+            {...{ device, mcp, revision, run, period }}
+            paused={status === "paused"}
             frame={frames[device + "/interfaces"]}
           />
         ))}
@@ -537,7 +547,7 @@ export function ChatPulse({
   servers: State["profiles"];
 }) {
   const t = useLang(),
-    [open, show] = useState(false);
+    [open, show] = useLiveState(["chat-live", row.key, servers.map(s=>[s.key, s.revision])], false);
   const groups = servers
     .map((s) => ({
       mcp: s.key,

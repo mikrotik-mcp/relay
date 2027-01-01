@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLiveState } from "./live-state";
 import { useLang } from "./ui";
 import { format } from "./metrics";
 import { OpenVpnUsage } from "./openvpn-usage";
@@ -21,8 +22,8 @@ export function LiveVpn({
   paused: boolean;
 }) {
   const t = useLang(),
-    [watch, set] = useState(false),
-    [[data, previous], update] = useState<Batch[]>([]),
+    [watch, set] = useLiveState(["vpn-watch", mcp, revision, device], false),
+    [[data, previous], update] = useLiveState<Batch[]>(["vpn", mcp, revision, device], []),
     [error, fail] = useState(false);
   useEffect(() => {
     if (!watch || paused) return;

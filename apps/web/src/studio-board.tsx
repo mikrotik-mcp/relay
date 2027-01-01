@@ -1,3 +1,4 @@
+import { useLiveState, usePageVisible } from "./live-state";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFeed, FeedStatus } from "./pulse";
 import {
@@ -254,7 +255,7 @@ function StreamingTile({ tile }: { tile: Tile }) {
   );
   const feed = shared ?? single;
   const frame = feed.frames[tile.device + "/" + liveChannel(tile.field)];
-  const [points, set] = useState<Point[]>([]);
+  const [points, set] = useLiveState<Point[]>(["widget", tile.id, sourceId(tile), tile.field, tile.port, tile.hours], []);
   useEffect(() => {
     const n = measurement(frame, tile.field!, tile.port);
     if (!frame || n === undefined) return;
@@ -319,6 +320,7 @@ export function TileBody({ tile }: { tile: Tile }) {
   if (tile.kind === "interfaces")
     return (
       <InterfacePanel
+        tile={tile.id}
         key={JSON.stringify([tile.mcp, tile.revision])}
         mcp={tile.mcp!}
         revision={tile.revision!}
@@ -339,6 +341,7 @@ export function TileBody({ tile }: { tile: Tile }) {
 }
 function HistoryBody({ tile }: { tile: Tile }) {
   const t = useLang();
+  const visible = usePageVisible();
   const [result, set] = useState<Series | Snapshot | { reading: Reading }>(),
     [error, fail] = useState(false);
   const query =
@@ -362,8 +365,9 @@ function HistoryBody({ tile }: { tile: Tile }) {
                 ...(tile.kind === "heatmap" ? { hourly: "1" } : {}),
               })
             : "";
+  useEffect(() => set(undefined), [query]);
   useEffect(() => {
-    if (!query) return;
+    if (!query || !visible) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const read = () =>
@@ -384,14 +388,13 @@ function HistoryBody({ tile }: { tile: Tile }) {
           if (active && !tile.run && tile.kind !== "snapshot")
             timer = setTimeout(read, 30000);
         });
-    set(undefined);
     fail(false);
     void read();
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [query, tile.run, tile.kind]);
+  }, [query, tile.run, tile.kind, visible]);
   if (tile.kind === "note")
     return (
       <div className="answer" dir="auto">

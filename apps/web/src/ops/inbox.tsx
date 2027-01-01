@@ -1,4 +1,5 @@
 import { ToolNotice } from "./visuals";
+import { usePageVisible } from "../live-state";
 import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, Button as B, useLang, download } from "../ui";
@@ -15,7 +16,9 @@ export function Inbox({ state, mcp, go, target }: DeskProps) {
     [error, say] = useState(false),
     [version, refresh] = useState(0);
   const base = { key: s?.key, revision: s?.revision };
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return;
     let valid = true;
     set(undefined);
     const load = () =>
@@ -36,7 +39,7 @@ export function Inbox({ state, mcp, go, target }: DeskProps) {
       valid = false;
       clearInterval(timer);
     };
-  }, [s?.key, s?.revision, version]);
+  }, [s?.key, s?.revision, version, visible]);
   if (!s) return <B onClick={() => go("apps")}>MCP</B>;
   const rows = groups(items?.events ?? [], Date.now());
   const act = (task: Promise<unknown>) =>

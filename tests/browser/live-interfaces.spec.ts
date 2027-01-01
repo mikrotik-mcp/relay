@@ -83,4 +83,15 @@ test("live interface filters and chart selection stay local to each router", asy
   await row.click();
   await expect(first.getByRole("combobox")).toHaveText("spare");
   await expect(meters.nth(1).getByRole("combobox")).toHaveText("uplink");
+  await page
+    .locator(".pl-center")
+    .getByRole("button", { name: "Pause", exact: true })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Resume", exact: true }),
+  ).toBeVisible();
+  await expect(first.getByRole("searchbox")).toHaveValue("SPA");
+  await expect(first.getByRole("combobox")).toHaveText("spare");
+  await expect(meters.nth(1).getByRole("combobox")).toHaveText("uplink");
 });

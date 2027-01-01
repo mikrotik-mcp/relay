@@ -594,8 +594,13 @@ app.get("/api/state", async (c) => {
   const monthly = (
     await get(scope, "monthly", new Date().toISOString().slice(0, 7))
   )?.data;
+  const { privacy } = await policyFor(scope);
   return c.json({
     policy,
+    // Domain-separated, non-authenticating key for this login's tab snapshots.
+    liveCacheKey: privacy ? undefined : new Bun.CryptoHasher("sha256")
+      .update("relay:live:v1:" + c.get("role") + ":" + getCookie(c, "relay"))
+      .digest("base64"),
     organization: (await get(workspace, "organization", "active"))?.data,
     setup: (await get(scope, "setup", "progress"))?.data,
     directLive:

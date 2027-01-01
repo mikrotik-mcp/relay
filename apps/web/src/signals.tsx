@@ -1,3 +1,4 @@
+import { usePageVisible } from "./live-state";
 import { FieldCheckbox } from "@/components/ui/field-checkbox";
 import { useEffect, useState } from "react";
 import { FieldSelect } from "@/components/ui/field-select";
@@ -69,7 +70,9 @@ export default function Signals({
     [diagnosis, show] = useState<Diagnosis>();
   const p = providers.find((p) => p.key === provider);
   const [watcher, watch] = useState(false);
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return;
     let active = true;
     const read = () =>
       api(base + "/health?revision=" + revision)
@@ -90,7 +93,7 @@ export default function Signals({
       active = false;
       clearInterval(timer);
     };
-  }, [base, revision, seq, version]);
+  }, [base, revision, seq, version, visible]);
   async function act(path: string, body: object, put = false) {
     lock(true);
     fail(false);

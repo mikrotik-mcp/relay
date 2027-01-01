@@ -1,6 +1,7 @@
 import { useUrlTab } from "./use-url-tab";
 import "./browser-validation";
 import { LiveCenter } from "./live-center";
+import { LiveSession, restoreLiveSession, clearLiveSession } from "./live-state";
 import { Radio as LiveIcon, Reply } from "lucide-react";
 import { ChatPulse } from "./pulse";
 import {Rating} from "./ops/learning"
@@ -465,7 +466,10 @@ function App() {
     });
   }
   function fail(e: unknown) {
-    if (e instanceof Error && e.message === "401") S(null);
+    if (e instanceof Error && e.message === "401") {
+      clearLiveSession();
+      S(null);
+    }
     E(
       t(
         "Request failed. Check access and settings.",
@@ -473,8 +477,10 @@ function App() {
       ),
     );
   }
+  const cache = useRef<Awaited<ReturnType<typeof restoreLiveSession>> | null>(null);
   async function reload() {
-    const s: State = await api("state");
+    const { liveCacheKey, ...s }: State = await api("state");
+    cache.current = await restoreLiveSession(s.login, s.role, liveCacheKey);
     S(s);
     const saved = choices(s.login);
     setPrefs(saved);
@@ -1413,6 +1419,7 @@ function App() {
   );
   return (
     <Lang.Provider value={t}>
+      <LiveSession.Provider value={cache.current}>
       <Interface fa={fa} reduce={display.reduce}>
         {palette && (
           <CommandPalette
@@ -3090,6 +3097,7 @@ function App() {
           />
         </Suspense>
       )}
+      </LiveSession.Provider>
     </Lang.Provider>
   );
 }

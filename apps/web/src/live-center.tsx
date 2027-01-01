@@ -1,5 +1,6 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUrlTab } from "./use-url-tab";
+import { useLivePause, useLiveState, usePageVisible } from "./live-state";
 import { McpSubscriptions } from "./mcp-subscriptions";
 import { Replay } from "./live-replay";
 import { Watch, type WatchModel } from "./live-watch";
@@ -37,10 +38,13 @@ export function LiveCenter({
   setup: () => void;
 }) {
   const t = useLang(),
-    [selection, select] = useState(
+    [selection, select] = useLiveState(
+      ["live-target", mcp, revision, devices],
       devices.length <= 16 ? "" : initial || devices[0],
     ),
-    [paused, pause] = useState(false);
+    [manual, pause] = useLivePause("live", mcp);
+  const visible = usePageVisible();
+  const paused = manual || !visible;
   const tabs = [
     ["overview", t("Overview", "نمای کلی")],
     ["subscriptions", t("MCP subscriptions", "اشتراک‌های MCP")],
@@ -72,6 +76,7 @@ export function LiveCenter({
     channels,
     !paused && tab !== "replay" && tab !== "subscriptions",
     revision,
+    "live:" + tab,
   );
   return (
     <main className="pl pl-center">
@@ -95,9 +100,9 @@ export function LiveCenter({
               ]}
             />
             {tab !== "replay" && (
-              <button onClick={() => pause(!paused)}>
-                {paused ? <Play /> : <Pause />}
-                {paused ? t("Resume", "ادامه") : t("Pause", "مکث")}
+              <button onClick={() => pause(!manual)}>
+                {manual ? <Play /> : <Pause />}
+                {manual ? t("Resume", "ادامه") : t("Pause", "مکث")}
               </button>
             )}
             <button onClick={setup}>{t("Settings", "تنظیمات")}</button>
@@ -124,7 +129,7 @@ export function LiveCenter({
         />
       )}
       {tab === "subscriptions" ? (
-        <McpSubscriptions key={mcp + revision} {...{ mcp, revision }} />
+        <McpSubscriptions key={mcp + revision} {...{ mcp, revision }} view="live" />
       ) : tab === "replay" ? (
         <Replay
           key={JSON.stringify([mcp, revision, targets])}
@@ -139,7 +144,7 @@ export function LiveCenter({
         )
       ) : tab === "clients" ? (
         status !== "disabled" && (
-          <LiveClients key={JSON.stringify(targets)} {...{ targets, frames, mcp, paused }} />
+          <LiveClients key={JSON.stringify(targets)} {...{ targets, frames, mcp, revision, paused }} />
         )
       ) : (
         status !== "disabled" && (
@@ -168,7 +173,7 @@ export function LiveCenter({
                       {tab === "vpn" && (
                         <LiveVpn {...{ device, mcp, revision, paused }} />
                       )}
-                      {tab === "events" && <LinkChanges frame={traffic} />}
+                      {tab === "events" && <LinkChanges frame={traffic} scope={[mcp, revision, device]} />}
                       {frame?.events && (
                         <ScrollArea className="pl-list-area"><div className="pl-list">
                           {!frame.events.length &&
@@ -193,7 +198,7 @@ export function LiveCenter({
                   )}
                   {["interfaces", "overview", "monitor"].includes(tab) && (
                     <Meter
-                      {...{ mcp, device }}
+                      {...{ mcp, device, paused }}
                       revision={revision}
                       frame={traffic}
                       showPorts={tab === "interfaces"}
@@ -241,10 +246,10 @@ export function Values({ values }: { values: NonNullable<Frame["values"]> }) {
     </div>
   );
 }
-function LinkChanges({ frame }: { frame?: Frame }) {
+function LinkChanges({ frame, scope }: { frame?: Frame; scope: string[] }) {
   const t = useLang(),
     [prev, set] = useState<Frame>(),
-    [items, write] = useState<string[]>([]);
+    [items, write] = useLiveState<string[]>(["link-changes", ...scope], []);
   useEffect(() => {
     if (!frame?.ports) return;
     const updates = frame.ports.flatMap((p) => {

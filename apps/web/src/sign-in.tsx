@@ -22,10 +22,12 @@ import {
 import { api, Button, Input, useLang } from "./ui";
 import type { Preferences } from "./preferences";
 import { Landscape } from "./landscape";
+import { clearLiveSession } from "./live-state";
 import "../styles/sign-in.css";
 
 export async function signOut(scope: "current" | "all") {
   rememberPicker(await api(scope === "all" ? "logout-all" : "logout", {}));
+  clearLiveSession();
   try {
     localStorage.removeItem("relay.mobile");
   } catch {
