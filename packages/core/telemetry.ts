@@ -150,7 +150,41 @@ export function rates(raw: string, names: string[]): Flow[] {
     tx = values("tx");
   return names.map((name, i) => ({ name, rx: rx[i], tx: tx[i] }));
 }
-export class TrafficUnavailable extends Error {}
+export class TrafficUnavailable extends Error {
+  static matches(operation: unknown, text: string) {
+    if (
+      operation !== "list_interfaces" &&
+      operation !== "monitor_interface_traffic" &&
+      operation !== "analyze_ovpn_usage"
+    )
+      return false;
+    return (
+      /^(?:Error: )?SSH channel request timed out\b/i.test(text) ||
+      /^(?:Error: )?Failed to connect to MikroTik device [^\r\n]*(?:timed? ?out|ECONNRESET|ETIMEDOUT|connection reset|socket hang up)/i.test(
+        text,
+      )
+    );
+  }
+}
+
+// Grouped interface samples and Canvas inventory already have their own budgets.
+export async function readTrafficReport<T>(
+  tool: string,
+  signal: AbortSignal,
+  read: () => Promise<T>,
+) {
+  try {
+    return await read();
+  } catch (error) {
+    if (
+      !(error instanceof TrafficUnavailable) ||
+      (tool !== "list_interfaces" && tool !== "analyze_ovpn_usage")
+    )
+      throw error;
+    signal.throwIfAborted();
+    return read();
+  }
+}
 
 export async function trafficGroup(
   group: string[],

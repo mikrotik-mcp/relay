@@ -5,9 +5,55 @@ import {
   interfaces,
   rates,
   readTraffic,
+  readTrafficReport,
   TrafficUnavailable,
   describeMetric,
 } from "../../packages/core/telemetry";
+test("only connection failures on traffic reads qualify for a retry", () => {
+  const timeout = "Error: SSH channel request timed out after 10000ms.";
+  for (const tool of [
+    "list_interfaces",
+    "monitor_interface_traffic",
+    "analyze_ovpn_usage",
+  ]) {
+    expect(TrafficUnavailable.matches(tool, timeout)).toBe(true);
+    expect(
+      TrafficUnavailable.matches(
+        tool,
+        "Failed to connect to MikroTik device 'edge' ECONNRESET",
+      ),
+    ).toBe(true);
+    expect(TrafficUnavailable.matches(tool, "Error: permission denied")).toBe(
+      false,
+    );
+  }
+  expect(TrafficUnavailable.matches("apply_plan", timeout)).toBe(false);
+});
+
+test("traffic report retries once without replaying cancelled or grouped calls", async () => {
+  const stop = new AbortController();
+  let calls = 0;
+  const read = async () => {
+    calls++;
+    throw new TrafficUnavailable();
+  };
+  await expect(
+    readTrafficReport("analyze_ovpn_usage", stop.signal, read),
+  ).rejects.toThrow(TrafficUnavailable);
+  expect(calls).toBe(2);
+  await expect(
+    readTrafficReport("monitor_interface_traffic", stop.signal, read),
+  ).rejects.toThrow(TrafficUnavailable);
+  expect(calls).toBe(3);
+  await expect(
+    readTrafficReport("list_interfaces", stop.signal, async () => {
+      stop.abort();
+      return read();
+    }),
+  ).rejects.toThrow();
+  expect(calls).toBe(4);
+});
+
 test("dynamic tunnels use RouterOS IDs and keep session names out of reports", async () => {
   const raw = [
     "*1 R name=ether1 type=ether",

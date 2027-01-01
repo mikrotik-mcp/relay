@@ -10,6 +10,7 @@ import {
   memory,
   parseMetric,
   readTraffic,
+  readTrafficReport,
   TrafficUnavailable,
   type Metric,
 } from "./telemetry";
@@ -220,12 +221,7 @@ export async function openSession(
         .map((x) => x.text ?? "")
         .join("\n");
       checkNotRun(text);
-      if (
-        operation === "monitor_interface_traffic" &&
-        /^(?:Error: )?Failed to connect to MikroTik device [^\r\n]*(?:timed? ?out|ECONNRESET|ETIMEDOUT|connection reset|socket hang up)/i.test(
-          text,
-        )
-      )
+      if (TrafficUnavailable.matches(operation, text))
         throw new TrafficUnavailable();
       if (
         r.isError ||
@@ -379,7 +375,7 @@ export async function openSession(
           "include_sessions" in args
         )
           args.include_sessions = true;
-        const result = await invoke(tool, args);
+        const result = await readTrafficReport(tool, signal, () => invoke(tool, args));
         // OpenVPN Markdown can exceed the text cap and includes private account details.
         if (tool === "analyze_ovpn_usage") return { ...result, text: "" };
         const text = result.text.split("Tool call ID:")[0].trim();

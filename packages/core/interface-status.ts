@@ -1,4 +1,10 @@
-import { inventoryRows, trafficGroup, type Port, type Flow } from "./telemetry";
+import {
+  inventoryRows,
+  trafficGroup,
+  TrafficUnavailable,
+  type Port,
+  type Flow,
+} from "./telemetry";
 
 type Reason = "disabled" | "running" | "no-link" | "stopped" | "down";
 export type LinkRow = Port &
@@ -10,7 +16,18 @@ export type LinkReport = { at: number; total: number; rows: LinkRow[] };
 export async function confirmedInventory(read: () => Promise<string>) {
   const seen = new Set<string>();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const raw = await read();
+    let raw: string;
+    try {
+      raw = await read();
+    } catch (error) {
+      // Spend the spare read only if two matching samples are still possible.
+      if (
+        error instanceof TrafficUnavailable &&
+        (attempt === 0 || (attempt === 1 && seen.size))
+      )
+        continue;
+      throw error;
+    }
     const { ports, flags } = inventoryRows(raw);
     const names = ports.map((p) => p.name).sort();
     const signature = JSON.stringify([flags.length, names]);

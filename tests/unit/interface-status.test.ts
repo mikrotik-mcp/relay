@@ -1,8 +1,30 @@
 import { expect, test } from "bun:test";
+import { TrafficUnavailable } from "../../packages/core/telemetry";
 import {
   confirmedInventory,
   inspectLinks,
 } from "../../packages/core/interface-status";
+
+test("Canvas can confirm inventory around one timeout but never retries a denial", async () => {
+  const full = "*1 R name=one type=ether";
+  for (const failAt of [1, 2]) {
+    let calls = 0;
+    const raw = await confirmedInventory(async () => {
+      if (++calls === failAt) throw new TrafficUnavailable();
+      return full;
+    });
+    expect(raw).toBe(full);
+    expect(calls).toBe(3);
+  }
+  let denied = 0;
+  await expect(
+    confirmedInventory(async () => {
+      denied++;
+      throw Error("denied");
+    }),
+  ).rejects.toThrow("denied");
+  expect(denied).toBe(1);
+});
 
 test("a valid-looking partial inventory cannot silently drop ports", async () => {
   const first = "*1 R name=one type=ether";
